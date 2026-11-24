@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { GitCommitHorizontal, Loader2, ShieldAlert, Sparkles } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useI18n } from "@/lib/i18n";
@@ -5,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 
-export function CommitComposer() {
+function CommitComposerBase() {
   const state = useStore((s) => s.state);
   const message = useStore((s) => s.message);
   const setMessage = useStore((s) => s.setMessage);
@@ -90,3 +91,5 @@ export function CommitComposer() {
     </div>
   );
 }
+
+export const CommitComposer = memo(CommitComposerBase);

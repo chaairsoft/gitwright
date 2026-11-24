@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, memo } from "react";
 import { History, Loader2, Search, X } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useI18n } from "@/lib/i18n";
@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 
 const NO_COMMITS: CommitInfo[] = [];
 
-export function HistoryPanel() {
+function HistoryPanelBase() {
   const loaded = useStore((s) => s.state?.commits ?? NO_COMMITS);
   const state = useStore((s) => s.state);
   const toast = useStore((s) => s.toast);
@@ -118,3 +118,5 @@ export function HistoryPanel() {
     </div>
   );
 }
+
+export const HistoryPanel = memo(HistoryPanelBase);

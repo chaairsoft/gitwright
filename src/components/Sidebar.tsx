@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, memo } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import {
   Archive,
@@ -42,7 +42,7 @@ async function pickFolder() {
   return typeof selected === "string" ? selected : null;
 }
 
-export function Sidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
+function SidebarBase({ onOpenSettings }: { onOpenSettings: () => void }) {
   const state = useStore((s) => s.state);
   const settings = useStore((s) => s.settings);
   const openRepo = useStore((s) => s.openRepo);
@@ -355,3 +355,5 @@ export function Sidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
     </aside>
   );
 }
+
+export const Sidebar = memo(SidebarBase);

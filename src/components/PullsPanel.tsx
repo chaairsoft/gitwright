@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, memo } from "react";
 import {
   AlertTriangle,
   ExternalLink,
@@ -274,7 +274,7 @@ function MergeDialog({
   );
 }
 
-export function PullsPanel() {
+function PullsPanelBase() {
   const state = useStore((s) => s.state);
   const gh = useStore((s) => s.gh);
   const pulls = useStore((s) => s.pulls);
@@ -426,3 +426,5 @@ export function PullsPanel() {
     </div>
   );
 }
+
+export const PullsPanel = memo(PullsPanelBase);

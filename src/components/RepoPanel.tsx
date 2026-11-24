@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, memo } from "react";
 import {
   ArrowRight,
   GitCompare,
@@ -44,7 +44,7 @@ function Empty({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function RepoPanel() {
+function RepoPanelBase() {
   const state = useStore((s) => s.state);
   const refresh = useStore((s) => s.refresh);
   const undoLastCommit = useStore((s) => s.undoLastCommit);
@@ -663,3 +663,5 @@ export function RepoPanel() {
     </div>
   );
 }
+
+export const RepoPanel = memo(RepoPanelBase);

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   GitBranch,
   GitCommitHorizontal,
@@ -54,6 +54,7 @@ export default function App() {
 
   const [tab, setTab] = useState<TabKey>("changes");
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const openSettings = useCallback(() => setSettingsOpen(true), []);
 
   useEffect(() => {
     boot();
@@ -98,7 +99,7 @@ export default function App() {
 
   return (
     <div className="flex h-full overflow-hidden bg-background">
-      <Sidebar onOpenSettings={() => setSettingsOpen(true)} />
+      <Sidebar onOpenSettings={openSettings} />
 
       <main className="flex min-w-0 flex-1 flex-col">
         <Header />

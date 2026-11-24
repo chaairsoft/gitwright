@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, memo } from "react";
 import {
   ArrowDown,
   ArrowRightLeft,
@@ -202,7 +202,7 @@ function PlanCard({ msg }: { msg: Extract<AgentMessage, { role: "plan" }> }) {
   );
 }
 
-export function AgentPanel() {
+function AgentPanelBase() {
   const agent = useStore((s) => s.agent);
   const busy = useStore((s) => s.agentBusy);
   const ask = useStore((s) => s.askAgent);
@@ -352,3 +352,5 @@ export function AgentPanel() {
     </div>
   );
 }
+
+export const AgentPanel = memo(AgentPanelBase);

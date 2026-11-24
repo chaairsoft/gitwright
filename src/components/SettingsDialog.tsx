@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, memo } from "react";
 import {
   CheckCircle2,
   KeyRound,
@@ -104,7 +104,7 @@ function ThemeOption({
   );
 }
 
-export function SettingsDialog({
+function SettingsDialogBase({
   open,
   onOpenChange,
 }: {
@@ -408,3 +408,5 @@ export function SettingsDialog({
     </Dialog>
   );
 }
+
+export const SettingsDialog = memo(SettingsDialogBase);

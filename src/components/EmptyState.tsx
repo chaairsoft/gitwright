@@ -1,10 +1,11 @@
+import { memo } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { FolderOpen, GitBranch, Lock, Sparkles } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 
-export function EmptyState() {
+function EmptyStateBase() {
   const openRepo = useStore((s) => s.openRepo);
   const settings = useStore((s) => s.settings);
   const { t } = useI18n();
@@ -52,3 +53,5 @@ export function EmptyState() {
     </div>
   );
 }
+
+export const EmptyState = memo(EmptyStateBase);

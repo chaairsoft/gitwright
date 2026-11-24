@@ -1,3 +1,4 @@
+import { memo } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -19,7 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tip } from "@/components/ui/tooltip";
 
-export function Header() {
+function HeaderBase() {
   const state = useStore((s) => s.state);
   const busy = useStore((s) => s.busy);
   const refresh = useStore((s) => s.refresh);
@@ -28,9 +29,8 @@ export function Header() {
   const fetchRemote = useStore((s) => s.fetchRemote);
   const toast = useStore((s) => s.toast);
   const { t } = useI18n();
-  const theme = usePrefs((s) => s.theme);
+  const resolved = usePrefs((s) => s.resolved);
   const setTheme = usePrefs((s) => s.setTheme);
-  const dark = usePrefs((s) => s.theme !== "light");
 
   if (!state) {
     return (
@@ -112,12 +112,10 @@ export function Header() {
           <Button
             variant="ghost"
             size="icon-sm"
-            onClick={() => setTheme(dark ? "light" : "dark")}
-            disabled={!!busy}
+            onClick={() => setTheme(resolved === "dark" ? "light" : "dark")}
+            aria-label={t("header.themeToggle")}
           >
-            {theme === "system" ? (
-              <Sun className="size-3.5 opacity-60" />
-            ) : dark ? (
+            {resolved === "dark" ? (
               <Sun className="size-3.5" />
             ) : (
               <Moon className="size-3.5" />
@@ -162,3 +160,5 @@ export function Header() {
     </header>
   );
 }
+
+export const Header = memo(HeaderBase);

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, memo } from "react";
 import { CheckCheck, Minus, Plus, Trash2 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useI18n } from "@/lib/i18n";
@@ -201,7 +201,7 @@ function Group({
   );
 }
 
-export function ChangesPanel() {
+function ChangesPanelBase() {
   const files = useStore((s) => s.state?.files ?? []);
   const discardPaths = useStore((s) => s.discardPaths);
   const { t } = useI18n();
@@ -280,3 +280,5 @@ export function ChangesPanel() {
     </div>
   );
 }
+
+export const ChangesPanel = memo(ChangesPanelBase);

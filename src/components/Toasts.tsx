@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, memo } from "react";
 import { AlertTriangle, CheckCircle2, Info, X } from "lucide-react";
 import { useStore, type Toast } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -47,7 +47,7 @@ function ToastItem({ toast }: { toast: Toast }) {
   );
 }
 
-export function Toasts() {
+function ToastsBase() {
   const toasts = useStore((s) => s.toasts);
   return (
     <div className="pointer-events-none fixed bottom-3 end-3 z-[60] flex flex-col gap-2">
@@ -57,3 +57,5 @@ export function Toasts() {
     </div>
   );
 }
+
+export const Toasts = memo(ToastsBase);

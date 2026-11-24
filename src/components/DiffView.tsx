@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, memo } from "react";
 import { FileDiff, Fingerprint, History, Loader2, Minus, Plus, Undo2 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useI18n } from "@/lib/i18n";
@@ -125,7 +125,7 @@ function RowView({ row }: { row: Row }) {
   );
 }
 
-export function DiffView() {
+function DiffViewBase() {
   const diff = useStore((s) => s.diff);
   const loading = useStore((s) => s.diffLoading);
   const selected = useStore((s) => s.selected);
@@ -139,6 +139,21 @@ export function DiffView() {
   const [blameOpen, setBlameOpen] = useState(false);
 
   const parsed = useMemo(() => (diff ? parsePatch(diff.patch) : null), [diff]);
+
+  // Large diffs are capped for rendering: tens of thousands of rows make a
+  // theme switch (and every repaint) slow on software-rendered webviews.
+  const MAX_RENDER_ROWS = 2000;
+  const { visibleHunks, hiddenHunks } = useMemo(() => {
+    if (!parsed) return { visibleHunks: [], hiddenHunks: 0 };
+    const visible = [];
+    let rows = 0;
+    for (const hunk of parsed.hunks) {
+      if (rows >= MAX_RENDER_ROWS) break;
+      rows += hunk.rows.length;
+      visible.push(hunk);
+    }
+    return { visibleHunks: visible, hiddenHunks: parsed.hunks.length - visible.length };
+  }, [parsed]);
   const file = files?.find((f) => f.path === selected?.path);
   const canHunk = !!file && !file.untracked && !file.conflicted;
   const reverse = !!selected?.staged;
@@ -229,7 +244,7 @@ export function DiffView() {
               <RowView key={`h${i}`} row={row} />
             ))}
 
-            {parsed.hunks.map((hunk, i) => (
+            {visibleHunks.map((hunk, i) => (
               <div key={`k${i}`} className="group/hunk">
                 <div className="sticky top-0 z-[1] flex items-center gap-2 border-y border-border/50">
                   <div className="min-w-0 flex-1">
@@ -258,6 +273,12 @@ export function DiffView() {
                 ))}
               </div>
             ))}
+
+            {hiddenHunks > 0 ? (
+              <div className="px-4 py-3 text-[11px] italic text-warning">
+                {t("diff.tooManyLines", { count: MAX_RENDER_ROWS })}
+              </div>
+            ) : null}
 
             {diff.truncated ? (
               <div className="px-4 py-3 text-[11px] italic text-warning">
@@ -289,3 +310,5 @@ export function DiffView() {
     </aside>
   );
 }
+
+export const DiffView = memo(DiffViewBase);
