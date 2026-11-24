@@ -9,6 +9,7 @@ import {
   Moon,
   PlugZap,
   ScrollText,
+  Sparkles,
   Sun,
   XCircle,
 } from "lucide-react";
@@ -107,9 +108,11 @@ function ThemeOption({
 function SettingsDialogBase({
   open,
   onOpenChange,
+  onRunSetup,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onRunSetup?: () => void;
 }) {
   const settings = useStore((s) => s.settings);
   const saveSettings = useStore((s) => s.saveSettings);
@@ -289,6 +292,17 @@ function SettingsDialogBase({
                   ))}
                 </div>
               </div>
+
+              {onRunSetup ? (
+                <Button
+                  variant="outline"
+                  className="w-full justify-start gap-2"
+                  onClick={onRunSetup}
+                >
+                  <Sparkles className="size-3.5" />
+                  {t("settings.runSetup")}
+                </Button>
+              ) : null}
 
               <p className="text-[10.5px] leading-relaxed text-muted-foreground/70">
                 {t("settings.appearanceNote")}

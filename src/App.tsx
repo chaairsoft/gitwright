@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import {
   GitBranch,
   GitCommitHorizontal,
@@ -10,6 +11,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
+import { isOnboardingDone, resetOnboarding } from "@/lib/onboarding";
 import { useI18n } from "@/lib/i18n";
 import type { CommitInfo, FileStatus } from "@/lib/types";
 import { Sidebar } from "@/components/Sidebar";
@@ -21,6 +23,7 @@ import { HistoryPanel } from "@/components/HistoryPanel";
 import { AgentPanel } from "@/components/AgentPanel";
 import { PullsPanel } from "@/components/PullsPanel";
 import { RepoPanel } from "@/components/RepoPanel";
+import { Onboarding } from "@/components/Onboarding";
 import { SettingsDialog } from "@/components/SettingsDialog";
 import { EmptyState } from "@/components/EmptyState";
 import { Toasts } from "@/components/Toasts";
@@ -54,11 +57,33 @@ export default function App() {
 
   const [tab, setTab] = useState<TabKey>("changes");
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [setupOpen, setSetupOpen] = useState(false);
+  const [setupStep, setSetupStep] = useState(0);
   const openSettings = useCallback(() => setSettingsOpen(true), []);
+  const restartSetup = useCallback(() => {
+    resetOnboarding();
+    setSettingsOpen(false);
+    setSetupStep(0);
+    setSetupOpen(true);
+  }, []);
+  const finishSetup = useCallback(() => setSetupOpen(false), []);
 
   useEffect(() => {
     boot();
+    // The native window starts hidden (tauri.conf). Reveal it once React has
+    // committed the first tree; rAF is not reliable while the window is hidden.
+    if ("__TAURI_INTERNALS__" in window) {
+      invoke("show_main_window").catch(() => undefined);
+    }
   }, [boot]);
+
+  useEffect(() => {
+    if (!booted || isOnboardingDone()) return;
+    const snapshot = useStore.getState();
+    const configured = !!snapshot.state && !!snapshot.settings?.hasApiKey;
+    setSetupStep(configured ? 3 : 0);
+    setSetupOpen(true);
+  }, [booted]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -170,8 +195,13 @@ export default function App() {
         )}
       </main>
 
-      <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
+      <SettingsDialog
+        open={settingsOpen}
+        onOpenChange={setSettingsOpen}
+        onRunSetup={restartSetup}
+      />
       <Toasts />
+      <Onboarding open={setupOpen} startStep={setupStep} onFinish={finishSetup} />
 
       <Dialog open={protectedPrompt} onOpenChange={(v) => !v && dismissProtected()}>
         <DialogContent className="max-w-sm">

@@ -159,12 +159,13 @@ export const useStore = create<Store>((set, get) => {
     boot: async () => {
       try {
         const settings = await api.getSettings();
-        set({ settings, booted: true });
+        set({ settings });
         const recent = settings.recentRepos[0];
         if (recent) await get().openRepo(recent.path);
       } catch (err) {
-        set({ booted: true });
         toast("error", errorText(err));
+      } finally {
+        set({ booted: true });
       }
     },
 

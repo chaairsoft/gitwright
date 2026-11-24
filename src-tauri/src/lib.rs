@@ -5,7 +5,7 @@ mod llm;
 mod remote;
 mod settings;
 
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 
 use agent::{ChatTurn, Plan, PlanResult, PlannedStep, PrDraft};
 use git::{
@@ -431,6 +431,15 @@ async fn set_auto_merge(
 // Settings and audit
 // ---------------------------------------------------------------------------
 
+/// Shows the main window once the frontend has painted its first frame.
+#[tauri::command]
+fn show_main_window(app: AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
 #[tauri::command]
 fn get_settings(app: AppHandle) -> settings::SettingsDto {
     settings::get(&app)
@@ -608,6 +617,20 @@ async fn search_commits(
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            // Safety net: if the webview never reports ready (JS error, crash),
+            // still show the window instead of leaving the app invisible.
+            let handle = app.handle().clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_secs(4));
+                if let Some(window) = handle.get_webview_window("main") {
+                    if !window.is_visible().unwrap_or(false) {
+                        let _ = window.show();
+                    }
+                }
+            });
+            Ok(())
+        })
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
             open_repo,
@@ -660,6 +683,7 @@ pub fn run() {
             set_pr_state,
             edit_pr,
             set_auto_merge,
+            show_main_window,
             get_settings,
             save_settings,
             test_llm,

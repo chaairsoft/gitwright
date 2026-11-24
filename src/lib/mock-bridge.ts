@@ -345,6 +345,8 @@ export function installMockBridge() {
       };
     },
     test_llm: () => "ready",
+    show_main_window: () => null,
+    "plugin:dialog|open": () => "/home/dev/projects/demo-repo",
     explain: (args) => {
       const q = String(args.question).toLowerCase();
       if (q.includes("push")) {
