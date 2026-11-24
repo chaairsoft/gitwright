@@ -65,6 +65,7 @@ export interface CommitResult {
 export interface Settings {
   baseUrl: string;
   model: string;
+  fastModel: string;
   apiKey: string;
   protectMain: boolean;
   recentRepos: RecentRepo[];
@@ -83,6 +84,9 @@ export type StepKind =
   | "switchBranch"
   | "commit"
   | "push"
+  | "fetch"
+  | "pull"
+  | "createTag"
   | "openPullRequest"
   | "noop";
 
@@ -182,3 +186,95 @@ export interface AuditEntry {
   detail: string;
   error: string | null;
 }
+
+export interface ReflogEntry {
+  index: number;
+  selector: string;
+  oid: string;
+  shortOid: string;
+  action: string;
+  subject: string;
+}
+
+export interface TagInfo {
+  name: string;
+  shortOid: string;
+  subject: string;
+}
+
+export interface RemoteInfo {
+  name: string;
+  url: string;
+}
+
+export interface FileStat {
+  path: string;
+  additions: number;
+  deletions: number;
+}
+
+export interface CompareResult {
+  base: string;
+  head: string;
+  ahead: number;
+  behind: number;
+  commits: CommitInfo[];
+  files: FileStat[];
+  additions: number;
+  deletions: number;
+}
+
+export interface ChatTurn {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export interface CheckInfo {
+  name: string;
+  state: string;
+}
+
+export interface ReviewInfo {
+  author: string;
+  state: string;
+  body: string;
+  submittedAt: string;
+}
+
+export interface PrCommit {
+  oid: string;
+  shortOid: string;
+  headline: string;
+  author: string;
+}
+
+export interface PrFile {
+  path: string;
+  additions: number;
+  deletions: number;
+}
+
+export interface PrDetails {
+  number: number;
+  title: string;
+  body: string;
+  state: string;
+  draft: boolean;
+  head: string;
+  base: string;
+  url: string;
+  author: string;
+  createdAt: string;
+  updatedAt: string;
+  additions: number;
+  deletions: number;
+  changedFiles: number;
+  review: string | null;
+  mergeable: string | null;
+  checks: CheckInfo[];
+  reviews: ReviewInfo[];
+  commits: PrCommit[];
+  files: PrFile[];
+}
+
+export type ReviewVerdict = "approve" | "requestChanges" | "comment";

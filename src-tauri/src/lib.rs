@@ -7,9 +7,13 @@ mod settings;
 
 use tauri::AppHandle;
 
-use agent::{Plan, PlanResult, PlannedStep, PrDraft};
-use git::{CommitResult, DiffPayload, RepoState, StashEntry};
-use remote::{GhStatus, MergeStrategy, PrRef, PrSpec, PullRequest, ReleaseSpec};
+use agent::{ChatTurn, Plan, PlanResult, PlannedStep, PrDraft};
+use git::{
+    CommitResult, CompareResult, DiffPayload, ReflogEntry, RemoteInfo, RepoState, StashEntry, TagInfo,
+};
+use remote::{
+    GhStatus, MergeStrategy, PrDetails, PrRef, PrSpec, PullRequest, ReleaseSpec,
+};
 
 fn e(err: impl ToString) -> String {
     err.to_string()
@@ -229,7 +233,7 @@ async fn generate_commit_message(
     repo: String,
     use_staged: bool,
 ) -> Result<String, String> {
-    let cfg = settings::llm_config(&app)?;
+    let cfg = settings::llm_config_fast(&app)?;
     agent::commit_message(&repo, use_staged, &cfg).await
 }
 
@@ -240,7 +244,7 @@ async fn generate_pr_description(
     base: String,
     head: String,
 ) -> Result<PrDraft, String> {
-    let cfg = settings::llm_config(&app)?;
+    let cfg = settings::llm_config_fast(&app)?;
     agent::pr_description(&repo, &base, &head, &cfg).await
 }
 
@@ -250,14 +254,30 @@ async fn generate_release_notes(
     repo: String,
     from_tag: Option<String>,
 ) -> Result<String, String> {
-    let cfg = settings::llm_config(&app)?;
+    let cfg = settings::llm_config_fast(&app)?;
     agent::release_notes(&repo, from_tag, &cfg).await
 }
 
 #[tauri::command]
-async fn plan(app: AppHandle, repo: String, intent: String) -> Result<Plan, String> {
+async fn plan(
+    app: AppHandle,
+    repo: String,
+    intent: String,
+    history: Option<Vec<ChatTurn>>,
+) -> Result<Plan, String> {
     let cfg = settings::llm_config(&app)?;
-    agent::plan(&repo, &intent, &cfg).await
+    agent::plan(&repo, &intent, history.unwrap_or_default().as_slice(), &cfg).await
+}
+
+#[tauri::command]
+async fn explain(
+    app: AppHandle,
+    repo: String,
+    question: String,
+    history: Option<Vec<ChatTurn>>,
+) -> Result<String, String> {
+    let cfg = settings::llm_config(&app)?;
+    agent::explain(&repo, &question, history.unwrap_or_default().as_slice(), &cfg).await
 }
 
 #[tauri::command]
@@ -333,6 +353,79 @@ async fn create_release(
     audit(&app, "create_release", detail, res)
 }
 
+
+#[tauri::command]
+async fn pr_details(repo: String, number: u64) -> Result<PrDetails, String> {
+    remote::pr_details(&repo, number).await
+}
+
+#[tauri::command]
+async fn review_pr(
+    app: AppHandle,
+    repo: String,
+    number: u64,
+    verdict: String,
+    body: String,
+) -> Result<(), String> {
+    let detail = serde_json::json!({
+        "repo": &repo, "number": number, "verdict": &verdict, "bodyBytes": body.len()
+    });
+    let res = remote::review_pr(&repo, number, &verdict, &body).await;
+    audit(&app, "review_pr", detail, res)
+}
+
+#[tauri::command]
+async fn set_pr_draft(
+    app: AppHandle,
+    repo: String,
+    number: u64,
+    draft: bool,
+) -> Result<(), String> {
+    let detail = serde_json::json!({ "repo": &repo, "number": number, "draft": draft });
+    let res = remote::set_pr_draft(&repo, number, draft).await;
+    audit(&app, "set_pr_draft", detail, res)
+}
+
+#[tauri::command]
+async fn set_pr_state(
+    app: AppHandle,
+    repo: String,
+    number: u64,
+    action: String,
+) -> Result<(), String> {
+    let detail = serde_json::json!({ "repo": &repo, "number": number, "action": &action });
+    let res = remote::set_pr_state(&repo, number, &action).await;
+    audit(&app, "set_pr_state", detail, res)
+}
+
+#[tauri::command]
+async fn edit_pr(
+    app: AppHandle,
+    repo: String,
+    number: u64,
+    title: Option<String>,
+    body: Option<String>,
+) -> Result<(), String> {
+    let detail = serde_json::json!({ "repo": &repo, "number": number });
+    let res = remote::edit_pr(&repo, number, title, body).await;
+    audit(&app, "edit_pr", detail, res)
+}
+
+#[tauri::command]
+async fn set_auto_merge(
+    app: AppHandle,
+    repo: String,
+    number: u64,
+    strategy: MergeStrategy,
+    enabled: bool,
+) -> Result<(), String> {
+    let detail = serde_json::json!({
+        "repo": &repo, "number": number, "strategy": format!("{strategy:?}"), "enabled": enabled
+    });
+    let res = remote::set_auto_merge(&repo, number, strategy, enabled).await;
+    audit(&app, "set_auto_merge", detail, res)
+}
+
 // ---------------------------------------------------------------------------
 // Settings and audit
 // ---------------------------------------------------------------------------
@@ -374,6 +467,137 @@ fn audit_tail(app: AppHandle, limit: Option<usize>) -> Vec<audit::AuditEntry> {
     audit::tail(&app, limit.unwrap_or(100))
 }
 
+// ---------------------------------------------------------------------------
+// History tools: reflog, tags, remotes, compare, file history, search
+// ---------------------------------------------------------------------------
+
+#[tauri::command]
+async fn reflog(repo: String, limit: Option<usize>) -> Result<Vec<ReflogEntry>, String> {
+    git::reflog(&repo, limit.unwrap_or(60)).await.map_err(e)
+}
+
+#[tauri::command]
+async fn undo_last_commit(
+    app: AppHandle,
+    repo: String,
+    confirm: bool,
+) -> Result<RepoState, String> {
+    let detail = serde_json::json!({ "repo": &repo, "confirm": confirm });
+    let res = git::undo_last_commit(&repo, confirm).await.map_err(e);
+    audit(&app, "undo_last_commit", detail, res)
+}
+
+#[tauri::command]
+async fn branch_from(
+    app: AppHandle,
+    repo: String,
+    name: String,
+    oid: String,
+) -> Result<RepoState, String> {
+    let detail = serde_json::json!({ "repo": &repo, "name": &name, "oid": &oid });
+    let res = git::branch_from(&repo, &name, &oid).await.map_err(e);
+    audit(&app, "branch_from", detail, res)
+}
+
+#[tauri::command]
+async fn list_tags(repo: String) -> Result<Vec<TagInfo>, String> {
+    git::tags(&repo).await.map_err(e)
+}
+
+#[tauri::command]
+async fn create_tag(
+    app: AppHandle,
+    repo: String,
+    name: String,
+    message: Option<String>,
+    target: Option<String>,
+) -> Result<RepoState, String> {
+    let detail = serde_json::json!({ "repo": &repo, "name": &name, "target": &target });
+    let res = git::create_tag(&repo, &name, message, target)
+        .await
+        .map_err(e);
+    audit(&app, "create_tag", detail, res)
+}
+
+#[tauri::command]
+async fn delete_tag(
+    app: AppHandle,
+    repo: String,
+    name: String,
+    confirm: bool,
+) -> Result<RepoState, String> {
+    let detail = serde_json::json!({ "repo": &repo, "name": &name, "confirm": confirm });
+    let res = git::delete_tag(&repo, &name, confirm).await.map_err(e);
+    audit(&app, "delete_tag", detail, res)
+}
+
+#[tauri::command]
+async fn list_remotes(repo: String) -> Result<Vec<RemoteInfo>, String> {
+    git::remotes(&repo).await.map_err(e)
+}
+
+#[tauri::command]
+async fn remote_add(
+    app: AppHandle,
+    repo: String,
+    name: String,
+    url: String,
+) -> Result<RepoState, String> {
+    let detail = serde_json::json!({ "repo": &repo, "name": &name });
+    let res = git::remote_add(&repo, &name, &url).await.map_err(e);
+    audit(&app, "remote_add", detail, res)
+}
+
+#[tauri::command]
+async fn remote_set_url(
+    app: AppHandle,
+    repo: String,
+    name: String,
+    url: String,
+) -> Result<RepoState, String> {
+    let detail = serde_json::json!({ "repo": &repo, "name": &name });
+    let res = git::remote_set_url(&repo, &name, &url).await.map_err(e);
+    audit(&app, "remote_set_url", detail, res)
+}
+
+#[tauri::command]
+async fn remote_remove(
+    app: AppHandle,
+    repo: String,
+    name: String,
+) -> Result<RepoState, String> {
+    let detail = serde_json::json!({ "repo": &repo, "name": &name });
+    let res = git::remote_remove(&repo, &name).await.map_err(e);
+    audit(&app, "remote_remove", detail, res)
+}
+
+#[tauri::command]
+async fn compare_branches(repo: String, base: String, head: String) -> Result<CompareResult, String> {
+    git::compare(&repo, &base, &head).await.map_err(e)
+}
+
+#[tauri::command]
+async fn file_history(
+    repo: String,
+    path: String,
+    limit: Option<usize>,
+) -> Result<Vec<git::CommitInfo>, String> {
+    git::file_history(&repo, &path, limit.unwrap_or(50))
+        .await
+        .map_err(e)
+}
+
+#[tauri::command]
+async fn search_commits(
+    repo: String,
+    query: String,
+    limit: Option<usize>,
+) -> Result<Vec<git::CommitInfo>, String> {
+    git::search_commits(&repo, &query, limit.unwrap_or(50))
+        .await
+        .map_err(e)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -403,12 +627,32 @@ pub fn run() {
             generate_pr_description,
             generate_release_notes,
             plan,
+            explain,
             execute_plan,
+            reflog,
+            undo_last_commit,
+            branch_from,
+            list_tags,
+            create_tag,
+            delete_tag,
+            list_remotes,
+            remote_add,
+            remote_set_url,
+            remote_remove,
+            compare_branches,
+            file_history,
+            search_commits,
             gh_status,
             list_prs,
             create_pr,
             merge_pr,
             create_release,
+            pr_details,
+            review_pr,
+            set_pr_draft,
+            set_pr_state,
+            edit_pr,
+            set_auto_merge,
             get_settings,
             save_settings,
             test_llm,

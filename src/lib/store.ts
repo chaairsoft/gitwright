@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { api, errorText } from "./ipc";
 import type {
+  ChatTurn,
   DiffPayload,
   GhStatus,
   MergeStrategy,
@@ -18,6 +19,25 @@ export interface Toast {
   id: string;
   kind: "info" | "success" | "error";
   text: string;
+}
+
+export type AskMode = "plan" | "explain";
+
+/** Compact transcript sent back to the model for multi-turn context. */
+function buildTurns(messages: AgentMessage[]): ChatTurn[] {
+  return messages
+    .slice(-8)
+    .map<ChatTurn>((m) => {
+      if (m.role === "plan") {
+        return {
+          role: "assistant",
+          content: `${m.plan.rationale} | steps: ${m.plan.steps
+            .map((s) => s.kind)
+            .join(", ")}`,
+        };
+      }
+      return { role: m.role === "user" ? "user" : "assistant", content: m.text };
+    });
 }
 
 export type AgentMessage =
@@ -51,6 +71,7 @@ interface Store {
   pullsFilter: PullsFilter;
   pullsLoading: boolean;
   stashes: StashEntry[];
+  agentMode: AskMode;
 
   boot: () => Promise<void>;
   openRepo: (path: string) => Promise<void>;
@@ -72,6 +93,8 @@ interface Store {
   toast: (kind: Toast["kind"], text: string) => void;
   removeToast: (id: string) => void;
   askAgent: (intent: string) => Promise<void>;
+  setAgentMode: (mode: AskMode) => void;
+  undoLastCommit: () => Promise<boolean>;
   runPlan: (id: string, allowProtected: boolean) => Promise<void>;
   clearAgent: () => void;
   refreshDiff: () => Promise<void>;
@@ -130,6 +153,7 @@ export const useStore = create<Store>((set, get) => {
     pullsFilter: "open",
     pullsLoading: false,
     stashes: [],
+    agentMode: "plan",
 
     boot: async () => {
       try {
@@ -341,19 +365,42 @@ export const useStore = create<Store>((set, get) => {
     removeToast: (id) =>
       set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
 
+    setAgentMode: (mode) => set({ agentMode: mode }),
+
+    undoLastCommit: async () => {
+      const state = get().state;
+      if (!state) return false;
+      let ok = false;
+      await guard("Undoing the last commit…", async () => {
+        applyState(await api.undoLastCommit(state.summary.root, true));
+        ok = true;
+        toast("success", "Last commit undone — its changes are staged again");
+      });
+      return ok;
+    },
+
     askAgent: async (intent) => {
       const state = get().state;
       if (!state || !intent.trim()) return;
+      const history = buildTurns(get().agent);
+      const mode = get().agentMode;
       const userMsg: AgentMessage = { id: uid(), role: "user", text: intent.trim() };
       set((s) => ({ agent: [...s.agent, userMsg], agentBusy: true }));
       try {
-        const plan = await api.plan(state.summary.root, intent.trim());
-        set((s) => ({
-          agent: [
-            ...s.agent,
-            { id: uid(), role: "plan", plan, status: "pending", log: [] },
-          ],
-        }));
+        if (mode === "explain") {
+          const answer = await api.explain(state.summary.root, intent.trim(), history);
+          set((s) => ({
+            agent: [...s.agent, { id: uid(), role: "assistant", text: answer }],
+          }));
+        } else {
+          const plan = await api.plan(state.summary.root, intent.trim(), history);
+          set((s) => ({
+            agent: [
+              ...s.agent,
+              { id: uid(), role: "plan", plan, status: "pending", log: [] },
+            ],
+          }));
+        }
       } catch (err) {
         set((s) => ({
           agent: [

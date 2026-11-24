@@ -34,6 +34,9 @@ impl Default for RecentRepo {
 pub struct Stored {
     pub base_url: String,
     pub model: String,
+    /// Optional cheaper model for commit/PR/release text.
+    #[serde(default)]
+    pub fast_model: String,
     pub protect_main: bool,
     pub recent_repos: Vec<RecentRepo>,
     /// "keychain" once a key was written there; empty/"file" means the 0600 file.
@@ -47,6 +50,7 @@ impl Default for Stored {
         Self {
             base_url: String::new(),
             model: String::new(),
+            fast_model: String::new(),
             protect_main: true,
             recent_repos: Vec::new(),
             key_store: String::new(),
@@ -59,6 +63,8 @@ impl Default for Stored {
 pub struct SettingsDto {
     pub base_url: String,
     pub model: String,
+    #[serde(default)]
+    pub fast_model: String,
     /// Always empty on the way out; accepted on the way in (blank = keep).
     #[serde(default)]
     pub api_key: String,
@@ -196,6 +202,7 @@ pub fn get(app: &AppHandle) -> SettingsDto {
     SettingsDto {
         base_url: stored.base_url,
         model: stored.model,
+        fast_model: stored.fast_model,
         api_key: String::new(),
         protect_main: stored.protect_main,
         recent_repos: stored.recent_repos,
@@ -211,6 +218,7 @@ pub fn save(app: &AppHandle, dto: SettingsDto) -> Result<SettingsDto, String> {
     }
     stored.base_url = dto.base_url.trim().to_string();
     stored.model = dto.model.trim().to_string();
+    stored.fast_model = dto.fast_model.trim().to_string();
     stored.protect_main = dto.protect_main;
     stored.recent_repos = dto.recent_repos;
     save_stored(app, &stored)?;
@@ -239,6 +247,16 @@ pub fn touch_recent(app: &AppHandle, root: &str) -> Result<(), String> {
     );
     stored.recent_repos.truncate(8);
     save_stored(app, &stored)
+}
+
+/// Cheap model for short text tasks, falling back to the main model.
+pub fn llm_config_fast(app: &AppHandle) -> Result<LlmCfg, String> {
+    let mut cfg = llm_config(app)?;
+    let stored = load_stored(app);
+    if !stored.fast_model.trim().is_empty() {
+        cfg.model = stored.fast_model;
+    }
+    Ok(cfg)
 }
 
 pub fn llm_config(app: &AppHandle) -> Result<LlmCfg, String> {

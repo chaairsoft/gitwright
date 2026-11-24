@@ -144,6 +144,13 @@ function buildState(): RepoState {
   };
 }
 
+let tags = [
+  { name: "v1.0.0", shortOid: "db9f2f1", subject: "feat: initial scaffold" },
+  { name: "v1.0.0-rc.1", shortOid: "0d7f6b2", subject: "refactor: split git engine from commands" },
+];
+
+let remotes = [{ name: "origin", url: "git@github.com:acme/demo-repo.git" }];
+
 let pulls: PullRequest[] = [
   {
     number: 42,
@@ -191,6 +198,7 @@ const delay = (ms = 350) => new Promise((r) => setTimeout(r, ms));
 const settings: Settings = {
   baseUrl: "https://opencode.ai/zen/v1",
   model: "deepseek-v4.1-flash",
+  fastModel: "deepseek-v4.1-flash",
   apiKey: "",
   protectMain: true,
   hasApiKey: true,
@@ -337,6 +345,88 @@ export function installMockBridge() {
       };
     },
     test_llm: () => "ready",
+    explain: (args) => {
+      const q = String(args.question).toLowerCase();
+      if (q.includes("push")) {
+        return "Your push would be rejected when the remote has commits you do not have locally.\n\n- Fetch first (cloud icon) to see how far behind you are.\n- `feat/ui` is 1 commit ahead and 0 behind its upstream, so a plain push should work.\n- If the remote moved, switch to Plan mode and ask for a pull, or run `git pull --ff-only` manually.";
+      }
+      if (q.includes("release")) {
+        return "The last five commits, grouped for a release note:\n\n- **feat(ui)**: greet fallback and farewell helper\n- **feat**: initial scaffold\n- **chore(deps)**: bump vite to 5.4\n\nSwitch to Plan mode if you want me to draft the actual notes.";
+      }
+      return "On `feat/ui` you have one staged file (`src/app.ts`) and three uncommitted paths.\n\n- `src/app.ts` adds a greet fallback and a farewell helper.\n- `docs/setup.md` still says `npm install`.\n- `NOTES.md` and `scratch.txt` are untracked.\n\nSuggested checks: run `npm run dev`, call `greet(\"\")`, and open the profile screen.";
+    },
+    reflog: () => [
+      { index: 0, selector: "HEAD@{0}", oid: commits[0]?.id ?? "", shortOid: commits[0]?.shortId ?? "", action: "commit", subject: commits[0]?.summary ?? "" },
+      { index: 1, selector: "HEAD@{1}", oid: commits[1]?.id ?? "", shortOid: commits[1]?.shortId ?? "", action: "commit", subject: commits[1]?.summary ?? "" },
+      { index: 2, selector: "HEAD@{2}", oid: "aaa1111", shortOid: "aaa1111", action: "checkout", subject: "moving from main to feat/ui" },
+      { index: 3, selector: "HEAD@{3}", oid: "bbb2222", shortOid: "bbb2222", action: "stash", subject: "WIP on feat/ui: draft notes" },
+    ],
+    undo_last_commit: () => {
+      commits = commits.slice(1);
+      ahead = 0;
+      return buildState();
+    },
+    branch_from: (args) => {
+      const name = String(args.name);
+      if (!branches.some((b) => b.name === name)) {
+        branches = [
+          { name, isHead: true, upstream: null, lastCommit: String(args.oid).slice(0, 7), subject: "recovered from reflog" },
+          ...branches.map((b) => ({ ...b, isHead: false })),
+        ];
+      }
+      branch = name;
+      return buildState();
+    },
+    list_tags: () => tags.map((t) => ({ ...t })),
+    create_tag: (args) => {
+      const name = String(args.name);
+      tags = [
+        { name, shortOid: commits[0]?.shortId ?? "0000000", subject: String(args.message ?? "") },
+        ...tags.filter((t) => t.name !== name),
+      ];
+      return buildState();
+    },
+    delete_tag: (args) => {
+      tags = tags.filter((t) => t.name !== args.name);
+      return buildState();
+    },
+    list_remotes: () => remotes.map((r) => ({ ...r })),
+    remote_add: (args) => {
+      remotes = [...remotes, { name: String(args.name), url: String(args.url) }];
+      return buildState();
+    },
+    remote_set_url: (args) => {
+      remotes = remotes.map((r) =>
+        r.name === args.name ? { ...r, url: String(args.url) } : r,
+      );
+      return buildState();
+    },
+    remote_remove: (args) => {
+      remotes = remotes.filter((r) => r.name !== args.name);
+      return buildState();
+    },
+    compare_branches: (args) => {
+      const head = String(args.head);
+      const list = commits.slice(0, head === "feat/ui" ? 1 : 3);
+      return {
+        base: String(args.base),
+        head,
+        ahead: list.length,
+        behind: 0,
+        commits: list.map((c) => ({ ...c })),
+        files: [
+          { path: "src/app.ts", additions: 5, deletions: 0 },
+          { path: "docs/setup.md", additions: 2, deletions: 1 },
+        ],
+        additions: 7,
+        deletions: 1,
+      };
+    },
+    file_history: () => commits.slice(0, 4).map((c) => ({ ...c })),
+    search_commits: (args) => {
+      const q = String(args.query).toLowerCase();
+      return commits.filter((c) => c.summary.toLowerCase().includes(q)).map((c) => ({ ...c }));
+    },
     fetch: () => buildState(),
     discard: (args) => {
       const paths = args.paths as string[];
@@ -443,6 +533,69 @@ export function installMockBridge() {
       );
       return null;
     },
+    pr_details: (args) => {
+      const number = Number(args.number);
+      const pr = pulls.find((p) => p.number === number);
+      if (!pr) throw new Error("PR not found");
+      return {
+        ...pr,
+        body:
+          "## Summary\n\nAdds a fallback greeting and a farewell helper.\n\n## Testing\n\n- run the app\n- call greet(\"\")",
+        createdAt: pr.updatedAt,
+        additions: 42,
+        deletions: 7,
+        changedFiles: 3,
+        checks: [
+          { name: "build", state: "SUCCESS" },
+          { name: "lint", state: "SUCCESS" },
+          { name: "e2e", state: "FAILURE" },
+          { name: "deploy-preview", state: "PENDING" },
+        ],
+        reviews: [
+          { author: "omar", state: "APPROVED", body: "lgtm", submittedAt: pr.updatedAt },
+          { author: "sara", state: "COMMENTED", body: "nit: rename", submittedAt: pr.updatedAt },
+        ],
+        commits: commits.slice(0, 2).map((c) => ({
+          oid: c.id,
+          shortOid: c.shortId,
+          headline: c.summary,
+          author: c.author,
+        })),
+        files: [
+          { path: "src/app.ts", additions: 5, deletions: 0 },
+          { path: "docs/setup.md", additions: 2, deletions: 1 },
+          { path: "NOTES.md", additions: 2, deletions: 0 },
+        ],
+      };
+    },
+    review_pr: () => null,
+    set_pr_draft: (args) => {
+      const number = Number(args.number);
+      pulls = pulls.map((p) => (p.number === number ? { ...p, draft: Boolean(args.draft) } : p));
+      return null;
+    },
+    set_pr_state: (args) => {
+      const number = Number(args.number);
+      pulls = pulls.map((p) =>
+        p.number === number
+          ? { ...p, state: args.action === "close" ? "CLOSED" : "OPEN" }
+          : p,
+      );
+      return null;
+    },
+    edit_pr: (args) => {
+      const number = Number(args.number);
+      pulls = pulls.map((p) =>
+        p.number === number
+          ? {
+              ...p,
+              title: args.title ? String(args.title) : p.title,
+            }
+          : p,
+      );
+      return null;
+    },
+    set_auto_merge: () => null,
     create_release: (args) => {
       const spec = args.spec as { tag: string };
       return { url: `https://github.com/acme/demo-repo/releases/tag/${spec.tag}`, number: null };

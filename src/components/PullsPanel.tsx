@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useStore } from "@/lib/store";
+import { api, errorText } from "@/lib/ipc";
 import type { MergeStrategy, PullRequest, PullsFilter } from "@/lib/types";
 import { cn, timeAgo } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -26,6 +27,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { CreatePrDialog } from "@/components/CreatePrDialog";
+import { PrDetailsDialog } from "@/components/PrDetailsDialog";
 import { ReleaseDialog } from "@/components/ReleaseDialog";
 
 const FILTERS: { key: PullsFilter; label: string }[] = [
@@ -54,7 +56,15 @@ function stateVariant(state: string) {
   }
 }
 
-function PrRow({ pr, onMerge }: { pr: PullRequest; onMerge: (pr: PullRequest) => void }) {
+function PrRow({
+  pr,
+  onMerge,
+  onOpen,
+}: {
+  pr: PullRequest;
+  onMerge: (pr: PullRequest) => void;
+  onOpen: (pr: PullRequest) => void;
+}) {
   const toast = useStore((s) => s.toast);
   const open = pr.state.toLowerCase() === "open";
 
@@ -74,9 +84,13 @@ function PrRow({ pr, onMerge }: { pr: PullRequest; onMerge: (pr: PullRequest) =>
     <div className="group rounded-lg border border-border bg-card/40 px-3 py-2.5 transition-colors hover:border-border/80 hover:bg-card/60">
       <div className="flex items-start gap-2">
         <span className="mt-0.5 font-mono text-[11px] text-muted-foreground">#{pr.number}</span>
-        <p className="min-w-0 flex-1 text-[12.5px] font-medium leading-snug text-foreground/95">
+        <button
+          className="min-w-0 flex-1 truncate text-left text-[12.5px] font-medium leading-snug text-foreground/95 hover:text-primary"
+          onClick={() => onOpen(pr)}
+          title="Open details"
+        >
           {pr.title}
-        </p>
+        </button>
         {pr.draft ? <Badge>draft</Badge> : null}
         <Badge variant={stateVariant(pr.state)}>{pr.state.toLowerCase()}</Badge>
         {pr.review ? (
@@ -129,19 +143,25 @@ function PrRow({ pr, onMerge }: { pr: PullRequest; onMerge: (pr: PullRequest) =>
 function MergeDialog({
   pr,
   onClose,
+  onChanged,
 }: {
   pr: PullRequest | null;
   onClose: () => void;
+  onChanged: () => void;
 }) {
   const mergePr = useStore((s) => s.mergePr);
   const busy = useStore((s) => s.busy);
+  const state = useStore((s) => s.state);
+  const toast = useStore((s) => s.toast);
   const [strategy, setStrategy] = useState<MergeStrategy>("squash");
   const [deleteBranch, setDeleteBranch] = useState(true);
+  const [auto, setAuto] = useState(false);
 
   useEffect(() => {
     if (pr) {
       setStrategy("squash");
       setDeleteBranch(true);
+      setAuto(false);
     }
   }, [pr]);
 
@@ -188,6 +208,16 @@ function MergeDialog({
             <Switch checked={deleteBranch} onCheckedChange={setDeleteBranch} />
           </label>
 
+          <label className="flex items-center justify-between rounded-md border border-border bg-card/40 px-2.5 py-2">
+            <span className="min-w-0 pr-2">
+              <span className="block text-[12px]">Auto-merge when checks pass</span>
+              <span className="block text-[10.5px] text-muted-foreground">
+                GitHub merges it for you once CI and reviews are green.
+              </span>
+            </span>
+            <Switch checked={auto} onCheckedChange={setAuto} />
+          </label>
+
           {pr?.mergeable === "CONFLICTING" ? (
             <p className="rounded-md border border-warning/25 bg-warning/10 px-2 py-1.5 text-[10.5px] leading-relaxed text-warning">
               GitHub reports conflicts on this pull request. Resolve them on the branch before
@@ -204,13 +234,25 @@ function MergeDialog({
             disabled={!!busy}
             onClick={async () => {
               if (!pr) return;
+              if (auto) {
+                if (!state) return;
+                try {
+                  await api.setAutoMerge(state.summary.root, pr.number, strategy, true);
+                  toast("success", `Auto-merge enabled for #${pr.number}`);
+                  onChanged();
+                  onClose();
+                } catch (err) {
+                  toast("error", errorText(err));
+                }
+                return;
+              }
               const ok = await mergePr(pr.number, strategy, deleteBranch);
               if (ok) onClose();
             }}
             className="gap-1.5"
           >
             {busy ? <Loader2 className="size-3.5 animate-spin" /> : <GitMerge className="size-3.5" />}
-            Merge
+            {auto ? "Enable auto-merge" : "Merge"}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -230,6 +272,7 @@ export function PullsPanel() {
   const [createOpen, setCreateOpen] = useState(false);
   const [releaseOpen, setReleaseOpen] = useState(false);
   const [mergeTarget, setMergeTarget] = useState<PullRequest | null>(null);
+  const [detailsTarget, setDetailsTarget] = useState<PullRequest | null>(null);
 
   const root = state?.summary.root;
 
@@ -333,7 +376,12 @@ export function PullsPanel() {
         ) : (
           <div className="space-y-1.5">
             {pulls.map((pr) => (
-              <PrRow key={pr.number} pr={pr} onMerge={setMergeTarget} />
+              <PrRow
+                key={pr.number}
+                pr={pr}
+                onMerge={setMergeTarget}
+                onOpen={setDetailsTarget}
+              />
             ))}
           </div>
         )}
@@ -347,7 +395,16 @@ export function PullsPanel() {
 
       <CreatePrDialog open={createOpen} onOpenChange={setCreateOpen} />
       <ReleaseDialog open={releaseOpen} onOpenChange={setReleaseOpen} />
-      <MergeDialog pr={mergeTarget} onClose={() => setMergeTarget(null)} />
+      <MergeDialog
+        pr={mergeTarget}
+        onClose={() => setMergeTarget(null)}
+        onChanged={() => loadPulls(filter)}
+      />
+      <PrDetailsDialog
+        number={detailsTarget?.number ?? null}
+        onClose={() => setDetailsTarget(null)}
+        onChanged={() => loadPulls(filter)}
+      />
     </div>
   );
 }

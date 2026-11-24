@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  ArrowDown,
   ArrowRightLeft,
+  CloudDownload,
   GitBranch,
   GitCommitHorizontal,
   GitPullRequest,
@@ -9,6 +11,7 @@ import {
   Send,
   ShieldAlert,
   Sparkles,
+  Tag,
   Terminal,
   Upload,
 } from "lucide-react";
@@ -19,10 +22,16 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 
-const SUGGESTIONS = [
+const PLAN_SUGGESTIONS = [
   "Create a branch for the current changes, commit them, and push",
   "What would you commit right now? Propose a message",
   "Start a fix/ branch and commit the staged files",
+];
+
+const EXPLAIN_SUGGESTIONS = [
+  "What changed on this branch compared to main?",
+  "Why might my push be rejected?",
+  "Summarise the last five commits for a release note",
 ];
 
 function stepIcon(step: PlannedStep) {
@@ -34,6 +43,26 @@ function stepIcon(step: PlannedStep) {
       return <GitCommitHorizontal className="size-3" />;
     case "push":
       return <Upload className="size-3" />;
+    case "fetch":
+      return <CloudDownload className="size-3" />;
+    case "pull":
+      return <ArrowDown className="size-3" />;
+    case "createTag":
+      return <Tag className="size-3" />;
+    case "fetch":
+      return <>Fetch all remotes</>;
+    case "pull":
+      return (
+        <>
+          Pull <span className="text-muted-foreground">(fast-forward only)</span>
+        </>
+      );
+    case "createTag":
+      return (
+        <>
+          Create tag <code className="text-primary">{step.name}</code>
+        </>
+      );
     case "openPullRequest":
       return <GitPullRequest className="size-3" />;
     default:
@@ -69,6 +98,20 @@ function stepText(step: PlannedStep) {
       return (
         <>
           Push <code className="text-primary">{step.branch ?? "current branch"}</code>
+        </>
+      );
+    case "fetch":
+      return <>Fetch all remotes</>;
+    case "pull":
+      return (
+        <>
+          Pull <span className="text-muted-foreground">(fast-forward only)</span>
+        </>
+      );
+    case "createTag":
+      return (
+        <>
+          Create tag <code className="text-primary">{step.name}</code>
         </>
       );
     case "openPullRequest":
@@ -195,7 +238,11 @@ export function AgentPanel() {
   const ask = useStore((s) => s.askAgent);
   const clear = useStore((s) => s.clearAgent);
   const state = useStore((s) => s.state);
+  const mode = useStore((s) => s.agentMode);
+  const setMode = useStore((s) => s.setAgentMode);
   const [intent, setIntent] = useState("");
+
+  const suggestions = mode === "plan" ? PLAN_SUGGESTIONS : EXPLAIN_SUGGESTIONS;
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -218,14 +265,17 @@ export function AgentPanel() {
               <Sparkles className="size-4 text-primary" />
             </div>
             <div>
-              <p className="text-xs font-medium">Describe the workflow you want</p>
+              <p className="text-xs font-medium">
+                {mode === "plan" ? "Describe the workflow you want" : "Ask about this repository"}
+              </p>
               <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-                The agent turns your request into a reviewable plan. Nothing runs until you press
-                Run plan.
+                {mode === "plan"
+                  ? "The agent turns your request into a reviewable plan. Nothing runs until you press Run plan."
+                  : "Explain mode answers questions using the repository state. It never changes anything."}
               </p>
             </div>
             <div className="mt-1 flex w-full max-w-sm flex-col gap-1.5">
-              {SUGGESTIONS.map((s) => (
+              {suggestions.map((s) => (
                 <button
                   key={s}
                   className="rounded-md border border-border bg-card/50 px-2.5 py-1.5 text-left text-[11px] text-muted-foreground transition-colors hover:border-primary/30 hover:text-foreground"
@@ -279,6 +329,25 @@ export function AgentPanel() {
             </button>
           </div>
         ) : null}
+        <div className="mb-1.5 flex items-center gap-1">
+          {(["plan", "explain"] as const).map((m) => (
+            <button
+              key={m}
+              onClick={() => setMode(m)}
+              className={cn(
+                "rounded px-2 py-0.5 text-[10.5px] font-medium transition-colors",
+                mode === m
+                  ? "bg-primary/15 text-primary"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {m === "plan" ? "Plan" : "Explain"}
+            </button>
+          ))}
+          <span className="ml-auto text-[9.5px] text-muted-foreground/60">
+            {mode === "plan" ? "actions, with your approval" : "read-only answers"}
+          </span>
+        </div>
         <div className="relative">
           <Textarea
             value={intent}
@@ -291,9 +360,11 @@ export function AgentPanel() {
             }}
             rows={2}
             placeholder={
-              state
-                ? "e.g. create feat/login from main, commit the staged files, push"
-                : "Open a repository first"
+              !state
+                ? "Open a repository first"
+                : mode === "plan"
+                  ? "e.g. create feat/login from main, commit the staged files, push"
+                  : "e.g. what changed on this branch, and what should I test?"
             }
             disabled={!state}
             className="min-h-[52px] pr-10"

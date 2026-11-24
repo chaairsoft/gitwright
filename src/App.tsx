@@ -7,6 +7,7 @@ import {
   Loader2,
   MessageSquare,
   ShieldAlert,
+  Wrench,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import type { CommitInfo, FileStatus } from "@/lib/types";
@@ -18,6 +19,7 @@ import { CommitComposer } from "@/components/CommitComposer";
 import { HistoryPanel } from "@/components/HistoryPanel";
 import { AgentPanel } from "@/components/AgentPanel";
 import { PullsPanel } from "@/components/PullsPanel";
+import { RepoPanel } from "@/components/RepoPanel";
 import { SettingsDialog } from "@/components/SettingsDialog";
 import { EmptyState } from "@/components/EmptyState";
 import { Toasts } from "@/components/Toasts";
@@ -32,7 +34,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-type TabKey = "changes" | "history" | "pulls" | "agent";
+type TabKey = "changes" | "history" | "pulls" | "repo" | "agent";
 
 const NO_FILES: FileStatus[] = [];
 const NO_COMMITS: CommitInfo[] = [];
@@ -60,10 +62,18 @@ export default function App() {
         e.preventDefault();
         setSettingsOpen(true);
       }
-      if ((e.metaKey || e.ctrlKey) && ["1", "2", "3", "4"].includes(e.key)) {
+      if ((e.metaKey || e.ctrlKey) && ["1", "2", "3", "4", "5"].includes(e.key)) {
         e.preventDefault();
         setTab(
-          e.key === "1" ? "changes" : e.key === "2" ? "history" : e.key === "3" ? "pulls" : "agent",
+          e.key === "1"
+            ? "changes"
+            : e.key === "2"
+              ? "history"
+              : e.key === "3"
+                ? "pulls"
+                : e.key === "4"
+                  ? "repo"
+                  : "agent",
         );
       }
     };
@@ -120,6 +130,10 @@ export default function App() {
                         </span>
                       ) : null}
                     </TabsTrigger>
+                    <TabsTrigger value="repo">
+                      <Wrench className="size-3" />
+                      Repo
+                    </TabsTrigger>
                     <TabsTrigger value="agent">
                       <MessageSquare className="size-3" />
                       Agent
@@ -136,6 +150,7 @@ export default function App() {
                 {tab === "changes" ? <ChangesPanel /> : null}
                 {tab === "history" ? <HistoryPanel /> : null}
                 {tab === "pulls" ? <PullsPanel /> : null}
+                {tab === "repo" ? <RepoPanel /> : null}
                 {tab === "agent" ? <AgentPanel /> : null}
               </div>
 

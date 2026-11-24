@@ -80,6 +80,7 @@ export function SettingsDialog({
   const [tab, setTab] = useState("model");
   const [baseUrl, setBaseUrl] = useState("");
   const [model, setModel] = useState("");
+  const [fastModel, setFastModel] = useState("");
   const [apiKey, setApiKey] = useState("");
   const [protectMain, setProtectMain] = useState(true);
   const [testing, setTesting] = useState(false);
@@ -91,6 +92,7 @@ export function SettingsDialog({
     if (open && settings) {
       setBaseUrl(settings.baseUrl);
       setModel(settings.model);
+      setFastModel(settings.fastModel);
       setApiKey("");
       setProtectMain(settings.protectMain);
       setTab("model");
@@ -121,6 +123,7 @@ export function SettingsDialog({
       ...settings,
       baseUrl: baseUrl.trim(),
       model: model.trim(),
+      fastModel: fastModel.trim(),
       apiKey,
       protectMain,
     };
@@ -189,11 +192,24 @@ export function SettingsDialog({
                 />
               </Field>
 
-              <Field label="Model id" hint="Small, cheap models are enough for commit messages.">
+              <Field label="Model id" hint="Used for planning and answering questions.">
                 <Input
                   value={model}
                   onChange={(e) => setModel(e.target.value)}
                   placeholder="provider/model-name"
+                  spellCheck={false}
+                  className="font-mono text-[12px]"
+                />
+              </Field>
+
+              <Field
+                label="Fast model (optional)"
+                hint="Used for commit messages, PR text and release notes. Falls back to the model above."
+              >
+                <Input
+                  value={fastModel}
+                  onChange={(e) => setFastModel(e.target.value)}
+                  placeholder="small/cheap-model"
                   spellCheck={false}
                   className="font-mono text-[12px]"
                 />

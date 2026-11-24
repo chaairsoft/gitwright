@@ -1,9 +1,10 @@
-import { useMemo } from "react";
-import { FileDiff, Loader2, Minus, Plus, Undo2 } from "lucide-react";
+import { useMemo, useState } from "react";
+import { FileDiff, History, Loader2, Minus, Plus, Undo2 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tooltip";
+import { FileHistoryDialog } from "@/components/FileHistoryDialog";
 
 type RowKind = "meta" | "hunk" | "add" | "del" | "ctx";
 
@@ -130,6 +131,7 @@ export function DiffView() {
   const stagePaths = useStore((s) => s.stagePaths);
   const unstagePaths = useStore((s) => s.unstagePaths);
   const busy = useStore((s) => s.busy);
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   const parsed = useMemo(() => (diff ? parsePatch(diff.patch) : null), [diff]);
   const file = files?.find((f) => f.path === selected?.path);
@@ -159,6 +161,17 @@ export function DiffView() {
             <span className="text-add">+{diff.additions}</span>
             <span className="text-del">-{diff.deletions}</span>
           </span>
+        ) : null}
+        {selected ? (
+          <Tip label="File history">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => setHistoryOpen(true)}
+            >
+              <History className="size-3.5" />
+            </Button>
+          </Tip>
         ) : null}
         {selected ? (
           <Tip label={selected.staged ? "Unstage the whole file" : "Stage the whole file"}>
@@ -246,6 +259,12 @@ export function DiffView() {
           </div>
         ) : null}
       </div>
+
+      <FileHistoryDialog
+        open={historyOpen}
+        onOpenChange={setHistoryOpen}
+        path={selected?.path ?? null}
+      />
     </aside>
   );
 }

@@ -1,14 +1,22 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
   AuditEntry,
+  ChatTurn,
+  CommitInfo,
   CommitResult,
+  CompareResult,
   DiffPayload,
   GhStatus,
   MergeStrategy,
   Plan,
   PlanResult,
   PlannedStep,
+  PrDetails,
   PrDraft,
+  ReflogEntry,
+  ReviewVerdict,
+  RemoteInfo,
+  TagInfo,
   PrRef,
   PrSpec,
   PullRequest,
@@ -45,7 +53,10 @@ export const api = {
   pull: (repo: string) => call<RepoState>("pull", { repo }),
   generateCommitMessage: (repo: string, useStaged: boolean) =>
     call<string>("generate_commit_message", { repo, useStaged }),
-  plan: (repo: string, intent: string) => call<Plan>("plan", { repo, intent }),
+  plan: (repo: string, intent: string, history: ChatTurn[] = []) =>
+    call<Plan>("plan", { repo, intent, history }),
+  explain: (repo: string, question: string, history: ChatTurn[] = []) =>
+    call<string>("explain", { repo, question, history }),
   executePlan: (repo: string, steps: PlannedStep[], allowProtected: boolean) =>
     call<PlanResult>("execute_plan", { repo, steps, allowProtected }),
   getSettings: () => call<Settings>("get_settings"),
@@ -85,6 +96,46 @@ export const api = {
   generateReleaseNotes: (repo: string, fromTag: string | null) =>
     call<string>("generate_release_notes", { repo, fromTag }),
   auditTail: (limit = 100) => call<AuditEntry[]>("audit_tail", { limit }),
+  prDetails: (repo: string, number: number) =>
+    call<PrDetails>("pr_details", { repo, number }),
+  reviewPr: (repo: string, number: number, verdict: ReviewVerdict, body: string) =>
+    call<void>("review_pr", { repo, number, verdict, body }),
+  setPrDraft: (repo: string, number: number, draft: boolean) =>
+    call<void>("set_pr_draft", { repo, number, draft }),
+  setPrState: (repo: string, number: number, action: "close" | "reopen") =>
+    call<void>("set_pr_state", { repo, number, action }),
+  editPr: (repo: string, number: number, title: string | null, body: string | null) =>
+    call<void>("edit_pr", { repo, number, title, body }),
+  setAutoMerge: (
+    repo: string,
+    number: number,
+    strategy: MergeStrategy,
+    enabled: boolean,
+  ) => call<void>("set_auto_merge", { repo, number, strategy, enabled }),
+  reflog: (repo: string, limit = 60) =>
+    call<ReflogEntry[]>("reflog", { repo, limit }),
+  undoLastCommit: (repo: string, confirm: boolean) =>
+    call<RepoState>("undo_last_commit", { repo, confirm }),
+  branchFrom: (repo: string, name: string, oid: string) =>
+    call<RepoState>("branch_from", { repo, name, oid }),
+  listTags: (repo: string) => call<TagInfo[]>("list_tags", { repo }),
+  createTag: (repo: string, name: string, message: string | null, target: string | null) =>
+    call<RepoState>("create_tag", { repo, name, message, target }),
+  deleteTag: (repo: string, name: string, confirm: boolean) =>
+    call<RepoState>("delete_tag", { repo, name, confirm }),
+  listRemotes: (repo: string) => call<RemoteInfo[]>("list_remotes", { repo }),
+  remoteAdd: (repo: string, name: string, url: string) =>
+    call<RepoState>("remote_add", { repo, name, url }),
+  remoteSetUrl: (repo: string, name: string, url: string) =>
+    call<RepoState>("remote_set_url", { repo, name, url }),
+  remoteRemove: (repo: string, name: string) =>
+    call<RepoState>("remote_remove", { repo, name }),
+  compareBranches: (repo: string, base: string, head: string) =>
+    call<CompareResult>("compare_branches", { repo, base, head }),
+  fileHistory: (repo: string, path: string, limit = 50) =>
+    call<CommitInfo[]>("file_history", { repo, path, limit }),
+  searchCommits: (repo: string, query: string, limit = 50) =>
+    call<CommitInfo[]>("search_commits", { repo, query, limit }),
 };
 
 export function errorText(error: unknown): string {

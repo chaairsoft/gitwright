@@ -1,24 +1,97 @@
-import { History } from "lucide-react";
+import { useState } from "react";
+import { History, Loader2, Search, X } from "lucide-react";
 import { useStore } from "@/lib/store";
+import { api, errorText } from "@/lib/ipc";
 import type { CommitInfo } from "@/lib/types";
 import { timeAgo } from "@/lib/utils";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 
 const NO_COMMITS: CommitInfo[] = [];
 
 export function HistoryPanel() {
-  const commits = useStore((s) => s.state?.commits ?? NO_COMMITS);
+  const loaded = useStore((s) => s.state?.commits ?? NO_COMMITS);
+  const state = useStore((s) => s.state);
+  const toast = useStore((s) => s.toast);
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<CommitInfo[] | null>(null);
+  const [searching, setSearching] = useState(false);
 
-  if (commits.length === 0) {
-    return (
-      <div className="flex flex-col items-center gap-2 py-10 text-center">
-        <History className="size-5 text-muted-foreground/40" />
-        <p className="text-xs text-muted-foreground">No commits yet.</p>
-      </div>
-    );
-  }
+  const search = async () => {
+    const q = query.trim();
+    if (!state) return;
+    if (!q) {
+      setResults(null);
+      return;
+    }
+    setSearching(true);
+    try {
+      setResults(await api.searchCommits(state.summary.root, q));
+    } catch (err) {
+      toast("error", errorText(err));
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  const commits = results ?? loaded;
 
   return (
     <div className="p-2">
+      <div className="mb-2 flex items-center gap-1.5">
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute left-2 top-1/2 size-3 -translate-y-1/2 text-muted-foreground/60" />
+          <Input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") search();
+            }}
+            placeholder="Search all branches by message"
+            className="h-7 pl-6 pr-6 text-[11px]"
+          />
+          {query ? (
+            <button
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
+              onClick={() => {
+                setQuery("");
+                setResults(null);
+              }}
+            >
+              <X className="size-3" />
+            </button>
+          ) : null}
+        </div>
+        <Button
+          variant="secondary"
+          size="sm"
+          className="h-7 gap-1"
+          onClick={search}
+          disabled={searching}
+        >
+          {searching ? <Loader2 className="size-3 animate-spin" /> : <Search className="size-3" />}
+          Search
+        </Button>
+      </div>
+
+      {results ? (
+        <p className="mb-1.5 px-1 text-[10px] text-muted-foreground">
+          {results.length} match(es) across all branches ·{" "}
+          <button className="text-primary hover:underline" onClick={() => setResults(null)}>
+            back to current branch
+          </button>
+        </p>
+      ) : null}
+
+      {commits.length === 0 ? (
+        <div className="flex flex-col items-center gap-2 py-10 text-center">
+          <History className="size-5 text-muted-foreground/40" />
+          <p className="text-xs text-muted-foreground">
+            {results ? "No commits match that search." : "No commits yet."}
+          </p>
+        </div>
+      ) : null}
+
       {commits.map((commit) => (
         <div
           key={commit.id}

@@ -21,6 +21,11 @@
 | Stage / Unstage على مستوى الـ hunk | ✅ |
 | تجاهل التغييرات (Discard) مع تأكيد صريح | ✅ |
 | Fetch من كل الريموتات + prune | ✅ |
+| Undo آخر commit (soft) + reflog + استعادة فرع من نقطة | ✅ |
+| Tags محلية (إنشاء/حذف/سرد) | ✅ |
+| إدارة الريموتات (إضافة/تعديل/حذف) | ✅ |
+| مقارنة الفروع (ahead/behind + commits + ملفات) | ✅ |
+| سجل الملف + بحث في كل الـ commits | ✅ |
 | Stash: حفظ/سرد/apply/pop/drop | ✅ |
 | Commit + توليد رسالة Conventional Commits بالذكاء الاصطناعي | ✅ |
 | توليد وصف PR وملاحظات الإصدار بالذكاء الاصطناعي | ✅ |
@@ -28,8 +33,15 @@
 | Push / Pull (ff-only) | ✅ |
 | حماية `main` / `master` من الـ commit المباشر | ✅ |
 | لوحة Agent: طلب بلغة طبيعية → خطة → موافقة → تنفيذ | ✅ |
+| محادثة متعددة الأدوار + وضع Explain للقراءة فقط | ✅ |
+| قواعد المستودع من `.myworkflow/rules.md` | ✅ |
+| توجيه النماذج (نموذج سريع للنصوص القصيرة) | ✅ |
 | سجل تدقيق دائم لكل عملية كتابة (JSONL) | ✅ |
 | قائمة Pull Requests + إنشاء PR + merge (squash/merge/rebase) | ✅ عبر `gh` |
+| تفاصيل PR: الوصف، الملفات، commits، المراجعات، Checks | ✅ |
+| مراجعة PR (approve / request changes / comment) | ✅ |
+| تحويل draft ↔ ready، إغلاق/إعادة فتح، تعديل العنوان/الوصف | ✅ |
+| Auto-merge عند نجاح الـ CI | ✅ |
 | إنشاء Release + tag | ✅ عبر `gh` |
 | فتح PR من لوحة الوكيل | ✅ |
 | حل التعارضات | ⏳ لاحقًا (خارج النطاق عمدًا) |
@@ -54,7 +66,7 @@ npm run tauri build      # نسخة نهائية
 cd src-tauri && cargo test
 ```
 
-هناك 22 اختبارًا تغطي: تحليل `porcelain v2` (بما فيه `.` بمعنى «غير معدَّل»)،
+هناك 26 اختبارًا تغطي: تحليل `porcelain v2` (بما فيه `.` بمعنى «غير معدَّل»)،
 stage/commit/branch، رفض المسارات الخارجة عن المستودع، رفض أسماء الفروع والـ tags غير الصالحة،
 unstage دون فقدان الملف، discard للمتعقَّب وغير المتعقَّب، دورة stash كاملة، تطبيق رقعة hunk
 وعكسها، رفض رقعة تخصّ ملفًا آخر، تنقيح الأسرار، وبناء أوامر `gh` وتحليل مخرجاتها.
@@ -111,7 +123,7 @@ React (WebView)  ──invoke──▶  Rust commands  ──argv──▶  git
 | `src-tauri/src/settings.rs` | الإعدادات، keychain مع بديل `0600` |
 | `src-tauri/src/audit.rs` | سجل JSONL إضافي فقط لكل عملية كتابة |
 | `src/lib/store.ts` | حالة الواجهة وكل العمليات غير المتزامنة |
-| `src/components/` | الواجهة: Sidebar, Header, Changes, Diff, Composer, History, Pulls, Agent |
+| `src/components/` | الواجهة: Sidebar, Header, Changes, Diff, Composer, History, Pulls, Repo, Agent |
 
 ---
 
@@ -176,6 +188,11 @@ release، تنفيذ خطة) تُسجَّل في `audit.jsonl` داخل مجلد
 - الدمج يدعم squash / merge commit / rebase، مع حذف الفرع اختياريًا.
 - الإصدارات: `gh release create` مع tag مُتحقَّق منه، draft/prerelease/target.
 - عند غياب `gh` أو المصادقة تعرض الواجهة تعليمات `gh auth login` بدل الفشل الصامت.
+
+## أدوات المستودع
+
+تبويب **Repo** (`⌘4`) يجمع: Tags، Reflog (مع إنشاء فرع من أي نقطة)، Remotes، ومقارنة الفروع.
+وزر «Undo last commit» يعمل بـ `reset --soft` ويُرفض إذا كان الـ commit منشورًا.
 
 ## الخطوة التالية (v1.2)
 
