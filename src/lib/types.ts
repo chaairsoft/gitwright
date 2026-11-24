@@ -69,6 +69,7 @@ export interface Settings {
   protectMain: boolean;
   recentRepos: RecentRepo[];
   hasApiKey: boolean;
+  keyStorage: string;
 }
 
 export interface RecentRepo {
@@ -160,4 +161,24 @@ export interface ReleaseSpec {
   draft: boolean;
   prerelease: boolean;
   target: string | null;
+}
+
+export interface StashEntry {
+  index: number;
+  refName: string;
+  oid: string;
+  message: string;
+}
+
+export interface PrDraft {
+  title: string;
+  body: string;
+}
+
+export interface AuditEntry {
+  ts: number;
+  action: string;
+  ok: boolean;
+  detail: string;
+  error: string | null;
 }

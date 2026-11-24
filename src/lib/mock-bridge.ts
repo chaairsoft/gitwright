@@ -194,6 +194,7 @@ const settings: Settings = {
   apiKey: "",
   protectMain: true,
   hasApiKey: true,
+  keyStorage: "keychain",
   recentRepos: [
     { path: "/home/dev/projects/demo-repo", name: "demo-repo", lastOpened: now() },
     { path: "/home/dev/projects/api-gateway", name: "api-gateway", lastOpened: now() - 86_400 },
@@ -336,6 +337,65 @@ export function installMockBridge() {
       };
     },
     test_llm: () => "ready",
+    fetch: () => buildState(),
+    discard: (args) => {
+      const paths = args.paths as string[];
+      files = files.filter((f) => !paths.includes(f.path));
+      return buildState();
+    },
+    apply_patch: (args) => {
+      const path = String(args.path);
+      const reverse = Boolean(args.reverse);
+      const f = findFile(path);
+      if (f) {
+        f.staged = !reverse;
+        f.unstaged = reverse;
+        f.index = reverse ? " " : "M";
+        f.worktree = reverse ? "M" : " ";
+      }
+      return buildState();
+    },
+    stash_list: () => [
+      { index: 0, refName: "stash@{0}", oid: "9f3a1c2", message: "WIP on feat/ui: draft notes" },
+      { index: 1, refName: "stash@{1}", oid: "1b7ee04", message: "myworkflow stash" },
+    ],
+    stash_push: () => {
+      files = [];
+      return buildState();
+    },
+    stash_apply: () => buildState(),
+    stash_pop: () => buildState(),
+    stash_drop: () => buildState(),
+    generate_pr_description: () => ({
+      title: "feat(ui): greet fallback and farewell helper",
+      body:
+        "## Summary\n\nAdds a fallback greeting and a farewell helper so the profile screen can reuse the copy.\n\n## Changes\n\n- return \"hello there\" when no name is supplied\n- add `farewell()`\n- update setup docs\n\n## Testing\n\n- run `npm run dev` and call `greet(\"\")`\n- check the profile screen copy",
+    }),
+    generate_release_notes: () =>
+      "## Features\n\n- Add a greet fallback and a farewell helper\n- Publish the first public release\n\n## Fixes\n\n- Handle empty porcelain records in the parser\n\n## Other\n\n- Bump Vite to 5.4",
+    audit_tail: () => [
+      {
+        ts: now() - 30,
+        action: "commit",
+        ok: true,
+        detail: '{"repo":"/home/dev/projects/demo-repo","message":"feat(ui): greet fallback and farewell helper","amend":false}',
+        error: null,
+      },
+      {
+        ts: now() - 600,
+        action: "apply_patch",
+        ok: true,
+        detail: '{"path":"src/app.ts","bytes":214,"reverse":false}',
+        error: null,
+      },
+      {
+        ts: now() - 900,
+        action: "push",
+        ok: false,
+        detail: '{"remote":"origin","branch":"feat/ui"}',
+        error: "fatal: the remote end hung up unexpectedly",
+      },
+    ],
     gh_status: () => ({
       installed: true,
       authenticated: true,

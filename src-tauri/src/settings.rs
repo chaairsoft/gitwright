@@ -1,8 +1,10 @@
 //! Settings + credential storage.
 //!
-//! The API key is kept in a separate file with 0600 permissions (same approach
-//! gh uses on Linux) and is never returned to the webview or written to logs.
-//! The production path is the OS keychain — see README "Security".
+//! The API key lives in the OS keychain when the platform provides one
+//! (macOS Keychain, Windows Credential Manager, Secret Service on Linux).
+//! When no secret service is available we fall back to a 0600 file — the same
+//! thing gh does on Linux — and the UI reports which store is in use.
+//! The key is never returned to the webview and never written to logs.
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use tauri::{AppHandle, Manager};
@@ -34,6 +36,10 @@ pub struct Stored {
     pub model: String,
     pub protect_main: bool,
     pub recent_repos: Vec<RecentRepo>,
+    /// "keychain" once a key was written there; empty/"file" means the 0600 file.
+    /// Persisted so the boot path never has to touch the OS keychain.
+    #[serde(default)]
+    pub key_store: String,
 }
 
 impl Default for Stored {
@@ -43,6 +49,7 @@ impl Default for Stored {
             model: String::new(),
             protect_main: true,
             recent_repos: Vec::new(),
+            key_store: String::new(),
         }
     }
 }
@@ -58,6 +65,9 @@ pub struct SettingsDto {
     pub protect_main: bool,
     pub recent_repos: Vec<RecentRepo>,
     pub has_api_key: bool,
+    /// "keychain" | "file" | "none"
+    #[serde(default)]
+    pub key_storage: String,
 }
 
 #[derive(Serialize, Deserialize, Default)]
@@ -82,6 +92,43 @@ fn key_path(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(config_dir(app)?.join("credentials.json"))
 }
 
+const KEYRING_SERVICE: &str = "dev.myworkflow.desktop";
+const KEYRING_USER: &str = "llm-api-key";
+
+fn keyring_entry() -> Option<keyring::Entry> {
+    keyring::Entry::new(KEYRING_SERVICE, KEYRING_USER).ok()
+}
+
+fn read_keyring() -> Option<String> {
+    let entry = keyring_entry()?;
+    match entry.get_password() {
+        Ok(value) if !value.trim().is_empty() => Some(value),
+        _ => None,
+    }
+}
+
+fn write_keyring_verified(key: &str) -> bool {
+    let Some(entry) = keyring_entry() else {
+        return false;
+    };
+    if entry.set_password(key).is_err() {
+        return false;
+    }
+    // Only trust the store if it reads back what we wrote.
+    read_keyring().as_deref() == Some(key)
+}
+
+fn file_key(app: &AppHandle) -> String {
+    let Ok(path) = key_path(app) else {
+        return String::new();
+    };
+    std::fs::read_to_string(path)
+        .ok()
+        .and_then(|s| serde_json::from_str::<KeyFile>(&s).ok())
+        .map(|k| k.api_key)
+        .unwrap_or_default()
+}
+
 pub fn load_stored(app: &AppHandle) -> Stored {
     let Ok(path) = settings_path(app) else {
         return Stored::default();
@@ -99,17 +146,36 @@ pub fn save_stored(app: &AppHandle, stored: &Stored) -> Result<(), String> {
 }
 
 fn load_key(app: &AppHandle) -> String {
-    let Ok(path) = key_path(app) else {
-        return String::new();
-    };
-    std::fs::read_to_string(path)
-        .ok()
-        .and_then(|s| serde_json::from_str::<KeyFile>(&s).ok())
-        .map(|k| k.api_key)
-        .unwrap_or_default()
+    let stored = load_stored(app);
+    if stored.key_store == "keychain" {
+        if let Some(key) = read_keyring() {
+            return key;
+        }
+    }
+    file_key(app)
 }
 
-fn save_key(app: &AppHandle, api_key: &str) -> Result<(), String> {
+/// Where the key currently lives, for honest reporting in the UI.
+pub fn key_storage(app: &AppHandle) -> &'static str {
+    let stored = load_stored(app);
+    if stored.key_store == "keychain" {
+        "keychain"
+    } else if !file_key(app).trim().is_empty() || stored.key_store == "file" {
+        "file"
+    } else {
+        "none"
+    }
+}
+
+fn save_key(app: &AppHandle, api_key: &str) -> Result<&'static str, String> {
+    if write_keyring_verified(api_key) {
+        // Do not keep a second copy on disk once the keychain has it.
+        if let Ok(path) = key_path(app) {
+            let _ = std::fs::remove_file(path);
+        }
+        return Ok("keychain");
+    }
+
     let path = key_path(app)?;
     let json = serde_json::to_string(&KeyFile {
         api_key: api_key.to_string(),
@@ -122,7 +188,7 @@ fn save_key(app: &AppHandle, api_key: &str) -> Result<(), String> {
         use std::os::unix::fs::PermissionsExt;
         let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
     }
-    Ok(())
+    Ok("file")
 }
 
 pub fn get(app: &AppHandle) -> SettingsDto {
@@ -134,19 +200,19 @@ pub fn get(app: &AppHandle) -> SettingsDto {
         protect_main: stored.protect_main,
         recent_repos: stored.recent_repos,
         has_api_key: !load_key(app).trim().is_empty(),
+        key_storage: key_storage(app).to_string(),
     }
 }
 
 pub fn save(app: &AppHandle, dto: SettingsDto) -> Result<SettingsDto, String> {
+    let mut stored = load_stored(app);
     if !dto.api_key.trim().is_empty() {
-        save_key(app, dto.api_key.trim())?;
+        stored.key_store = save_key(app, dto.api_key.trim())?.to_string();
     }
-    let stored = Stored {
-        base_url: dto.base_url.trim().to_string(),
-        model: dto.model.trim().to_string(),
-        protect_main: dto.protect_main,
-        recent_repos: dto.recent_repos,
-    };
+    stored.base_url = dto.base_url.trim().to_string();
+    stored.model = dto.model.trim().to_string();
+    stored.protect_main = dto.protect_main;
+    stored.recent_repos = dto.recent_repos;
     save_stored(app, &stored)?;
     Ok(get(app))
 }

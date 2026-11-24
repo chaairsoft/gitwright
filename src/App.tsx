@@ -95,7 +95,7 @@ export default function App() {
         ) : (
           <div className="flex min-h-0 flex-1">
             <section className="flex min-w-0 flex-1 flex-col border-r border-border">
-              <div className="flex h-10 shrink-0 items-center gap-2 px-3">
+              <div className="flex h-10 shrink-0 items-center gap-2 overflow-hidden px-3">
                 <Tabs value={tab} onValueChange={(v) => setTab(v as TabKey)}>
                   <TabsList>
                     <TabsTrigger value="changes">
@@ -127,7 +127,7 @@ export default function App() {
                   </TabsList>
                 </Tabs>
 
-                <span className="ml-auto font-mono text-[10px] text-muted-foreground/50">
+                <span className="ml-auto hidden shrink-0 whitespace-nowrap font-mono text-[10px] text-muted-foreground/50 xl:inline">
                   {staged} staged · {changed} changed
                 </span>
               </div>

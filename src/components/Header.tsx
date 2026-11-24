@@ -1,4 +1,13 @@
-import { ArrowDown, ArrowUp, ExternalLink, GitBranch, Loader2, RefreshCw, Upload } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  CloudDownload,
+  ExternalLink,
+  GitBranch,
+  Loader2,
+  RefreshCw,
+  Upload,
+} from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useStore } from "@/lib/store";
 import { repoWebUrl } from "@/lib/utils";
@@ -12,6 +21,7 @@ export function Header() {
   const refresh = useStore((s) => s.refresh);
   const push = useStore((s) => s.push);
   const pull = useStore((s) => s.pull);
+  const fetchRemote = useStore((s) => s.fetchRemote);
   const toast = useStore((s) => s.toast);
 
   if (!state) {
@@ -88,9 +98,19 @@ export function Header() {
             </Button>
           </Tip>
         ) : null}
-        <Tip label="Refresh">
+        <Tip label="Refresh the working tree">
           <Button variant="ghost" size="icon-sm" onClick={refresh} disabled={!!busy}>
             <RefreshCw className="size-3.5" />
+          </Button>
+        </Tip>
+        <Tip label="Fetch from all remotes">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={fetchRemote}
+            disabled={!!busy || summary.remotes.length === 0}
+          >
+            <CloudDownload className="size-3.5" />
           </Button>
         </Tip>
         <Button

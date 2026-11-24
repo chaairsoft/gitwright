@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { GitPullRequest, Loader2, Upload } from "lucide-react";
+import { GitPullRequest, Loader2, Sparkles, Upload } from "lucide-react";
 import { useStore } from "@/lib/store";
+import { api, errorText } from "@/lib/ipc";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -23,6 +24,8 @@ export function CreatePrDialog({
   const state = useStore((s) => s.state);
   const busy = useStore((s) => s.busy);
   const createPr = useStore((s) => s.createPr);
+  const toast = useStore((s) => s.toast);
+  const [generating, setGenerating] = useState(false);
 
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
@@ -65,9 +68,24 @@ export function CreatePrDialog({
 
   const needsPush = state ? !state.summary.upstream : false;
 
+  const generate = async () => {
+    if (!state || !base || !head) return;
+    setGenerating(true);
+    setError(null);
+    try {
+      const draft = await api.generatePrDescription(state.summary.root, base, head);
+      setTitle(draft.title);
+      setBody(draft.body);
+    } catch (err) {
+      toast("error", errorText(err));
+    } finally {
+      setGenerating(false);
+    }
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl">
+      <DialogContent className="max-w-xl max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <GitPullRequest className="size-4 text-primary" />
@@ -153,6 +171,19 @@ export function CreatePrDialog({
         </div>
 
         <DialogFooter>
+          <Button
+            variant="outline"
+            className="mr-auto gap-1.5"
+            onClick={generate}
+            disabled={generating || !head || !base || head === base || !state}
+          >
+            {generating ? (
+              <Loader2 className="size-3.5 animate-spin" />
+            ) : (
+              <Sparkles className="size-3.5" />
+            )}
+            Generate with AI
+          </Button>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>

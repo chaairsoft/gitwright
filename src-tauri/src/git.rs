@@ -292,15 +292,16 @@ fn parse_ordinary(rest: &str, field_count: usize) -> Option<FileStatus> {
     }
     let xy = parts[0];
     let path = parts[field_count - 1].to_string();
-    let index = xy.chars().next().unwrap_or(' ').to_string();
-    let worktree = xy.chars().nth(1).unwrap_or(' ').to_string();
-    let untracked = index == "?" || worktree == "?";
+    let index = xy.chars().next().unwrap_or('.').to_string();
+    let worktree = xy.chars().nth(1).unwrap_or('.').to_string();
+    // porcelain v2 uses "." for "unmodified" (v1 used a space).
+    let dirty = |c: &str| c != "." && c != " " && c != "?";
     Some(FileStatus {
         path,
         orig_path: None,
-        staged: index != " " && index != "?",
-        unstaged: worktree != " " && worktree != "?",
-        untracked,
+        staged: dirty(&index),
+        unstaged: dirty(&worktree),
+        untracked: false,
         conflicted: false,
         index,
         worktree,
@@ -815,6 +816,249 @@ pub async fn pull(root: &str) -> GResult<RepoState> {
     state(root).await
 }
 
+
+// ---------------------------------------------------------------------------
+// Fetch, discard, stash and partial staging
+// ---------------------------------------------------------------------------
+
+pub async fn fetch(root: &str) -> GResult<RepoState> {
+    run_ok(root, &["fetch", "--all", "--prune"]).await?;
+    state(root).await
+}
+
+/// Discards worktree changes. Tracked files are restored from the index;
+/// untracked files are deleted from disk, which is why the caller must confirm.
+pub async fn discard(root: &str, paths: &[String]) -> GResult<RepoState> {
+    if paths.is_empty() {
+        return msg("no files selected");
+    }
+    let root_canon = std::fs::canonicalize(root)
+        .map_err(|e| GitError::Message(format!("cannot resolve the repository path: {e}")))?;
+    let mut tracked: Vec<String> = Vec::new();
+
+    for p in paths {
+        let rel = safe_rel_path(p)?;
+        let out = run_raw(root, &["ls-files", "--error-unmatch", "--", &rel]).await?;
+        if out.code == 0 {
+            tracked.push(rel);
+            continue;
+        }
+
+        let full = root_canon.join(&rel);
+        let parent = full
+            .parent()
+            .ok_or_else(|| GitError::Message("invalid path".into()))?;
+        let parent_canon = std::fs::canonicalize(parent)
+            .map_err(|e| GitError::Message(format!("cannot resolve {rel}: {e}")))?;
+        if !parent_canon.starts_with(&root_canon) {
+            return msg(format!("refusing to delete outside the repository: {rel}"));
+        }
+        let meta = std::fs::symlink_metadata(&full)
+            .map_err(|e| GitError::Message(format!("cannot stat {rel}: {e}")))?;
+        if meta.is_dir() {
+            return msg(format!("refusing to delete a directory: {rel}"));
+        }
+        std::fs::remove_file(&full)
+            .map_err(|e| GitError::Message(format!("could not delete {rel}: {e}")))?;
+    }
+
+    if !tracked.is_empty() {
+        let mut args: Vec<&str> = vec!["restore", "--worktree", "--"];
+        args.extend(tracked.iter().map(|s| s.as_str()));
+        run_ok(root, &args).await?;
+    }
+
+    state(root).await
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct StashEntry {
+    pub index: usize,
+    pub ref_name: String,
+    pub oid: String,
+    pub message: String,
+}
+
+pub fn stash_ref(index: usize) -> String {
+    format!("stash@{{{index}}}")
+}
+
+pub async fn stash_list(root: &str) -> GResult<Vec<StashEntry>> {
+    let out = run_ok(root, &["stash", "list", "--format=%gd%x1f%H%x1f%gs"]).await?;
+    Ok(out
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .enumerate()
+        .filter_map(|(index, line)| {
+            let mut f = line.splitn(3, '\x1f');
+            let ref_name = f.next()?.to_string();
+            let oid = f.next().unwrap_or("").to_string();
+            let message = f.next().unwrap_or("").to_string();
+            Some(StashEntry {
+                index,
+                ref_name,
+                oid,
+                message,
+            })
+        })
+        .collect())
+}
+
+pub async fn stash_push(root: &str, message: Option<String>) -> GResult<RepoState> {
+    let files = read_files(root).await?;
+    if files.is_empty() {
+        return msg("nothing to stash");
+    }
+    let text = message.unwrap_or_default().trim().to_string();
+    let text = if text.is_empty() {
+        "myworkflow stash".to_string()
+    } else {
+        text
+    };
+    if text.len() > 200 {
+        return msg("the stash message is too long");
+    }
+    run_ok(
+        root,
+        &["stash", "push", "--include-untracked", "-m", &text],
+    )
+    .await?;
+    state(root).await
+}
+
+pub async fn stash_apply(root: &str, index: usize) -> GResult<RepoState> {
+    let r = stash_ref(index);
+    run_ok(root, &["stash", "apply", &r]).await?;
+    state(root).await
+}
+
+pub async fn stash_pop(root: &str, index: usize) -> GResult<RepoState> {
+    let r = stash_ref(index);
+    run_ok(root, &["stash", "pop", &r]).await?;
+    state(root).await
+}
+
+pub async fn stash_drop(root: &str, index: usize) -> GResult<RepoState> {
+    let r = stash_ref(index);
+    run_ok(root, &["stash", "drop", &r]).await?;
+    state(root).await
+}
+
+async fn run_ok_stdin(dir: &str, args: &[&str], input: &str) -> GResult<String> {
+    use tokio::io::AsyncWriteExt;
+
+    let mut cmd = Command::new("git");
+    cmd.arg("-C")
+        .arg(dir)
+        .args(args)
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .env("GIT_PAGER", "cat")
+        .env("LC_ALL", "C")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+
+    let mut child = match cmd.spawn() {
+        Ok(c) => c,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            return msg("`git` was not found on PATH. Install Git and restart the app.")
+        }
+        Err(e) => return Err(GitError::Failed(format!("could not spawn git: {e}"))),
+    };
+
+    if let Some(mut stdin) = child.stdin.take() {
+        stdin
+            .write_all(input.as_bytes())
+            .await
+            .map_err(|e| GitError::Failed(format!("could not write to git: {e}")))?;
+        drop(stdin);
+    }
+
+    let output = match tokio::time::timeout(CMD_TIMEOUT, child.wait_with_output()).await {
+        Err(_) => return msg("git apply timed out"),
+        Ok(Err(e)) => return Err(GitError::Failed(format!("git apply failed: {e}"))),
+        Ok(Ok(o)) => o,
+    };
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+        return Err(GitError::Failed(if stderr.is_empty() {
+            "git apply failed".into()
+        } else {
+            stderr
+        }));
+    }
+    Ok(String::from_utf8_lossy(&output.stdout).to_string())
+}
+
+/// Validates that a patch describes exactly one file, then applies it to the
+/// index (or reverses it to unstage). Used for hunk-level staging.
+pub async fn apply_patch(root: &str, path: &str, patch: &str, reverse: bool) -> GResult<RepoState> {
+    let rel = safe_rel_path(path)?;
+    if patch.len() > 2_000_000 {
+        return msg("the patch is too large");
+    }
+    if !patch.contains("@@") {
+        return msg("the patch has no hunks");
+    }
+
+    let expected_a = format!("a/{rel}");
+    let expected_b = format!("b/{rel}");
+    let mut headers = 0usize;
+    for line in patch.lines() {
+        if let Some(rest) = line.strip_prefix("diff --git ") {
+            headers += 1;
+            if !(rest.starts_with(&expected_a) && rest.ends_with(&expected_b)) {
+                return msg("the patch does not match the selected file");
+            }
+        }
+    }
+    if headers != 1 {
+        return msg("the patch must describe exactly one file");
+    }
+
+    let mut args: Vec<&str> = vec!["apply", "--cached", "--whitespace=nowarn"];
+    if reverse {
+        args.push("--reverse");
+    }
+    run_ok_stdin(root, &args, patch).await?;
+    state(root).await
+}
+
+const RANGE_ALLOWED: &str = "-._/~^@{}:0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+fn validate_range(range: &str) -> GResult<()> {
+    if range.trim().is_empty() || range.starts_with('-') {
+        return msg("invalid revision range");
+    }
+    if !range.chars().all(|c| RANGE_ALLOWED.contains(c)) {
+        return msg("invalid revision range");
+    }
+    Ok(())
+}
+
+/// Recent commit messages, used as model context for PR/release text.
+pub async fn commit_context(root: &str, range: Option<&str>, limit: usize) -> GResult<String> {
+    let limit = limit.clamp(1, 200).to_string();
+    let mut args: Vec<&str> = vec!["log"];
+    if let Some(r) = range {
+        validate_range(r)?;
+        args.push(r);
+    }
+    args.push("-n");
+    args.push(&limit);
+    args.push("--pretty=format:%s%n%b%n---");
+    let out = run_ok(root, &args).await?;
+    Ok(redact_secrets(&out))
+}
+
+pub async fn diff_stat_range(root: &str, range: &str) -> GResult<String> {
+    validate_range(range)?;
+    let out = run_ok(root, &["diff", "--stat", range]).await?;
+    Ok(redact_secrets(&out))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -859,6 +1103,9 @@ mod tests {
         assert_eq!(files.len(), 3);
         let renamed = files.iter().find(|f| f.path == "new.rs").unwrap();
         assert_eq!(renamed.orig_path.as_deref(), Some("old.rs"));
+        assert!(renamed.staged && !renamed.unstaged, "R. must be staged-only");
+        let modified = files.iter().find(|f| f.path == "src/a.rs").unwrap();
+        assert!(!modified.staged && modified.unstaged, ".M must be worktree-only");
         let untracked = files.iter().find(|f| f.path == "untracked dir/file.txt").unwrap();
         assert!(untracked.untracked);
     }
@@ -920,5 +1167,138 @@ mod tests {
         let out = redact_secrets("api_key = super-secret\nnormal line\n");
         assert!(!out.contains("super-secret"));
         assert!(out.contains("normal line"));
+    }
+}
+
+#[cfg(test)]
+mod tests_phase1 {
+    use super::*;
+    use std::fs;
+
+    fn sh(dir: &Path, args: &[&str]) {
+        let out = std::process::Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args(args)
+            .env("GIT_AUTHOR_NAME", "Test")
+            .env("GIT_AUTHOR_EMAIL", "test@example.com")
+            .env("GIT_COMMITTER_NAME", "Test")
+            .env("GIT_COMMITTER_EMAIL", "test@example.com")
+            .output()
+            .expect("run git");
+        assert!(
+            out.status.success(),
+            "git {args:?} failed: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+
+    fn repo_with_commit() -> tempfile::TempDir {
+        let dir = tempfile::tempdir().unwrap();
+        sh(dir.path(), &["init", "-b", "main"]);
+        sh(dir.path(), &["config", "user.name", "Test"]);
+        sh(dir.path(), &["config", "user.email", "test@example.com"]);
+        fs::write(dir.path().join("a.txt"), "one\n").unwrap();
+        sh(dir.path(), &["add", "."]);
+        sh(dir.path(), &["commit", "-m", "feat: add a"]);
+        dir
+    }
+
+    fn root(dir: &tempfile::TempDir) -> String {
+        dir.path().to_str().unwrap().to_string()
+    }
+
+    #[tokio::test]
+    async fn discards_tracked_and_untracked_files() {
+        let dir = repo_with_commit();
+        let root = root(&dir);
+        fs::write(dir.path().join("a.txt"), "changed\n").unwrap();
+        fs::write(dir.path().join("scratch.txt"), "temp\n").unwrap();
+
+        let st = discard(&root, &["a.txt".to_string(), "scratch.txt".to_string()])
+            .await
+            .unwrap();
+
+        assert!(st.files.is_empty(), "worktree should be clean: {:?}", st.files);
+        assert_eq!(
+            fs::read_to_string(dir.path().join("a.txt")).unwrap(),
+            "one\n"
+        );
+        assert!(!dir.path().join("scratch.txt").exists());
+    }
+
+    #[tokio::test]
+    async fn refuses_to_discard_outside_the_repository() {
+        let dir = repo_with_commit();
+        let root = root(&dir);
+        let err = discard(&root, &["../outside.txt".to_string()])
+            .await
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("unsafe path"), "unexpected: {err}");
+    }
+
+    #[tokio::test]
+    async fn stash_roundtrip() {
+        let dir = repo_with_commit();
+        let root = root(&dir);
+        fs::write(dir.path().join("a.txt"), "changed\n").unwrap();
+        fs::write(dir.path().join("new.txt"), "untracked\n").unwrap();
+
+        let st = stash_push(&root, Some("work in progress".into())).await.unwrap();
+        assert!(st.files.is_empty());
+
+        let list = stash_list(&root).await.unwrap();
+        assert_eq!(list.len(), 1);
+        assert!(list[0].message.contains("work in progress"));
+
+        let st = stash_pop(&root, 0).await.unwrap();
+        assert!(st.files.iter().any(|f| f.path == "a.txt"));
+        assert!(st.files.iter().any(|f| f.path == "new.txt" && f.untracked));
+        assert!(stash_list(&root).await.unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn hunk_patch_stages_then_unstages() {
+        let dir = repo_with_commit();
+        let root = root(&dir);
+        fs::write(dir.path().join("a.txt"), "two\n").unwrap();
+
+        let unstaged = file_diff(&root, "a.txt", false).await.unwrap();
+        assert!(unstaged.patch.contains("@@"));
+        let st = apply_patch(&root, "a.txt", &unstaged.patch, false)
+            .await
+            .unwrap();
+        let file = st.files.iter().find(|f| f.path == "a.txt").unwrap();
+        assert!(file.staged && !file.unstaged);
+
+        let staged = file_diff(&root, "a.txt", true).await.unwrap();
+        let st = apply_patch(&root, "a.txt", &staged.patch, true)
+            .await
+            .unwrap();
+        let file = st.files.iter().find(|f| f.path == "a.txt").unwrap();
+        assert!(!file.staged && file.unstaged);
+    }
+
+    #[tokio::test]
+    async fn rejects_a_patch_for_another_file() {
+        let dir = repo_with_commit();
+        let root = root(&dir);
+        fs::write(dir.path().join("a.txt"), "two\n").unwrap();
+        fs::write(dir.path().join("b.txt"), "bee\n").unwrap();
+        sh(dir.path(), &["add", "b.txt"]);
+
+        let diff = file_diff(&root, "b.txt", true).await.unwrap();
+        let err = apply_patch(&root, "a.txt", &diff.patch, false)
+            .await
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("does not match"), "unexpected: {err}");
+    }
+
+    #[test]
+    fn stash_refs_are_formatted() {
+        assert_eq!(stash_ref(0), "stash@{0}");
+        assert_eq!(stash_ref(12), "stash@{12}");
     }
 }

@@ -1,17 +1,21 @@
 import { useMemo, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import {
+  Archive,
+  ArrowUp,
   Check,
   ChevronDown,
   FolderGit2,
   GitBranch,
   Plus,
+  RotateCcw,
   Search,
   Settings,
   Trash2,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
+import type { StashEntry } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import {
@@ -49,6 +53,14 @@ export function Sidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
   const [query, setQuery] = useState("");
   const [newBranchOpen, setNewBranchOpen] = useState(false);
   const [branchName, setBranchName] = useState("");
+  const [dropTarget, setDropTarget] = useState<StashEntry | null>(null);
+
+  const stashes = useStore((s) => s.stashes);
+  const stashPush = useStore((s) => s.stashPush);
+  const stashApply = useStore((s) => s.stashApply);
+  const stashPop = useStore((s) => s.stashPop);
+  const stashDrop = useStore((s) => s.stashDrop);
+  const dirtyCount = useStore((s) => s.state?.files.length ?? 0);
 
   const branches = useMemo(() => {
     const list = state?.branches ?? [];
@@ -193,6 +205,74 @@ export function Sidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
         ) : null}
       </div>
 
+
+      <div className="border-t border-border px-2 py-1.5">
+        <div className="flex items-center gap-1 px-1 pb-1">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
+            Stashes
+          </span>
+          <span className="text-[10px] text-muted-foreground/50">{stashes.length}</span>
+          <Tip label="Stash all changes (including untracked)">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="ml-auto size-5 text-muted-foreground"
+              onClick={stashPush}
+              disabled={!state || dirtyCount === 0 || !!busy}
+            >
+              <Archive className="size-3" />
+            </Button>
+          </Tip>
+        </div>
+        <div className="max-h-32 overflow-y-auto">
+          {stashes.length === 0 ? (
+            <p className="px-1 py-1 text-[10.5px] text-muted-foreground/60">
+              No stashes.
+            </p>
+          ) : (
+            stashes.map((stash) => (
+              <div
+                key={stash.refName}
+                className="group flex items-center gap-1 rounded px-1 py-0.5 text-[10.5px] text-muted-foreground hover:bg-accent/60"
+                title={stash.message}
+              >
+                <span className="shrink-0 font-mono text-[9.5px] text-muted-foreground/60">
+                  {stash.refName}
+                </span>
+                <span className="min-w-0 flex-1 truncate">{stash.message}</span>
+                <Tip label="Apply">
+                  <button
+                    className="hidden rounded p-0.5 hover:text-foreground group-hover:block"
+                    onClick={() => stashApply(stash.index)}
+                    disabled={!!busy}
+                  >
+                    <RotateCcw className="size-3" />
+                  </button>
+                </Tip>
+                <Tip label="Pop (apply and drop)">
+                  <button
+                    className="hidden rounded p-0.5 hover:text-foreground group-hover:block"
+                    onClick={() => stashPop(stash.index)}
+                    disabled={!!busy}
+                  >
+                    <ArrowUp className="size-3" />
+                  </button>
+                </Tip>
+                <Tip label="Drop">
+                  <button
+                    className="hidden rounded p-0.5 hover:text-destructive group-hover:block"
+                    onClick={() => setDropTarget(stash)}
+                    disabled={!!busy}
+                  >
+                    <Trash2 className="size-3" />
+                  </button>
+                </Tip>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+
       <div className="border-t border-border px-3 py-2">
         <p className="truncate font-mono text-[10px] text-muted-foreground/60">
           {state?.summary.remoteUrl ?? "local only"}
@@ -238,6 +318,35 @@ export function Sidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!dropTarget} onOpenChange={(v) => !v && setDropTarget(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-destructive">
+              <Trash2 className="size-4" />
+              Drop stash
+            </DialogTitle>
+            <DialogDescription className="break-words">
+              {dropTarget?.refName} — {dropTarget?.message}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setDropTarget(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={!!busy}
+              onClick={() => {
+                if (dropTarget) stashDrop(dropTarget.index);
+                setDropTarget(null);
+              }}
+            >
+              Drop
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </aside>

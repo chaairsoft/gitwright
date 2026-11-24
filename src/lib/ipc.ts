@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
+  AuditEntry,
   CommitResult,
   DiffPayload,
   GhStatus,
@@ -7,6 +8,7 @@ import type {
   Plan,
   PlanResult,
   PlannedStep,
+  PrDraft,
   PrRef,
   PrSpec,
   PullRequest,
@@ -14,6 +16,7 @@ import type {
   ReleaseSpec,
   RepoState,
   Settings,
+  StashEntry,
 } from "./types";
 
 const call = <T>(cmd: string, args?: Record<string, unknown>) =>
@@ -63,6 +66,25 @@ export const api = {
   ) => call<void>("merge_pr", { repo, number, strategy, deleteBranch }),
   createRelease: (repo: string, spec: ReleaseSpec) =>
     call<PrRef>("create_release", { repo, spec }),
+  fetch: (repo: string) => call<RepoState>("fetch", { repo }),
+  discard: (repo: string, paths: string[]) =>
+    call<RepoState>("discard", { repo, paths }),
+  applyPatch: (repo: string, path: string, patch: string, reverse: boolean) =>
+    call<RepoState>("apply_patch", { repo, path, patch, reverse }),
+  stashList: (repo: string) => call<StashEntry[]>("stash_list", { repo }),
+  stashPush: (repo: string, message: string | null) =>
+    call<RepoState>("stash_push", { repo, message }),
+  stashApply: (repo: string, index: number) =>
+    call<RepoState>("stash_apply", { repo, index }),
+  stashPop: (repo: string, index: number) =>
+    call<RepoState>("stash_pop", { repo, index }),
+  stashDrop: (repo: string, index: number) =>
+    call<RepoState>("stash_drop", { repo, index }),
+  generatePrDescription: (repo: string, base: string, head: string) =>
+    call<PrDraft>("generate_pr_description", { repo, base, head }),
+  generateReleaseNotes: (repo: string, fromTag: string | null) =>
+    call<string>("generate_release_notes", { repo, fromTag }),
+  auditTail: (limit = 100) => call<AuditEntry[]>("audit_tail", { limit }),
 };
 
 export function errorText(error: unknown): string {

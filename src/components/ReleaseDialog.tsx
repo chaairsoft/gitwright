@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { Loader2, Rocket } from "lucide-react";
+import { Loader2, Rocket, Sparkles } from "lucide-react";
 import { useStore } from "@/lib/store";
+import { api, errorText } from "@/lib/ipc";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -23,6 +24,8 @@ export function ReleaseDialog({
   const state = useStore((s) => s.state);
   const busy = useStore((s) => s.busy);
   const createRelease = useStore((s) => s.createRelease);
+  const toast = useStore((s) => s.toast);
+  const [generating, setGenerating] = useState(false);
 
   const [tag, setTag] = useState("");
   const [title, setTitle] = useState("");
@@ -45,6 +48,24 @@ export function ReleaseDialog({
 
   const canSubmit = tag.trim().length > 0 && !busy;
 
+  const generate = async () => {
+    if (!state) return;
+    setGenerating(true);
+    setError(null);
+    try {
+      const notes = await api.generateReleaseNotes(
+        state.summary.root,
+        tag.trim() || null,
+      );
+      setNotes(notes);
+      if (!title.trim() && tag.trim()) setTitle(tag.trim());
+    } catch (err) {
+      toast("error", errorText(err));
+    } finally {
+      setGenerating(false);
+    }
+  };
+
   const submit = async () => {
     if (!canSubmit) return;
     setError(null);
@@ -62,7 +83,7 @@ export function ReleaseDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Rocket className="size-4 text-primary" />
@@ -132,6 +153,19 @@ export function ReleaseDialog({
         </div>
 
         <DialogFooter>
+          <Button
+            variant="outline"
+            className="mr-auto gap-1.5"
+            onClick={generate}
+            disabled={generating || !state}
+          >
+            {generating ? (
+              <Loader2 className="size-3.5 animate-spin" />
+            ) : (
+              <Sparkles className="size-3.5" />
+            )}
+            Generate notes
+          </Button>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>

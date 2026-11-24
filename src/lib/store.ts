@@ -11,6 +11,7 @@ import type {
   ReleaseSpec,
   RepoState,
   Settings,
+  StashEntry,
 } from "./types";
 
 export interface Toast {
@@ -49,6 +50,7 @@ interface Store {
   pulls: PullRequest[];
   pullsFilter: PullsFilter;
   pullsLoading: boolean;
+  stashes: StashEntry[];
 
   boot: () => Promise<void>;
   openRepo: (path: string) => Promise<void>;
@@ -73,6 +75,14 @@ interface Store {
   runPlan: (id: string, allowProtected: boolean) => Promise<void>;
   clearAgent: () => void;
   refreshDiff: () => Promise<void>;
+  fetchRemote: () => Promise<void>;
+  discardPaths: (paths: string[]) => Promise<void>;
+  applyPatch: (patch: string, reverse: boolean) => Promise<void>;
+  loadStashes: () => Promise<void>;
+  stashPush: () => Promise<void>;
+  stashApply: (index: number) => Promise<void>;
+  stashPop: (index: number) => Promise<void>;
+  stashDrop: (index: number) => Promise<void>;
   loadPulls: (filter?: PullsFilter) => Promise<void>;
   createPr: (spec: PrSpec) => Promise<boolean>;
   mergePr: (number: number, strategy: MergeStrategy, deleteBranch: boolean) => Promise<boolean>;
@@ -119,6 +129,7 @@ export const useStore = create<Store>((set, get) => {
     pulls: [],
     pullsFilter: "open",
     pullsLoading: false,
+    stashes: [],
 
     boot: async () => {
       try {
@@ -133,7 +144,7 @@ export const useStore = create<Store>((set, get) => {
     },
 
     openRepo: async (path) => {
-      set({ busy: "Opening repository…", pulls: [], gh: null });
+      set({ busy: "Opening repository…", pulls: [], gh: null, stashes: [] });
       try {
         const state = await api.openRepo(path);
         set({
@@ -147,6 +158,7 @@ export const useStore = create<Store>((set, get) => {
         });
         const settings = await api.getSettings();
         set({ settings });
+        await get().loadStashes();
       } catch (err) {
         toast("error", errorText(err));
       } finally {
@@ -159,6 +171,7 @@ export const useStore = create<Store>((set, get) => {
       if (!state) return;
       try {
         applyState(await api.refresh(state.summary.root));
+        await get().loadStashes();
       } catch (err) {
         toast("error", errorText(err));
       }
@@ -473,6 +486,91 @@ export const useStore = create<Store>((set, get) => {
         toast("success", `Release ${spec.tag} created${rel.url ? "" : " (no URL returned)"}`);
       });
       return ok;
+    },
+
+    fetchRemote: async () => {
+      const state = get().state;
+      if (!state) return;
+      await guard("Fetching…", async () => {
+        applyState(await api.fetch(state.summary.root));
+        toast("success", "Fetched all remotes");
+      });
+    },
+
+    discardPaths: async (paths) => {
+      const state = get().state;
+      if (!state || paths.length === 0) return;
+      const selected = get().selected;
+      await guard("Discarding changes…", async () => {
+        applyState(await api.discard(state.summary.root, paths));
+        if (selected && paths.includes(selected.path)) {
+          set({ selected: null, diff: null });
+        } else if (selected) {
+          await get().refreshDiff();
+        }
+        toast("success", `Discarded ${paths.length} file(s)`);
+      });
+    },
+
+    applyPatch: async (patch, reverse) => {
+      const state = get().state;
+      const selected = get().selected;
+      if (!state || !selected) return;
+      await guard(reverse ? "Unstaging hunk…" : "Staging hunk…", async () => {
+        applyState(
+          await api.applyPatch(state.summary.root, selected.path, patch, reverse),
+        );
+        await get().refreshDiff();
+      });
+    },
+
+    loadStashes: async () => {
+      const state = get().state;
+      if (!state) return;
+      try {
+        set({ stashes: await api.stashList(state.summary.root) });
+      } catch {
+        set({ stashes: [] });
+      }
+    },
+
+    stashPush: async () => {
+      const state = get().state;
+      if (!state) return;
+      await guard("Stashing…", async () => {
+        applyState(await api.stashPush(state.summary.root, null));
+        set({ selected: null, diff: null });
+        await get().loadStashes();
+        toast("success", "Changes stashed");
+      });
+    },
+
+    stashApply: async (index) => {
+      const state = get().state;
+      if (!state) return;
+      await guard("Applying stash…", async () => {
+        applyState(await api.stashApply(state.summary.root, index));
+        await get().loadStashes();
+      });
+    },
+
+    stashPop: async (index) => {
+      const state = get().state;
+      if (!state) return;
+      await guard("Popping stash…", async () => {
+        applyState(await api.stashPop(state.summary.root, index));
+        await get().loadStashes();
+        toast("success", "Stash applied and dropped");
+      });
+    },
+
+    stashDrop: async (index) => {
+      const state = get().state;
+      if (!state) return;
+      await guard("Dropping stash…", async () => {
+        applyState(await api.stashDrop(state.summary.root, index));
+        await get().loadStashes();
+      });
     },
 
     // internal helper used by stage/unstage
