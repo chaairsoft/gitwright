@@ -423,6 +423,22 @@ export function installMockBridge() {
       };
     },
     file_history: () => commits.slice(0, 4).map((c) => ({ ...c })),
+    blame: (args) => {
+      const path = String(args.path);
+      const lines = String(PATCHES[path] ?? "one\ntwo\nthree\n")
+        .split("\n")
+        .slice(0, 12)
+        .map((content, i) => ({
+          oid: commits[i % 3]?.id ?? "0".repeat(40),
+          shortOid: commits[i % 3]?.shortId ?? "0000000",
+          author: commits[i % 3]?.author ?? "You",
+          authorTime: commits[i % 3]?.time ?? Math.floor(Date.now() / 1000),
+          summary: commits[i % 3]?.summary ?? "uncommitted",
+          lineNo: i + 1,
+          content: content || " ",
+        }));
+      return { path, revision: args.rev ?? null, lines, truncated: false, binary: false };
+    },
     search_commits: (args) => {
       const q = String(args.query).toLowerCase();
       return commits.filter((c) => c.summary.toLowerCase().includes(q)).map((c) => ({ ...c }));

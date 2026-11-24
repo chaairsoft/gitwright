@@ -9,7 +9,8 @@ use tauri::AppHandle;
 
 use agent::{ChatTurn, Plan, PlanResult, PlannedStep, PrDraft};
 use git::{
-    CommitResult, CompareResult, DiffPayload, ReflogEntry, RemoteInfo, RepoState, StashEntry, TagInfo,
+    BlameResult, CommitResult, CompareResult, DiffPayload, ReflogEntry, RemoteInfo, RepoState,
+    StashEntry, TagInfo,
 };
 use remote::{
     GhStatus, MergeStrategy, PrDetails, PrRef, PrSpec, PullRequest, ReleaseSpec,
@@ -588,6 +589,11 @@ async fn file_history(
 }
 
 #[tauri::command]
+async fn blame(repo: String, path: String, rev: Option<String>) -> Result<BlameResult, String> {
+    git::blame(&repo, &path, rev).await.map_err(e)
+}
+
+#[tauri::command]
 async fn search_commits(
     repo: String,
     query: String,
@@ -642,6 +648,7 @@ pub fn run() {
             compare_branches,
             file_history,
             search_commits,
+            blame,
             gh_status,
             list_prs,
             create_pr,

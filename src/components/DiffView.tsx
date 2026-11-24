@@ -1,10 +1,11 @@
 import { useMemo, useState } from "react";
-import { FileDiff, History, Loader2, Minus, Plus, Undo2 } from "lucide-react";
+import { FileDiff, Fingerprint, History, Loader2, Minus, Plus, Undo2 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tooltip";
 import { FileHistoryDialog } from "@/components/FileHistoryDialog";
+import { BlameDialog } from "@/components/BlameDialog";
 
 type RowKind = "meta" | "hunk" | "add" | "del" | "ctx";
 
@@ -132,6 +133,7 @@ export function DiffView() {
   const unstagePaths = useStore((s) => s.unstagePaths);
   const busy = useStore((s) => s.busy);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [blameOpen, setBlameOpen] = useState(false);
 
   const parsed = useMemo(() => (diff ? parsePatch(diff.patch) : null), [diff]);
   const file = files?.find((f) => f.path === selected?.path);
@@ -161,6 +163,17 @@ export function DiffView() {
             <span className="text-add">+{diff.additions}</span>
             <span className="text-del">-{diff.deletions}</span>
           </span>
+        ) : null}
+        {selected ? (
+          <Tip label="Blame">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => setBlameOpen(true)}
+            >
+              <Fingerprint className="size-3.5" />
+            </Button>
+          </Tip>
         ) : null}
         {selected ? (
           <Tip label="File history">
@@ -264,6 +277,11 @@ export function DiffView() {
         open={historyOpen}
         onOpenChange={setHistoryOpen}
         path={selected?.path ?? null}
+      />
+      <BlameDialog
+        open={blameOpen}
+        onOpenChange={setBlameOpen}
+        initialPath={selected?.path ?? null}
       />
     </aside>
   );

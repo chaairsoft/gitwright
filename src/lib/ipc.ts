@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
   AuditEntry,
+  BlameResult,
   ChatTurn,
   CommitInfo,
   CommitResult,
@@ -136,6 +137,8 @@ export const api = {
     call<CommitInfo[]>("file_history", { repo, path, limit }),
   searchCommits: (repo: string, query: string, limit = 50) =>
     call<CommitInfo[]>("search_commits", { repo, query, limit }),
+  blame: (repo: string, path: string, rev: string | null) =>
+    call<BlameResult>("blame", { repo, path, rev }),
 };
 
 export function errorText(error: unknown): string {

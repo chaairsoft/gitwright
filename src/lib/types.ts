@@ -278,3 +278,21 @@ export interface PrDetails {
 }
 
 export type ReviewVerdict = "approve" | "requestChanges" | "comment";
+
+export interface BlameLine {
+  oid: string;
+  shortOid: string;
+  author: string;
+  authorTime: number;
+  summary: string;
+  lineNo: number;
+  content: string;
+}
+
+export interface BlameResult {
+  path: string;
+  revision: string | null;
+  lines: BlameLine[];
+  truncated: boolean;
+  binary: boolean;
+}

@@ -1490,6 +1490,133 @@ pub fn read_repo_rules(root: &str) -> String {
     }
 }
 
+
+// ---------------------------------------------------------------------------
+// Blame
+// ---------------------------------------------------------------------------
+
+const MAX_BLAME_LINES: usize = 3000;
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct BlameLine {
+    pub oid: String,
+    pub short_oid: String,
+    pub author: String,
+    pub author_time: u64,
+    pub summary: String,
+    pub line_no: u32,
+    pub content: String,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct BlameResult {
+    pub path: String,
+    pub revision: Option<String>,
+    pub lines: Vec<BlameLine>,
+    pub truncated: bool,
+    pub binary: bool,
+}
+
+pub fn parse_blame(out: &str, path: String, revision: Option<String>) -> BlameResult {
+    let mut lines: Vec<BlameLine> = Vec::new();
+    let mut pending: Option<(String, u32)> = None;
+    let mut author = String::new();
+    let mut author_time: u64 = 0;
+    let mut summary = String::new();
+
+    for line in out.lines() {
+        if let Some((oid, line_no)) = pending.take() {
+            if let Some(content) = line.strip_prefix('\t') {
+                lines.push(BlameLine {
+                    short_oid: oid.chars().take(7).collect(),
+                    oid,
+                    author: author.clone(),
+                    author_time,
+                    summary: summary.clone(),
+                    line_no,
+                    content: content.to_string(),
+                });
+                continue;
+            }
+            if let Some(v) = line.strip_prefix("author ") {
+                author = v.to_string();
+            } else if let Some(v) = line.strip_prefix("author-time ") {
+                author_time = v.trim().parse().unwrap_or(0);
+            } else if let Some(v) = line.strip_prefix("summary ") {
+                summary = v.to_string();
+            }
+            pending = Some((oid, line_no));
+            continue;
+        }
+
+        let mut parts = line.split(' ');
+        let oid = parts.next().unwrap_or("");
+        if oid.len() == 40 && oid.chars().all(|c| c.is_ascii_hexdigit()) {
+            let _orig = parts.next();
+            if let Some(final_no) = parts.next().and_then(|v| v.parse::<u32>().ok()) {
+                pending = Some((oid.to_string(), final_no));
+                author.clear();
+                author_time = 0;
+                summary.clear();
+            }
+        }
+    }
+
+    let truncated = lines.len() > MAX_BLAME_LINES;
+    lines.truncate(MAX_BLAME_LINES);
+    BlameResult {
+        path,
+        revision,
+        lines,
+        truncated,
+        binary: false,
+    }
+}
+
+pub async fn blame(root: &str, path: &str, rev: Option<String>) -> GResult<BlameResult> {
+    let rel = safe_rel_path(path)?;
+    let full = Path::new(root).join(&rel);
+    if !full.exists() {
+        return msg(format!("file not found: {rel}"));
+    }
+
+    if let Ok(sample) = std::fs::read(&full) {
+        if sample.iter().take(8000).any(|b| *b == 0) {
+            return Ok(BlameResult {
+                path: rel,
+                revision: rev,
+                lines: Vec::new(),
+                truncated: false,
+                binary: true,
+            });
+        }
+    }
+
+    let range = format!("1,{}", MAX_BLAME_LINES + 1);
+    let mut args: Vec<String> = vec![
+        "blame".into(),
+        "-L".into(),
+        range,
+        "--line-porcelain".into(),
+        "--".into(),
+    ];
+    let mut revision = None;
+    if let Some(r) = rev.as_deref().map(str::trim).filter(|r| !r.is_empty()) {
+        validate_rev_arg(r)?;
+        revision = Some(r.to_string());
+        let path_arg = args.pop().unwrap_or_else(|| "--".into());
+        args.push(r.to_string());
+        args.push(path_arg);
+    }
+    args.push(rel.clone());
+
+    let refs: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
+    let out = run_ok(root, &refs).await?;
+    Ok(parse_blame(&out, rel, revision))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1598,6 +1725,79 @@ mod tests {
         let out = redact_secrets("api_key = super-secret\nnormal line\n");
         assert!(!out.contains("super-secret"));
         assert!(out.contains("normal line"));
+    }
+}
+
+#[cfg(test)]
+mod tests_phase2 {
+    use super::*;
+    use std::fs;
+
+    fn sh(dir: &Path, args: &[&str], name: &str) {
+        let out = std::process::Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args(args)
+            .env("GIT_AUTHOR_NAME", name)
+            .env("GIT_AUTHOR_EMAIL", "test@example.com")
+            .env("GIT_COMMITTER_NAME", name)
+            .env("GIT_COMMITTER_EMAIL", "test@example.com")
+            .output()
+            .expect("run git");
+        assert!(
+            out.status.success(),
+            "git {args:?} failed: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+
+    fn repo() -> tempfile::TempDir {
+        let dir = tempfile::tempdir().unwrap();
+        sh(dir.path(), &["init", "-b", "main"], "First");
+        sh(dir.path(), &["config", "user.name", "First"], "First");
+        sh(dir.path(), &["config", "user.email", "test@example.com"], "First");
+        fs::write(dir.path().join("a.txt"), "one\ntwo\n").unwrap();
+        sh(dir.path(), &["add", "."], "First");
+        sh(dir.path(), &["commit", "-m", "feat: first"], "First");
+        fs::write(dir.path().join("a.txt"), "one\ntwo\nthree\n").unwrap();
+        sh(dir.path(), &["add", "."], "Second");
+        sh(dir.path(), &["commit", "-m", "feat: second"], "Second");
+        dir
+    }
+
+    fn root(dir: &tempfile::TempDir) -> String {
+        dir.path().to_str().unwrap().to_string()
+    }
+
+    #[tokio::test]
+    async fn blame_reports_the_author_of_each_line() {
+        let dir = repo();
+        let root = root(&dir);
+        let result = blame(&root, "a.txt", None).await.unwrap();
+        assert_eq!(result.lines.len(), 3);
+        assert_eq!(result.lines[0].author, "First");
+        assert_eq!(result.lines[2].author, "Second");
+        assert_eq!(result.lines[2].content, "three");
+        assert_eq!(result.lines[2].line_no, 3);
+        assert!(result.lines[0].summary.contains("first"));
+    }
+
+    #[tokio::test]
+    async fn blame_rejects_traversal_and_missing_files() {
+        let dir = repo();
+        let root = root(&dir);
+        assert!(blame(&root, "../outside", None).await.is_err());
+        assert!(blame(&root, "nope.txt", None).await.is_err());
+    }
+
+    #[test]
+    fn parses_line_porcelain() {
+        let sample = "aaaa000000000000000000000000000000000000 1 1 1\nauthor Layla\nauthor-time 1700000000\nsummary feat: x\n\thello\nbbbb111111111111111111111111111111111111 2 2 1\nauthor Omar\nauthor-time 1700000100\nsummary fix: y\n\tworld\n";
+        let parsed = parse_blame(sample, "a.txt".into(), None);
+        assert_eq!(parsed.lines.len(), 2);
+        assert_eq!(parsed.lines[0].short_oid, "aaaa000");
+        assert_eq!(parsed.lines[1].author, "Omar");
+        assert_eq!(parsed.lines[1].content, "world");
     }
 }
 
