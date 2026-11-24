@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { FileDiff, Fingerprint, History, Loader2, Minus, Plus, Undo2 } from "lucide-react";
 import { useStore } from "@/lib/store";
+import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tooltip";
@@ -103,15 +104,16 @@ function RowView({ row }: { row: Row }) {
         row.kind === "meta" && "text-muted-foreground/60",
       )}
     >
-      <span className="select-none border-r border-border/40 px-2 text-right text-[10.5px] text-muted-foreground/40">
+      <span className="select-none border-e border-border/40 px-2 text-end text-[10.5px] text-muted-foreground/40">
         {row.oldNo ?? ""}
       </span>
-      <span className="select-none border-r border-border/40 px-2 text-right text-[10.5px] text-muted-foreground/40">
+      <span className="select-none border-e border-border/40 px-2 text-end text-[10.5px] text-muted-foreground/40">
         {row.newNo ?? ""}
       </span>
       <span
+        dir="ltr"
         className={cn(
-          "whitespace-pre-wrap break-all px-3",
+          "whitespace-pre-wrap break-all px-3 text-start",
           row.kind === "add" && "text-add/90",
           row.kind === "del" && "text-del/90",
           (row.kind === "ctx" || row.kind === "meta") && "text-foreground/75",
@@ -132,6 +134,7 @@ export function DiffView() {
   const stagePaths = useStore((s) => s.stagePaths);
   const unstagePaths = useStore((s) => s.unstagePaths);
   const busy = useStore((s) => s.busy);
+  const { t } = useI18n();
   const [historyOpen, setHistoryOpen] = useState(false);
   const [blameOpen, setBlameOpen] = useState(false);
 
@@ -150,22 +153,22 @@ export function DiffView() {
     <aside className="flex min-w-0 flex-col bg-panel/40">
       <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border px-4">
         <FileDiff className="size-3.5 text-muted-foreground" />
-        <span className="truncate font-mono text-[11.5px] text-foreground/90">
-          {selected ? selected.path : "no file selected"}
+        <span dir="ltr" className="truncate text-start font-mono text-[11.5px] text-foreground/90">
+          {selected ? selected.path : t("diff.none")}
         </span>
         {selected?.staged ? (
           <span className="shrink-0 rounded border border-border px-1 text-[10px] text-muted-foreground">
-            staged
+            {t("diff.staged")}
           </span>
         ) : null}
         {diff && !diff.binary ? (
-          <span className="ml-auto flex shrink-0 items-center gap-2 font-mono text-[11px]">
+          <span className="ms-auto flex shrink-0 items-center gap-2 font-mono text-[11px]">
             <span className="text-add">+{diff.additions}</span>
             <span className="text-del">-{diff.deletions}</span>
           </span>
         ) : null}
         {selected ? (
-          <Tip label="Blame">
+          <Tip label={t("diff.blame")}>
             <Button
               variant="ghost"
               size="icon-sm"
@@ -176,7 +179,7 @@ export function DiffView() {
           </Tip>
         ) : null}
         {selected ? (
-          <Tip label="File history">
+          <Tip label={t("diff.fileHistory")}>
             <Button
               variant="ghost"
               size="icon-sm"
@@ -187,7 +190,7 @@ export function DiffView() {
           </Tip>
         ) : null}
         {selected ? (
-          <Tip label={selected.staged ? "Unstage the whole file" : "Stage the whole file"}>
+          <Tip label={selected.staged ? t("diff.unstageFile") : t("diff.stageFile")}>
             <Button
               variant="ghost"
               size="icon-sm"
@@ -213,13 +216,13 @@ export function DiffView() {
           <div className="flex h-full flex-col items-center justify-center gap-2 px-8 text-center">
             <FileDiff className="size-6 text-muted-foreground/40" />
             <p className="text-xs text-muted-foreground">
-              Select a changed file to inspect its diff.
+              {t("diff.pick")}
             </p>
           </div>
         ) : diff?.binary ? (
-          <div className="p-6 text-xs text-muted-foreground">Binary file — diff not shown.</div>
+          <div className="p-6 text-xs text-muted-foreground">{t("diff.binary")}</div>
         ) : !diff || diff.patch.trim().length === 0 ? (
-          <div className="p-6 text-xs text-muted-foreground">No textual changes.</div>
+          <div className="p-6 text-xs text-muted-foreground">{t("diff.empty")}</div>
         ) : parsed ? (
           <div className="py-2 font-mono text-[12.5px]">
             {parsed.headerRows.map((row, i) => (
@@ -233,9 +236,9 @@ export function DiffView() {
                     <RowView row={hunk.rows[0]} />
                   </div>
                   {canHunk ? (
-                    <Tip label={reverse ? "Unstage this hunk" : "Stage this hunk"}>
+                    <Tip label={reverse ? t("diff.unstageHunk") : t("diff.stageHunk")}>
                       <button
-                        className="mr-2 shrink-0 rounded border border-border bg-card/90 p-1 text-muted-foreground opacity-60 transition-opacity hover:text-foreground group-hover/hunk:opacity-100"
+                        className="me-2 shrink-0 rounded border border-border bg-card/90 p-1 text-muted-foreground opacity-60 transition-opacity hover:text-foreground group-hover/hunk:opacity-100"
                         disabled={!!busy}
                         onClick={() =>
                           applyPatch(`${parsed.headerRaw}\n${hunk.raw}\n`, reverse)
@@ -258,16 +261,16 @@ export function DiffView() {
 
             {diff.truncated ? (
               <div className="px-4 py-3 text-[11px] italic text-warning">
-                Diff truncated — open the file in your editor for the full view.
+                {t("diff.truncated")}
               </div>
             ) : null}
 
             <div className="px-4 py-3 text-[10.5px] text-muted-foreground/60">
               {canHunk
                 ? reverse
-                  ? "Hover a hunk header to unstage just that hunk."
-                  : "Hover a hunk header to stage just that hunk."
-                : "Untracked files must be staged as a whole."}
+                  ? t("diff.hintUnstage")
+                  : t("diff.hintStage")
+                : t("diff.hintUntracked")}
             </div>
           </div>
         ) : null}

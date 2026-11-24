@@ -1,14 +1,20 @@
 import { open } from "@tauri-apps/plugin-dialog";
 import { FolderOpen, GitBranch, Lock, Sparkles } from "lucide-react";
 import { useStore } from "@/lib/store";
+import { useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 
 export function EmptyState() {
   const openRepo = useStore((s) => s.openRepo);
   const settings = useStore((s) => s.settings);
+  const { t } = useI18n();
 
   const choose = async () => {
-    const selected = await open({ directory: true, multiple: false, title: "Open a git repository" });
+    const selected = await open({
+      directory: true,
+      multiple: false,
+      title: t("empty.open"),
+    });
     if (typeof selected === "string") await openRepo(selected);
   };
 
@@ -21,27 +27,26 @@ export function EmptyState() {
       <div className="max-w-sm text-center">
         <h1 className="text-lg font-semibold tracking-tight">myworkflow</h1>
         <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted-foreground">
-          Describe the git workflow you want. Review the plan. Then let it run — commit, branch,
-          push, and release without memorising flags.
+          {t("empty.tagline")}
         </p>
       </div>
 
       <Button onClick={choose} className="gap-2" size="lg">
         <FolderOpen className="size-4" />
-        Open a repository
+        {t("empty.open")}
       </Button>
 
       <div className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[10.5px] text-muted-foreground/70">
         <span className="flex items-center gap-1">
-          <Lock className="size-3" /> Local-first
+          <Lock className="size-3" /> {t("empty.local")}
         </span>
         <span className="flex items-center gap-1">
-          <Sparkles className="size-3" /> Model writes plans, not shell commands
+          <Sparkles className="size-3" /> {t("empty.engine")}
         </span>
         {settings?.hasApiKey ? (
-          <span className="text-success/80">model connected</span>
+          <span className="text-success/80">{t("empty.connected")}</span>
         ) : (
-          <span className="text-warning/80">add an API key in Settings</span>
+          <span className="text-warning/80">{t("empty.noKey")}</span>
         )}
       </div>
     </div>

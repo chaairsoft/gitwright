@@ -14,6 +14,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
+import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { StashEntry } from "@/lib/types";
 import { Button } from "@/components/ui/button";
@@ -50,6 +51,8 @@ export function Sidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
   const createBranch = useStore((s) => s.createBranch);
   const busy = useStore((s) => s.busy);
 
+  const { t } = useI18n();
+
   const [query, setQuery] = useState("");
   const [newBranchOpen, setNewBranchOpen] = useState(false);
   const [branchName, setBranchName] = useState("");
@@ -74,17 +77,17 @@ export function Sidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
   };
 
   return (
-    <aside className="flex w-60 shrink-0 flex-col border-r border-border bg-panel">
+    <aside className="flex w-60 shrink-0 flex-col border-e border-border bg-panel">
       <div className="flex h-11 items-center gap-2 px-3">
         <div className="grid size-6 place-items-center rounded-md bg-primary/15 ring-1 ring-primary/30">
           <GitBranch className="size-3.5 text-primary" />
         </div>
         <span className="text-[13px] font-semibold tracking-tight">myworkflow</span>
-        <Tip label="Settings">
+        <Tip label={t("sidebar.settings")}>
           <Button
             variant="ghost"
             size="icon-sm"
-            className="ml-auto text-muted-foreground"
+            className="ms-auto text-muted-foreground"
             onClick={onOpenSettings}
           >
             <Settings className="size-3.5" />
@@ -95,24 +98,24 @@ export function Sidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
       <div className="px-2 pb-2">
         <Dropdown>
           <DropdownTrigger asChild>
-            <button className="flex w-full items-center gap-2 rounded-md border border-border bg-card/60 px-2 py-1.5 text-left transition-colors hover:bg-accent">
+            <button className="flex w-full items-center gap-2 rounded-md border border-border bg-card/60 px-2 py-1.5 text-start transition-colors hover:bg-accent">
               <FolderGit2 className="size-3.5 shrink-0 text-muted-foreground" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-xs font-medium">
-                  {state?.summary.name ?? "No repository"}
+                  {state?.summary.name ?? t("sidebar.repo.none")}
                 </span>
-                <span className="block truncate text-[10px] text-muted-foreground">
-                  {state?.summary.root ?? "Open a folder to begin"}
+                <span dir="ltr" className="block truncate text-[10px] text-muted-foreground">
+                  {state?.summary.root ?? t("sidebar.repo.open")}
                 </span>
               </span>
               <ChevronDown className="size-3 shrink-0 text-muted-foreground" />
             </button>
           </DropdownTrigger>
           <DropdownContent align="start" className="w-60">
-            <DropdownLabel>Recent</DropdownLabel>
+            <DropdownLabel>{t("sidebar.recent")}</DropdownLabel>
             {(settings?.recentRepos ?? []).length === 0 ? (
               <div className="px-2 py-1.5 text-[11px] text-muted-foreground">
-                Nothing yet.
+                {t("sidebar.nothingYet")}
               </div>
             ) : (
               settings?.recentRepos.map((repo) => (
@@ -120,14 +123,14 @@ export function Sidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
                   <FolderGit2 className="size-3.5 text-muted-foreground" />
                   <span className="truncate">{repo.name}</span>
                   {state?.summary.root === repo.path ? (
-                    <Check className="ml-auto size-3 text-primary" />
+                    <Check className="ms-auto size-3 text-primary" />
                   ) : null}
                 </DropdownItem>
               ))
             )}
             <DropdownSeparator />
             <DropdownItem onSelect={chooseFolder}>
-              <Plus className="size-3.5" /> Open folder…
+              <Plus className="size-3.5" /> {t("sidebar.openFolder")}
             </DropdownItem>
           </DropdownContent>
         </Dropdown>
@@ -135,16 +138,16 @@ export function Sidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
 
       <div className="flex items-center gap-1 px-3 pb-1.5 pt-1">
         <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
-          Branches
+          {t("sidebar.branches")}
         </span>
         <span className="text-[10px] text-muted-foreground/50">
           {state?.branches.length ?? 0}
         </span>
-        <Tip label="New branch">
+        <Tip label={t("sidebar.newBranch")}>
           <Button
             variant="ghost"
             size="icon-sm"
-            className="ml-auto size-5 text-muted-foreground"
+            className="ms-auto size-5 text-muted-foreground"
             onClick={() => setNewBranchOpen(true)}
             disabled={!state}
           >
@@ -155,12 +158,12 @@ export function Sidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
 
       <div className="px-2 pb-1">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-2 top-1/2 size-3 -translate-y-1/2 text-muted-foreground/60" />
+          <Search className="pointer-events-none absolute start-2 top-1/2 size-3 -translate-y-1/2 text-muted-foreground/60" />
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Filter branches"
-            className="h-6 pl-6 text-[11px]"
+            placeholder={t("sidebar.filter")}
+            className="h-6 ps-6 text-[11px]"
           />
         </div>
       </div>
@@ -177,7 +180,7 @@ export function Sidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
             )}
           >
             <button
-              className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
+              className="flex min-w-0 flex-1 items-center gap-1.5 text-start"
               onClick={() => !branch.isHead && switchBranch(branch.name)}
               title={branch.subject}
               disabled={!!busy}
@@ -188,7 +191,7 @@ export function Sidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
               <span className="truncate">{branch.name}</span>
             </button>
             {!branch.isHead ? (
-              <Tip label={`Delete ${branch.name}`}>
+              <Tip label={t("sidebar.deleteBranch", { name: branch.name })}>
                 <button
                   className="hidden rounded p-0.5 text-muted-foreground hover:bg-destructive/15 hover:text-destructive group-hover:block"
                   onClick={() => deleteBranch(branch.name)}
@@ -201,7 +204,7 @@ export function Sidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
           </div>
         ))}
         {state && branches.length === 0 ? (
-          <p className="px-2 py-3 text-[11px] text-muted-foreground">No matching branches.</p>
+          <p className="px-2 py-3 text-[11px] text-muted-foreground">{t("sidebar.noBranches")}</p>
         ) : null}
       </div>
 
@@ -209,14 +212,14 @@ export function Sidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
       <div className="border-t border-border px-2 py-1.5">
         <div className="flex items-center gap-1 px-1 pb-1">
           <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
-            Stashes
+            {t("sidebar.stashes")}
           </span>
           <span className="text-[10px] text-muted-foreground/50">{stashes.length}</span>
-          <Tip label="Stash all changes (including untracked)">
+          <Tip label={t("sidebar.stashAll")}>
             <Button
               variant="ghost"
               size="icon-sm"
-              className="ml-auto size-5 text-muted-foreground"
+              className="ms-auto size-5 text-muted-foreground"
               onClick={stashPush}
               disabled={!state || dirtyCount === 0 || !!busy}
             >
@@ -227,7 +230,7 @@ export function Sidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
         <div className="max-h-32 overflow-y-auto">
           {stashes.length === 0 ? (
             <p className="px-1 py-1 text-[10.5px] text-muted-foreground/60">
-              No stashes.
+              {t("sidebar.noStashes")}
             </p>
           ) : (
             stashes.map((stash) => (
@@ -240,7 +243,7 @@ export function Sidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
                   {stash.refName}
                 </span>
                 <span className="min-w-0 flex-1 truncate">{stash.message}</span>
-                <Tip label="Apply">
+                <Tip label={t("sidebar.apply")}>
                   <button
                     className="hidden rounded p-0.5 hover:text-foreground group-hover:block"
                     onClick={() => stashApply(stash.index)}
@@ -249,7 +252,7 @@ export function Sidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
                     <RotateCcw className="size-3" />
                   </button>
                 </Tip>
-                <Tip label="Pop (apply and drop)">
+                <Tip label={t("sidebar.pop")}>
                   <button
                     className="hidden rounded p-0.5 hover:text-foreground group-hover:block"
                     onClick={() => stashPop(stash.index)}
@@ -258,7 +261,7 @@ export function Sidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
                     <ArrowUp className="size-3" />
                   </button>
                 </Tip>
-                <Tip label="Drop">
+                <Tip label={t("sidebar.drop")}>
                   <button
                     className="hidden rounded p-0.5 hover:text-destructive group-hover:block"
                     onClick={() => setDropTarget(stash)}
@@ -274,7 +277,7 @@ export function Sidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
       </div>
 
       <div className="border-t border-border px-3 py-2">
-        <p className="truncate font-mono text-[10px] text-muted-foreground/60">
+        <p dir="ltr" className="truncate text-start font-mono text-[10px] text-muted-foreground/60">
           {state?.summary.remoteUrl ?? "local only"}
         </p>
       </div>
@@ -282,9 +285,9 @@ export function Sidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
       <Dialog open={newBranchOpen} onOpenChange={setNewBranchOpen}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle>New branch</DialogTitle>
+            <DialogTitle>{t("sidebar.branchDialog.title")}</DialogTitle>
             <DialogDescription>
-              Created from <span className="font-mono">{state?.summary.branch}</span> and checked out.
+              {t("sidebar.branchDialog.desc", { branch: state?.summary.branch ?? "" })}
             </DialogDescription>
           </DialogHeader>
           <form
@@ -299,22 +302,22 @@ export function Sidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
             className="space-y-3"
           >
             <div className="space-y-1.5">
-              <Label htmlFor="branch-name">Branch name</Label>
+              <Label htmlFor="branch-name">{t("sidebar.branchDialog.name")}</Label>
               <Input
                 id="branch-name"
                 autoFocus
                 value={branchName}
                 onChange={(e) => setBranchName(e.target.value)}
-                placeholder="feat/short-description"
+                placeholder={t("sidebar.branchDialog.placeholder")}
                 className="font-mono"
               />
             </div>
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => setNewBranchOpen(false)}>
-                Cancel
+                {t("common.cancel")}
               </Button>
               <Button type="submit" disabled={!branchName.trim() || !!busy}>
-                Create branch
+                {t("sidebar.branchDialog.create")}
               </Button>
             </DialogFooter>
           </form>
@@ -326,7 +329,7 @@ export function Sidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-destructive">
               <Trash2 className="size-4" />
-              Drop stash
+              {t("sidebar.dropTitle")}
             </DialogTitle>
             <DialogDescription className="break-words">
               {dropTarget?.refName} — {dropTarget?.message}
@@ -334,7 +337,7 @@ export function Sidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
           </DialogHeader>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setDropTarget(null)}>
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button
               variant="destructive"
@@ -344,7 +347,7 @@ export function Sidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
                 setDropTarget(null);
               }}
             >
-              Drop
+              {t("sidebar.drop")}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -22,7 +22,7 @@ const DialogContent = React.forwardRef<
       {...props}
     >
       {children}
-      <DialogPrimitive.Close className="absolute right-3.5 top-3.5 rounded p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
+      <DialogPrimitive.Close className="absolute end-3.5 top-3.5 rounded p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
         <X className="size-4" />
         <span className="sr-only">Close</span>
       </DialogPrimitive.Close>
@@ -32,7 +32,7 @@ const DialogContent = React.forwardRef<
 DialogContent.displayName = "DialogContent";
 
 function DialogHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("mb-4 space-y-1 pr-6", className)} {...props} />;
+  return <div className={cn("mb-4 space-y-1 pe-6", className)} {...props} />;
 }
 
 const DialogTitle = React.forwardRef<

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Loader2, Rocket, Sparkles } from "lucide-react";
 import { useStore } from "@/lib/store";
+import { useI18n } from "@/lib/i18n";
 import { api, errorText } from "@/lib/ipc";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/input";
@@ -25,6 +26,7 @@ export function ReleaseDialog({
   const busy = useStore((s) => s.busy);
   const createRelease = useStore((s) => s.createRelease);
   const toast = useStore((s) => s.toast);
+  const { t } = useI18n();
   const [generating, setGenerating] = useState(false);
 
   const [tag, setTag] = useState("");
@@ -78,7 +80,7 @@ export function ReleaseDialog({
       target: target.trim() || null,
     });
     if (ok) onOpenChange(false);
-    else setError("The release was not created. Check the notification for details.");
+    else setError(t("release.failed"));
   };
 
   return (
@@ -87,16 +89,16 @@ export function ReleaseDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Rocket className="size-4 text-primary" />
-            New release
+            {t("release.title")}
           </DialogTitle>
           <DialogDescription>
-            Creates a GitHub release and the tag through the GitHub CLI.
+            {t("release.desc")}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-2">
-            <Field label="Tag" hint="Must be a valid git tag, e.g. v1.4.0">
+            <Field label={t("release.tag")} hint={t("release.tagHint")}>
               <Input
                 value={tag}
                 onChange={(e) => setTag(e.target.value)}
@@ -105,7 +107,7 @@ export function ReleaseDialog({
                 className="font-mono text-[12px]"
               />
             </Field>
-            <Field label="Target" hint="Branch or commit the tag points at.">
+            <Field label={t("release.target")} hint={t("release.targetHint")}>
               <Input
                 value={target}
                 onChange={(e) => setTarget(e.target.value)}
@@ -116,7 +118,7 @@ export function ReleaseDialog({
             </Field>
           </div>
 
-          <Field label="Release title" hint="Leave empty to use the tag.">
+          <Field label={t("release.titleLabel")} hint={t("release.titleHint")}>
             <Input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
@@ -124,23 +126,24 @@ export function ReleaseDialog({
             />
           </Field>
 
-          <Field label="Release notes">
+          <Field label={t("release.notes")}>
             <Textarea
+              dir="auto"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               rows={7}
-              placeholder={"## What's new\n\n- …\n\n## Breaking changes\n\n- none"}
+              placeholder={t("release.notesPlaceholder")}
               className="font-sans text-[12px]"
             />
           </Field>
 
           <div className="grid grid-cols-2 gap-2">
             <label className="flex items-center justify-between rounded-md border border-border bg-card/40 px-2.5 py-2">
-              <span className="text-[12px]">Draft</span>
+              <span className="text-[12px]">{t("release.draft")}</span>
               <Switch checked={draft} onCheckedChange={setDraft} />
             </label>
             <label className="flex items-center justify-between rounded-md border border-border bg-card/40 px-2.5 py-2">
-              <span className="text-[12px]">Pre-release</span>
+              <span className="text-[12px]">{t("release.prerelease")}</span>
               <Switch checked={prerelease} onCheckedChange={setPrerelease} />
             </label>
           </div>
@@ -155,7 +158,7 @@ export function ReleaseDialog({
         <DialogFooter>
           <Button
             variant="outline"
-            className="mr-auto gap-1.5"
+            className="me-auto gap-1.5"
             onClick={generate}
             disabled={generating || !state}
           >
@@ -164,14 +167,14 @@ export function ReleaseDialog({
             ) : (
               <Sparkles className="size-3.5" />
             )}
-            Generate notes
+            {t("release.generate")}
           </Button>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            Cancel
+            {t("common.cancel")}
           </Button>
           <Button onClick={submit} disabled={!canSubmit} className="gap-1.5">
             {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Rocket className="size-3.5" />}
-            Create release
+            {t("release.create")}
           </Button>
         </DialogFooter>
       </DialogContent>

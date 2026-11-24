@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { GitPullRequest, Loader2, Sparkles, Upload } from "lucide-react";
 import { useStore } from "@/lib/store";
+import { useI18n } from "@/lib/i18n";
 import { api, errorText } from "@/lib/ipc";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/input";
@@ -25,6 +26,7 @@ export function CreatePrDialog({
   const busy = useStore((s) => s.busy);
   const createPr = useStore((s) => s.createPr);
   const toast = useStore((s) => s.toast);
+  const { t } = useI18n();
   const [generating, setGenerating] = useState(false);
 
   const [title, setTitle] = useState("");
@@ -63,7 +65,7 @@ export function CreatePrDialog({
       draft,
     });
     if (ok) onOpenChange(false);
-    else setError("The pull request was not created. Check the notification for details.");
+    else setError(t("pr.failed"));
   };
 
   const needsPush = state ? !state.summary.upstream : false;
@@ -89,16 +91,16 @@ export function CreatePrDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <GitPullRequest className="size-4 text-primary" />
-            New pull request
+            {t("pr.new")}
           </DialogTitle>
           <DialogDescription>
-            Opened through the GitHub CLI with your existing credentials.
+            {t("pr.desc")}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-2">
-            <Field label="Base branch">
+            <Field label={t("pr.base")}>
               <Input
                 value={base}
                 onChange={(e) => setBase(e.target.value)}
@@ -107,7 +109,7 @@ export function CreatePrDialog({
                 spellCheck={false}
               />
             </Field>
-            <Field label="Head branch">
+            <Field label={t("pr.head")}>
               <Input
                 value={head}
                 onChange={(e) => setHead(e.target.value)}
@@ -123,11 +125,11 @@ export function CreatePrDialog({
 
           {head === base ? (
             <p className="text-[11px] text-destructive">
-              Base and head must be different branches.
+              {t("pr.sameBranch")}
             </p>
           ) : null}
 
-          <Field label="Title">
+          <Field label={t("pr.title")}>
             <Input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
@@ -135,22 +137,21 @@ export function CreatePrDialog({
             />
           </Field>
 
-          <Field label="Description" hint="Markdown is supported by GitHub.">
+          <Field label={t("pr.description")} hint={t("pr.descriptionHint")}>
             <Textarea
+              dir="auto"
               value={body}
               onChange={(e) => setBody(e.target.value)}
               rows={6}
-              placeholder={"## What changed\n\n## Why\n\n## How to test"}
+              placeholder={t("pr.bodyPlaceholder")}
               className="font-sans text-[12px]"
             />
           </Field>
 
           <div className="flex items-center justify-between rounded-md border border-border bg-card/40 px-2.5 py-2">
             <div>
-              <p className="text-[12px] font-medium">Draft pull request</p>
-              <p className="text-[10.5px] text-muted-foreground">
-                Open it as a draft for early feedback.
-              </p>
+              <p className="text-[12px] font-medium">{t("pr.draft")}</p>
+              <p className="text-[10.5px] text-muted-foreground">{t("pr.draftHint")}</p>
             </div>
             <Switch checked={draft} onCheckedChange={setDraft} />
           </div>
@@ -158,8 +159,7 @@ export function CreatePrDialog({
           {needsPush ? (
             <p className="flex items-start gap-1.5 rounded-md border border-warning/25 bg-warning/10 px-2 py-1.5 text-[10.5px] leading-relaxed text-warning">
               <Upload className="mt-0.5 size-3 shrink-0" />
-              This branch has no upstream yet — it will be pushed before the pull request is
-              opened.
+              {t("pr.pushHint")}
             </p>
           ) : null}
 
@@ -173,7 +173,7 @@ export function CreatePrDialog({
         <DialogFooter>
           <Button
             variant="outline"
-            className="mr-auto gap-1.5"
+            className="me-auto gap-1.5"
             onClick={generate}
             disabled={generating || !head || !base || head === base || !state}
           >
@@ -182,14 +182,14 @@ export function CreatePrDialog({
             ) : (
               <Sparkles className="size-3.5" />
             )}
-            Generate with AI
+            {t("pr.generate")}
           </Button>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            Cancel
+            {t("common.cancel")}
           </Button>
           <Button onClick={submit} disabled={!canSubmit} className="gap-1.5">
             {busy ? <Loader2 className="size-3.5 animate-spin" /> : <GitPullRequest className="size-3.5" />}
-            Create pull request
+            {t("pr.create")}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useStore } from "@/lib/store";
+import { useI18n } from "@/lib/i18n";
 import { api, errorText } from "@/lib/ipc";
 import type { CheckInfo, PrDetails, ReviewVerdict } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -67,6 +68,7 @@ export function PrDetailsDialog({
 }) {
   const state = useStore((s) => s.state);
   const toast = useStore((s) => s.toast);
+  const { t } = useI18n();
 
   const [details, setDetails] = useState<PrDetails | null>(null);
   const [loading, setLoading] = useState(false);
@@ -120,13 +122,13 @@ export function PrDetailsDialog({
   const submitReview = (verdict: ReviewVerdict) => {
     if (!repo || !number) return;
     if (verdict !== "approve" && !body.trim()) {
-      toast("info", "Write a comment before requesting changes.");
+      toast("info", t("prd.needComment"));
       return;
     }
     void run("Submitting review…", async () => {
       await api.reviewPr(repo, number, verdict, body.trim());
       setBody("");
-      toast("success", "Review submitted");
+      toast("success", t("prd.reviewSubmitted"));
     });
   };
 
@@ -135,7 +137,7 @@ export function PrDetailsDialog({
     void run("Saving…", async () => {
       await api.editPr(repo, number, editTitle.trim() || null, editBody);
       setEditing(false);
-      toast("success", "Pull request updated");
+      toast("success", t("prd.updated"));
     });
   };
 
@@ -150,23 +152,27 @@ export function PrDetailsDialog({
           </div>
         ) : !details ? (
           <div className="flex h-40 items-center justify-center text-xs text-muted-foreground">
-            Could not load this pull request.
+            {t("prd.loadFailed")}
           </div>
         ) : (
           <>
             <DialogHeader>
-              <DialogTitle className="flex items-start gap-2 pr-6">
+              <DialogTitle className="flex items-start gap-2 pe-6">
                 <GitPullRequest className="mt-0.5 size-4 shrink-0 text-primary" />
                 <span className="min-w-0">
-                  <span className="mr-1.5 font-mono text-[11px] text-muted-foreground">
+                  <span className="me-1.5 font-mono text-[11px] text-muted-foreground">
                     #{details.number}
                   </span>
                   {details.title}
                 </span>
-                <Badge variant={open ? "success" : "primary"} className="ml-auto shrink-0">
-                  {details.state.toLowerCase()}
+                <Badge variant={open ? "success" : "primary"} className="ms-auto shrink-0">
+                  {details.state.toLowerCase() === "merged"
+                    ? t("pulls.state.merged")
+                    : details.state.toLowerCase() === "closed"
+                      ? t("pulls.state.closed")
+                      : t("pulls.state.open")}
                 </Badge>
-                {details.draft ? <Badge className="shrink-0">draft</Badge> : null}
+                {details.draft ? <Badge className="shrink-0">{t("pulls.draft")}</Badge> : null}
               </DialogTitle>
               <DialogDescription className="flex flex-wrap items-center gap-1.5 pt-1">
                 <span className="rounded bg-muted/60 px-1 font-mono text-[10px]">
@@ -184,7 +190,7 @@ export function PrDetailsDialog({
                   {details.changedFiles} file(s)
                 </span>
                 <button
-                  className="ml-auto flex items-center gap-1 text-primary hover:underline"
+                  className="ms-auto flex items-center gap-1 text-primary hover:underline"
                   onClick={() => openUrl(details.url).catch(() => undefined)}
                 >
                   <ExternalLink className="size-3" />
@@ -201,6 +207,7 @@ export function PrDetailsDialog({
                   className="w-full rounded border border-input bg-background/60 px-2 py-1 text-[12px] focus:outline-none"
                 />
                 <Textarea
+                  dir="auto"
                   value={editBody}
                   onChange={(e) => setEditBody(e.target.value)}
                   rows={6}
@@ -208,15 +215,15 @@ export function PrDetailsDialog({
                 />
                 <div className="flex justify-end gap-1.5">
                   <Button variant="ghost" size="sm" onClick={() => setEditing(false)}>
-                    Cancel
+                    {t("common.cancel")}
                   </Button>
                   <Button size="sm" onClick={saveEdit} disabled={!!action}>
-                    Save
+                    {t("common.save")}
                   </Button>
                 </div>
               </div>
             ) : (
-              <div className="max-h-48 overflow-y-auto whitespace-pre-wrap rounded-md border border-border bg-background/40 p-2.5 text-[11.5px] leading-relaxed text-foreground/85">
+              <div dir="auto" className="max-h-48 overflow-y-auto whitespace-pre-wrap rounded-md border border-border bg-background/40 p-2.5 text-[11.5px] leading-relaxed text-foreground/85">
                 {details.body.trim() || (
                   <span className="text-muted-foreground">No description.</span>
                 )}
@@ -226,7 +233,7 @@ export function PrDetailsDialog({
             {details.checks.length > 0 ? (
               <section>
                 <h3 className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
-                  Checks
+                  {t("prd.checks")}
                 </h3>
                 <div className="grid grid-cols-2 gap-1">
                   {details.checks.map((c: CheckInfo, i) => (
@@ -248,10 +255,10 @@ export function PrDetailsDialog({
             <div className="grid grid-cols-2 gap-3">
               <section>
                 <h3 className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
-                  Reviews
+                  {t("prd.reviews")}
                 </h3>
                 {details.reviews.length === 0 ? (
-                  <p className="text-[10.5px] text-muted-foreground">No reviews yet.</p>
+                  <p className="text-[10.5px] text-muted-foreground">{t("prd.noReviews")}</p>
                 ) : (
                   <div className="space-y-1">
                     {details.reviews.slice(-6).map((r, i) => (
@@ -271,7 +278,7 @@ export function PrDetailsDialog({
 
               <section>
                 <h3 className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
-                  Files
+                  {t("prd.files")}
                 </h3>
                 <div className="max-h-24 overflow-y-auto space-y-0.5">
                   {details.files.slice(0, 30).map((f) => (
@@ -291,13 +298,14 @@ export function PrDetailsDialog({
               <section className="rounded-md border border-border bg-card/40 p-2">
                 <h3 className="mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
                   <MessageSquare className="size-3" />
-                  Your review
+                  {t("prd.yourReview")}
                 </h3>
                 <Textarea
+                  dir="auto"
                   value={body}
                   onChange={(e) => setBody(e.target.value)}
                   rows={2}
-                  placeholder="Optional comment for an approval; required to request changes."
+                  placeholder={t("prd.reviewPlaceholder")}
                   className="text-[11.5px]"
                 />
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -309,7 +317,7 @@ export function PrDetailsDialog({
                     onClick={() => submitReview("approve")}
                   >
                     <ThumbsUp className="size-3" />
-                    Approve
+                    {t("prd.approve")}
                   </Button>
                   <Button
                     size="xs"
@@ -319,7 +327,7 @@ export function PrDetailsDialog({
                     onClick={() => submitReview("requestChanges")}
                   >
                     <AlertTriangle className="size-3" />
-                    Request changes
+                    {t("prd.requestChanges")}
                   </Button>
                   <Button
                     size="xs"
@@ -329,10 +337,10 @@ export function PrDetailsDialog({
                     onClick={() => submitReview("comment")}
                   >
                     <MessageSquare className="size-3" />
-                    Comment
+                    {t("prd.comment")}
                   </Button>
                   {action ? (
-                    <span className="ml-auto flex items-center gap-1 text-[10px] text-muted-foreground">
+                    <span className="ms-auto flex items-center gap-1 text-[10px] text-muted-foreground">
                       <Loader2 className="size-3 animate-spin" />
                       {action}
                     </span>
@@ -345,11 +353,11 @@ export function PrDetailsDialog({
               <Button
                 variant="ghost"
                 size="sm"
-                className="mr-auto gap-1"
+                className="me-auto gap-1"
                 onClick={() => setEditing((v) => !v)}
               >
                 <Pencil className="size-3" />
-                {editing ? "Close editor" : "Edit"}
+                {editing ? t("prd.closeEditor") : t("prd.edit")}
               </Button>
               {open ? (
                 <>
@@ -365,7 +373,7 @@ export function PrDetailsDialog({
                       })
                     }
                   >
-                    {details.draft ? "Mark ready" : "Convert to draft"}
+                    {details.draft ? t("prd.markReady") : t("prd.toDraft")}
                   </Button>
                   <Button
                     variant="destructive"
@@ -376,11 +384,11 @@ export function PrDetailsDialog({
                       number &&
                       run("Closing…", async () => {
                         await api.setPrState(repo, number, "close");
-                        toast("success", "Pull request closed");
+                        toast("success", t("prd.closed"));
                       })
                     }
                   >
-                    Close
+                    {t("prd.close")}
                   </Button>
                 </>
               ) : (
@@ -392,11 +400,11 @@ export function PrDetailsDialog({
                     number &&
                     run("Reopening…", async () => {
                       await api.setPrState(repo, number, "reopen");
-                      toast("success", "Pull request reopened");
+                      toast("success", t("prd.reopened"));
                     })
                   }
                 >
-                  Reopen
+                  {t("prd.reopen")}
                 </Button>
               )}
             </DialogFooter>

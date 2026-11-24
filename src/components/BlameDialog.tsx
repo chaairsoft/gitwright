@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Fingerprint, Loader2, RefreshCw } from "lucide-react";
 import { useStore } from "@/lib/store";
+import { useI18n } from "@/lib/i18n";
 import { api, errorText } from "@/lib/ipc";
 import type { BlameLine, BlameResult } from "@/lib/types";
 import { timeAgo } from "@/lib/utils";
@@ -37,6 +38,7 @@ export function BlameDialog({
 }) {
   const state = useStore((s) => s.state);
   const toast = useStore((s) => s.toast);
+  const { t, lang } = useI18n();
 
   const [path, setPath] = useState("");
   const [rev, setRev] = useState("");
@@ -86,12 +88,11 @@ export function BlameDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Fingerprint className="size-4 text-primary" />
-            Blame
+            {t("blame.title")}
           </DialogTitle>
           <DialogDescription className="space-y-1.5">
             <span className="block">
-              Who last touched each line, and in which commit. Editable path, so you can blame any
-              file in the repository.
+              {t("blame.desc")}
             </span>
             <span className="flex items-center gap-1.5 pt-0.5">
               <Input
@@ -100,7 +101,7 @@ export function BlameDialog({
                 onKeyDown={(e) => {
                   if (e.key === "Enter") void load(path, rev);
                 }}
-                placeholder="src/lib/store.ts"
+                placeholder={t("blame.pathPlaceholder")}
                 spellCheck={false}
                 className="h-7 flex-1 font-mono text-[11px]"
               />
@@ -110,7 +111,7 @@ export function BlameDialog({
                 onKeyDown={(e) => {
                   if (e.key === "Enter") void load(path, rev);
                 }}
-                placeholder="rev (optional)"
+                placeholder={t("blame.revPlaceholder")}
                 spellCheck={false}
                 className="h-7 w-32 font-mono text-[11px]"
               />
@@ -126,7 +127,7 @@ export function BlameDialog({
                 ) : (
                   <RefreshCw className="size-3" />
                 )}
-                Blame
+                {t("blame.run")}
               </Button>
             </span>
           </DialogDescription>
@@ -139,15 +140,15 @@ export function BlameDialog({
             </div>
           ) : !data ? (
             <div className="flex h-40 items-center justify-center px-6 text-center text-[11px] text-muted-foreground">
-              Pick a file to see its blame.
+              {t("blame.pick")}
             </div>
           ) : data.binary ? (
             <div className="p-6 text-[11px] text-muted-foreground">
-              Binary file — blame is not available.
+              {t("blame.binary")}
             </div>
           ) : data.lines.length === 0 ? (
             <div className="p-6 text-[11px] text-muted-foreground">
-              No blame data (empty file or not tracked yet).
+              {t("blame.empty")}
             </div>
           ) : (
             <div className="w-max min-w-full font-mono text-[11.5px]">
@@ -157,7 +158,7 @@ export function BlameDialog({
                 return (
                   <div
                     key={line.lineNo}
-                    className="grid grid-cols-[4.6rem_6.5rem_2.6rem_2.6rem_1fr] border-l-2 hover:bg-accent/40"
+                    className="grid grid-cols-[4.6rem_6.5rem_2.6rem_2.6rem_1fr] border-s-2 hover:bg-accent/40"
                     style={{ borderLeftColor: tint }}
                     title={`${line.author} · ${new Date(line.authorTime * 1000).toLocaleString()} · ${line.summary}`}
                   >
@@ -168,7 +169,7 @@ export function BlameDialog({
                         borderTop: start ? "1px solid hsl(var(--border))" : undefined,
                       }}
                     >
-                      {uncommitted ? "uncommitted" : line.shortOid}
+                      {uncommitted ? t("blame.uncommitted") : line.shortOid}
                     </span>
                     <span
                       className="truncate px-1.5 py-[1px] text-[10px] text-foreground/75"
@@ -177,19 +178,20 @@ export function BlameDialog({
                       {line.author || "unknown"}
                     </span>
                     <span
-                      className="px-1 py-[1px] text-right text-[9.5px] text-muted-foreground/60"
+                      className="px-1 py-[1px] text-end text-[9.5px] text-muted-foreground/60"
                       style={{ borderTop: start ? "1px solid hsl(var(--border))" : undefined }}
                     >
-                      {line.authorTime ? timeAgo(line.authorTime) : ""}
+                      {line.authorTime ? timeAgo(line.authorTime, lang) : ""}
                     </span>
                     <span
-                      className="select-none border-r border-border/40 px-1.5 py-[1px] text-right text-[9.5px] text-muted-foreground/40"
+                      className="select-none border-e border-border/40 px-1.5 py-[1px] text-end text-[9.5px] text-muted-foreground/40"
                       style={{ borderTop: start ? "1px solid hsl(var(--border))" : undefined }}
                     >
                       {line.lineNo}
                     </span>
                     <span
-                      className="whitespace-pre px-2 py-[1px] text-foreground/85"
+                      dir="ltr"
+                      className="whitespace-pre px-2 py-[1px] text-start text-foreground/85"
                       style={{ borderTop: start ? "1px solid hsl(var(--border))" : undefined }}
                     >
                       {line.content || " "}
@@ -204,11 +206,11 @@ export function BlameDialog({
         <div className="flex items-center gap-2 pt-1 text-[10px] text-muted-foreground/60">
           <Fingerprint className="size-3" />
           <span>
-            {data ? `${data.lines.length} line(s)` : "—"}
-            {data?.truncated ? " · showing the first 3000 lines only" : ""}
-            {data?.revision ? ` · at ${data.revision}` : " · working tree"}
+            {data ? t("blame.lines", { count: data.lines.length }) : "—"}
+            {data?.truncated ? ` · ${t("blame.truncated")}` : ""}
+            {data?.revision ? ` · ${data.revision}` : ` · ${t("blame.workingTree")}`}
           </span>
-          <span className="ml-auto">Hover a line for author, date and commit subject.</span>
+          <span className="ms-auto">{t("blame.hint")}</span>
         </div>
       </DialogContent>
     </Dialog>

@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useStore } from "@/lib/store";
+import { useI18n, type MessageKey } from "@/lib/i18n";
 import { api, errorText } from "@/lib/ipc";
 import type { MergeStrategy, PullRequest, PullsFilter } from "@/lib/types";
 import { cn, timeAgo } from "@/lib/utils";
@@ -30,17 +31,17 @@ import { CreatePrDialog } from "@/components/CreatePrDialog";
 import { PrDetailsDialog } from "@/components/PrDetailsDialog";
 import { ReleaseDialog } from "@/components/ReleaseDialog";
 
-const FILTERS: { key: PullsFilter; label: string }[] = [
-  { key: "open", label: "Open" },
-  { key: "merged", label: "Merged" },
-  { key: "closed", label: "Closed" },
-  { key: "all", label: "All" },
+const FILTERS: { key: PullsFilter; label: MessageKey }[] = [
+  { key: "open", label: "pulls.filter.open" },
+  { key: "merged", label: "pulls.filter.merged" },
+  { key: "closed", label: "pulls.filter.closed" },
+  { key: "all", label: "pulls.filter.all" },
 ];
 
-const STRATEGIES: { key: MergeStrategy; label: string; hint: string }[] = [
-  { key: "squash", label: "Squash", hint: "One commit, linear history" },
-  { key: "merge", label: "Merge commit", hint: "Keeps both histories" },
-  { key: "rebase", label: "Rebase", hint: "Replays commits, no merge commit" },
+const STRATEGIES: { key: MergeStrategy; label: MessageKey; hint: MessageKey }[] = [
+  { key: "squash", label: "pulls.strategy.squash", hint: "pulls.strategy.squashHint" },
+  { key: "merge", label: "pulls.strategy.merge", hint: "pulls.strategy.mergeHint" },
+  { key: "rebase", label: "pulls.strategy.rebase", hint: "pulls.strategy.rebaseHint" },
 ];
 
 function stateVariant(state: string) {
@@ -66,6 +67,7 @@ function PrRow({
   onOpen: (pr: PullRequest) => void;
 }) {
   const toast = useStore((s) => s.toast);
+  const { t, lang } = useI18n();
   const open = pr.state.toLowerCase() === "open";
 
   const openInBrowser = async () => {
@@ -78,44 +80,56 @@ function PrRow({
 
   const updated = Number.isNaN(Date.parse(pr.updatedAt))
     ? ""
-    : timeAgo(Math.floor(Date.parse(pr.updatedAt) / 1000));
+    : timeAgo(Math.floor(Date.parse(pr.updatedAt) / 1000), lang);
 
   return (
     <div className="group rounded-lg border border-border bg-card/40 px-3 py-2.5 transition-colors hover:border-border/80 hover:bg-card/60">
       <div className="flex items-start gap-2">
         <span className="mt-0.5 font-mono text-[11px] text-muted-foreground">#{pr.number}</span>
         <button
-          className="min-w-0 flex-1 truncate text-left text-[12.5px] font-medium leading-snug text-foreground/95 hover:text-primary"
+          className="min-w-0 flex-1 truncate text-start text-[12.5px] font-medium leading-snug text-foreground/95 hover:text-primary"
           onClick={() => onOpen(pr)}
           title="Open details"
         >
           {pr.title}
         </button>
-        {pr.draft ? <Badge>draft</Badge> : null}
-        <Badge variant={stateVariant(pr.state)}>{pr.state.toLowerCase()}</Badge>
+        {pr.draft ? <Badge>{t("pulls.draft")}</Badge> : null}
+        <Badge variant={stateVariant(pr.state)}>
+          {pr.state.toLowerCase() === "merged"
+            ? t("pulls.state.merged")
+            : pr.state.toLowerCase() === "closed"
+              ? t("pulls.state.closed")
+              : t("pulls.state.open")}
+        </Badge>
         {pr.review ? (
           <Badge variant={pr.review === "APPROVED" ? "success" : "warning"}>
-            {pr.review.toLowerCase().replace("_", " ")}
+            {pr.review === "APPROVED"
+              ? t("pulls.review.approved")
+              : pr.review === "CHANGES_REQUESTED"
+                ? t("pulls.review.changes")
+                : pr.review === "REVIEW_REQUIRED"
+                  ? t("pulls.review.required")
+                  : t("pulls.review.commented")}
           </Badge>
         ) : null}
       </div>
 
-      <div className="mt-1 flex items-center gap-1.5 pl-6 text-[10.5px] text-muted-foreground">
+      <div className="mt-1 flex items-center gap-1.5 ps-6 text-[10.5px] text-muted-foreground">
         <span className="rounded bg-muted/60 px-1 font-mono text-[10px] text-foreground/70">
           {pr.head}
         </span>
-        <span className="text-muted-foreground/40">→</span>
+        <span className="inline-block text-muted-foreground/40 rtl:-scale-x-100">→</span>
         <span className="rounded bg-muted/60 px-1 font-mono text-[10px] text-foreground/70">
           {pr.base}
         </span>
         {pr.author ? <span>· {pr.author}</span> : null}
-        {updated ? <span>· {updated} ago</span> : null}
+        {updated ? <span>· {t("pulls.updated", { time: updated })}</span> : null}
         {pr.mergeable === "CONFLICTING" ? (
-          <span className="text-warning">· conflicts</span>
+          <span className="text-warning">· {t("pulls.conflicts")}</span>
         ) : null}
 
-        <span className="ml-auto flex items-center gap-1">
-          <Tip label="Open on GitHub">
+        <span className="ms-auto flex items-center gap-1">
+          <Tip label={t("pulls.openGithub")}>
             <button
               className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
               onClick={openInBrowser}
@@ -131,7 +145,7 @@ function PrRow({
               onClick={() => onMerge(pr)}
             >
               <GitMerge className="size-3" />
-              Merge
+              {t("pulls.merge")}
             </Button>
           ) : null}
         </span>
@@ -156,6 +170,7 @@ function MergeDialog({
   const [strategy, setStrategy] = useState<MergeStrategy>("squash");
   const [deleteBranch, setDeleteBranch] = useState(true);
   const [auto, setAuto] = useState(false);
+  const { t } = useI18n();
 
   useEffect(() => {
     if (pr) {
@@ -171,7 +186,7 @@ function MergeDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <GitMerge className="size-4 text-primary" />
-            Merge pull request #{pr?.number}
+            {t("pulls.mergeTitle", { number: pr?.number ?? 0 })}
           </DialogTitle>
           <DialogDescription className="line-clamp-2">{pr?.title}</DialogDescription>
         </DialogHeader>
@@ -182,7 +197,7 @@ function MergeDialog({
               key={s.key}
               onClick={() => setStrategy(s.key)}
               className={cn(
-                "flex w-full items-center gap-2 rounded-md border px-2.5 py-2 text-left transition-colors",
+                "flex w-full items-center gap-2 rounded-md border px-2.5 py-2 text-start transition-colors",
                 strategy === s.key
                   ? "border-primary/40 bg-primary/10"
                   : "border-border bg-card/40 hover:bg-accent/50",
@@ -197,22 +212,22 @@ function MergeDialog({
                 {strategy === s.key ? <span className="size-1.5 rounded-full bg-primary" /> : null}
               </span>
               <span className="min-w-0">
-                <span className="block text-[12px] font-medium">{s.label}</span>
-                <span className="block text-[10.5px] text-muted-foreground">{s.hint}</span>
+                <span className="block text-[12px] font-medium">{t(s.label)}</span>
+                <span className="block text-[10.5px] text-muted-foreground">{t(s.hint)}</span>
               </span>
             </button>
           ))}
 
           <label className="mt-1 flex items-center justify-between rounded-md border border-border bg-card/40 px-2.5 py-2">
-            <span className="text-[12px]">Delete the head branch after merging</span>
+            <span className="text-[12px]">{t("pulls.deleteBranch")}</span>
             <Switch checked={deleteBranch} onCheckedChange={setDeleteBranch} />
           </label>
 
           <label className="flex items-center justify-between rounded-md border border-border bg-card/40 px-2.5 py-2">
-            <span className="min-w-0 pr-2">
-              <span className="block text-[12px]">Auto-merge when checks pass</span>
+            <span className="min-w-0 pe-2">
+              <span className="block text-[12px]">{t("pulls.autoMerge")}</span>
               <span className="block text-[10.5px] text-muted-foreground">
-                GitHub merges it for you once CI and reviews are green.
+                {t("pulls.autoMergeHint")}
               </span>
             </span>
             <Switch checked={auto} onCheckedChange={setAuto} />
@@ -220,15 +235,14 @@ function MergeDialog({
 
           {pr?.mergeable === "CONFLICTING" ? (
             <p className="rounded-md border border-warning/25 bg-warning/10 px-2 py-1.5 text-[10.5px] leading-relaxed text-warning">
-              GitHub reports conflicts on this pull request. Resolve them on the branch before
-              merging.
+              {t("pulls.conflictWarn")}
             </p>
           ) : null}
         </div>
 
         <DialogFooter>
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            {t("common.cancel")}
           </Button>
           <Button
             disabled={!!busy}
@@ -238,7 +252,7 @@ function MergeDialog({
                 if (!state) return;
                 try {
                   await api.setAutoMerge(state.summary.root, pr.number, strategy, true);
-                  toast("success", `Auto-merge enabled for #${pr.number}`);
+                  toast("success", t("toast.autoMerge", { number: pr.number }));
                   onChanged();
                   onClose();
                 } catch (err) {
@@ -252,7 +266,7 @@ function MergeDialog({
             className="gap-1.5"
           >
             {busy ? <Loader2 className="size-3.5 animate-spin" /> : <GitMerge className="size-3.5" />}
-            {auto ? "Enable auto-merge" : "Merge"}
+            {auto ? t("pulls.enableAuto") : t("pulls.merge")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -269,6 +283,7 @@ export function PullsPanel() {
   const loadPulls = useStore((s) => s.loadPulls);
   const busy = useStore((s) => s.busy);
 
+  const { t } = useI18n();
   const [createOpen, setCreateOpen] = useState(false);
   const [releaseOpen, setReleaseOpen] = useState(false);
   const [mergeTarget, setMergeTarget] = useState<PullRequest | null>(null);
@@ -300,15 +315,15 @@ export function PullsPanel() {
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
-              {f.label}
+              {t(f.label)}
             </button>
           ))}
         </div>
 
         {loading ? <Loader2 className="size-3 animate-spin text-muted-foreground" /> : null}
 
-        <div className="ml-auto flex items-center gap-1.5">
-          <Tip label="Refresh pull requests">
+        <div className="ms-auto flex items-center gap-1.5">
+          <Tip label={t("pulls.refresh")}>
             <Button
               variant="ghost"
               size="icon-sm"
@@ -326,7 +341,7 @@ export function PullsPanel() {
             disabled={!!busy || !!blocked}
           >
             <Rocket className="size-3.5" />
-            Release
+            {t("pulls.release")}
           </Button>
           <Button
             size="sm"
@@ -335,7 +350,7 @@ export function PullsPanel() {
             disabled={!!busy || !!blocked}
           >
             <GitPullRequest className="size-3.5" />
-            New PR
+            {t("pulls.new")}
           </Button>
         </div>
       </div>
@@ -345,17 +360,17 @@ export function PullsPanel() {
           <div className="mx-auto mt-6 max-w-md rounded-lg border border-warning/25 bg-warning/[0.07] p-4">
             <p className="flex items-center gap-2 text-[12px] font-medium text-warning">
               <AlertTriangle className="size-3.5" />
-              {gh?.installed ? "GitHub CLI is not authenticated" : "GitHub CLI is not installed"}
+              {gh?.installed ? t("pulls.ghUnauth") : t("pulls.ghMissing")}
             </p>
             <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
               {gh?.message}
             </p>
             <div className="mt-2.5 flex items-center gap-1.5 rounded border border-border bg-background/60 px-2 py-1.5 font-mono text-[11px] text-foreground/80">
               <Terminal className="size-3 shrink-0 text-muted-foreground" />
-              {gh?.installed ? "gh auth login" : "https://cli.github.com"}
+              {gh?.installed ? "gh auth login" : t("pulls.ghInstall")}
             </div>
             <p className="mt-2 text-[10.5px] leading-relaxed text-muted-foreground/70">
-              myworkflow uses your existing gh session, so no token is ever pasted into this app.
+              {t("pulls.ghHint")}
             </p>
           </div>
         ) : loading && pulls.length === 0 ? (
@@ -366,11 +381,13 @@ export function PullsPanel() {
           <div className="flex flex-col items-center gap-2 py-12 text-center">
             <GitPullRequest className="size-5 text-muted-foreground/40" />
             <p className="text-xs text-muted-foreground">
-              No {filter === "all" ? "" : filter} pull requests.
+              {filter === "all"
+                ? t("pulls.emptyAll")
+                : t("pulls.empty", { filter: t(`pulls.filter.${filter}` as MessageKey) })}
             </p>
             <Button variant="outline" size="sm" onClick={() => setCreateOpen(true)} className="mt-1 gap-1.5">
               <GitPullRequest className="size-3.5" />
-              Open the first one
+              {t("pulls.first")}
             </Button>
           </div>
         ) : (
@@ -389,7 +406,8 @@ export function PullsPanel() {
 
       {gh?.authenticated ? (
         <div className="border-t border-border px-3 py-2 text-[10px] text-muted-foreground/60">
-          {gh.version ?? "gh"} {gh.account ? `· signed in as ${gh.account}` : null}
+          {gh.version ?? "gh"}{" "}
+          {gh.account ? `· ${t("pulls.signedIn", { account: gh.account })}` : null}
         </div>
       ) : null}
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { History, Loader2 } from "lucide-react";
 import { useStore } from "@/lib/store";
+import { useI18n } from "@/lib/i18n";
 import { api, errorText } from "@/lib/ipc";
 import type { CommitInfo } from "@/lib/types";
 import { timeAgo } from "@/lib/utils";
@@ -23,6 +24,7 @@ export function FileHistoryDialog({
 }) {
   const state = useStore((s) => s.state);
   const toast = useStore((s) => s.toast);
+  const { t, lang } = useI18n();
   const [commits, setCommits] = useState<CommitInfo[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -50,7 +52,7 @@ export function FileHistoryDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <History className="size-4 text-primary" />
-            History
+            {t("fh.title")}
           </DialogTitle>
           <DialogDescription className="truncate font-mono">{path}</DialogDescription>
         </DialogHeader>
@@ -62,7 +64,7 @@ export function FileHistoryDialog({
             </div>
           ) : commits.length === 0 ? (
             <p className="px-3 py-6 text-center text-[11px] text-muted-foreground">
-              No commits touched this file yet.
+              {t("fh.untouched")}
             </p>
           ) : (
             commits.map((commit) => (
@@ -78,7 +80,7 @@ export function FileHistoryDialog({
                     {commit.summary || "(no message)"}
                   </p>
                   <p className="text-[10px] text-muted-foreground">
-                    {commit.author} · {timeAgo(commit.time)}
+                    {commit.author} · {timeAgo(commit.time, lang)}
                   </p>
                 </div>
               </div>

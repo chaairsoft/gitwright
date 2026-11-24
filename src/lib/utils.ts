@@ -26,21 +26,24 @@ export function shortPath(path: string, max = 42) {
   return "…/" + parts.slice(-2).join("/");
 }
 
-export function timeAgo(unix: number) {
-  const diff = Math.max(0, Math.floor(Date.now() / 1000) - unix);
-  const units: [number, string][] = [
-    [60, "s"],
-    [3600, "m"],
-    [86400, "h"],
-    [2592000, "d"],
-    [31536000, "mo"],
+export function timeAgo(unix: number, lang: string = "en") {
+  const diff = Math.floor(Date.now() / 1000) - unix;
+  const abs = Math.abs(diff);
+  const rtf = new Intl.RelativeTimeFormat(lang, { numeric: "auto" });
+  const units: [Intl.RelativeTimeFormatUnit, number][] = [
+    ["year", 31536000],
+    ["month", 2592000],
+    ["day", 86400],
+    ["hour", 3600],
+    ["minute", 60],
+    ["second", 1],
   ];
-  if (diff < 60) return `${diff}s`;
-  if (diff < 3600) return `${Math.floor(diff / 60)}m`;
-  if (diff < 86400) return `${Math.floor(diff / 3600)}h`;
-  if (diff < 2592000) return `${Math.floor(diff / 86400)}d`;
-  if (diff < 31536000) return `${Math.floor(diff / 2592000)}mo`;
-  return `${Math.floor(diff / 31536000)}y`;
+  for (const [unit, seconds] of units) {
+    if (abs >= seconds || unit === "second") {
+      return rtf.format(-Math.round(diff / seconds), unit);
+    }
+  }
+  return rtf.format(0, "second");
 }
 
 /** Very small conventional-commit prefix highlighter (no markdown, no injection). */

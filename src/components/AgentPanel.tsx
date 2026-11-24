@@ -16,22 +16,23 @@ import {
   Upload,
 } from "lucide-react";
 import { useStore, type AgentMessage } from "@/lib/store";
+import { useI18n, type MessageKey } from "@/lib/i18n";
 import type { PlannedStep } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 
-const PLAN_SUGGESTIONS = [
-  "Create a branch for the current changes, commit them, and push",
-  "What would you commit right now? Propose a message",
-  "Start a fix/ branch and commit the staged files",
+const PLAN_SUGGESTIONS: MessageKey[] = [
+  "agent.suggest.plan.1",
+  "agent.suggest.plan.2",
+  "agent.suggest.plan.3",
 ];
 
-const EXPLAIN_SUGGESTIONS = [
-  "What changed on this branch compared to main?",
-  "Why might my push be rejected?",
-  "Summarise the last five commits for a release note",
+const EXPLAIN_SUGGESTIONS: MessageKey[] = [
+  "agent.suggest.explain.1",
+  "agent.suggest.explain.2",
+  "agent.suggest.explain.3",
 ];
 
 function stepIcon(step: PlannedStep) {
@@ -49,20 +50,6 @@ function stepIcon(step: PlannedStep) {
       return <ArrowDown className="size-3" />;
     case "createTag":
       return <Tag className="size-3" />;
-    case "fetch":
-      return <>Fetch all remotes</>;
-    case "pull":
-      return (
-        <>
-          Pull <span className="text-muted-foreground">(fast-forward only)</span>
-        </>
-      );
-    case "createTag":
-      return (
-        <>
-          Create tag <code className="text-primary">{step.name}</code>
-        </>
-      );
     case "openPullRequest":
       return <GitPullRequest className="size-3" />;
     default:
@@ -70,67 +57,50 @@ function stepIcon(step: PlannedStep) {
   }
 }
 
-function stepText(step: PlannedStep) {
+function stepText(
+  step: PlannedStep,
+  t: (key: MessageKey, params?: Record<string, string | number>) => string,
+) {
   switch (step.kind) {
     case "createBranch":
-      return (
-        <>
-          Create and switch to <code className="text-primary">{step.name}</code>
-          {step.from ? <span className="text-muted-foreground"> from {step.from}</span> : null}
-        </>
-      );
+      return step.from
+        ? t("agent.step.createBranchFrom", { name: step.name ?? "", from: step.from })
+        : t("agent.step.createBranch", { name: step.name ?? "" });
     case "switchBranch":
-      return (
-        <>
-          Switch to <code className="text-primary">{step.name}</code>
-        </>
-      );
+      return t("agent.step.switch", { name: step.name ?? "" });
     case "commit":
       return (
         <>
-          Commit
+          {t("agent.step.commit")}
           <div className="mt-0.5 whitespace-pre-wrap font-mono text-[10.5px] text-foreground/80">
             {step.message}
           </div>
         </>
       );
     case "push":
-      return (
-        <>
-          Push <code className="text-primary">{step.branch ?? "current branch"}</code>
-        </>
-      );
+      return step.branch
+        ? t("agent.step.push", { branch: step.branch })
+        : t("agent.step.pushCurrent");
     case "fetch":
-      return <>Fetch all remotes</>;
+      return t("agent.step.fetch");
     case "pull":
-      return (
-        <>
-          Pull <span className="text-muted-foreground">(fast-forward only)</span>
-        </>
-      );
+      return t("agent.step.pull");
     case "createTag":
-      return (
-        <>
-          Create tag <code className="text-primary">{step.name}</code>
-        </>
-      );
+      return t("agent.step.tag", { name: step.name ?? "" });
     case "openPullRequest":
-      return (
-        <>
-          Open a pull request: <span className="text-foreground">{step.title}</span>
-          {step.base ? (
-            <span className="text-muted-foreground"> → {step.base}</span>
-          ) : null}
-          {step.draft ? <span className="text-muted-foreground"> · draft</span> : null}
-        </>
-      );
+      return step.draft
+        ? t("agent.step.prDraft", { title: step.title ?? "" })
+        : t("agent.step.pr", { title: step.title ?? "" });
     default:
-      return <span className="text-muted-foreground">{step.reason || "No action"}</span>;
+      return (
+        <span className="text-muted-foreground">{step.reason || t("agent.noAction")}</span>
+      );
   }
 }
 
 function PlanCard({ msg }: { msg: Extract<AgentMessage, { role: "plan" }> }) {
   const runPlan = useStore((s) => s.runPlan);
+  const { t } = useI18n();
   const protectedBranch = useStore((s) => s.state?.summary.protectedBranch ?? false);
   const [allowProtected, setAllowProtected] = useState(false);
 
@@ -144,16 +114,16 @@ function PlanCard({ msg }: { msg: Extract<AgentMessage, { role: "plan" }> }) {
       <div className="flex items-center gap-1.5 border-b border-primary/15 px-3 py-1.5">
         <ArrowRightLeft className="size-3 text-primary" />
         <span className="text-[10.5px] font-semibold uppercase tracking-wider text-primary">
-          Plan
+          {t("agent.planBadge")}
         </span>
         {finished ? (
           <span
             className={cn(
-              "ml-auto text-[10px]",
+              "ms-auto text-[10px]",
               msg.status === "done" ? "text-success" : "text-destructive",
             )}
           >
-            {msg.status === "done" ? "completed" : "failed"}
+            {msg.status === "done" ? t("agent.completed") : t("agent.failed")}
           </span>
         ) : null}
       </div>
@@ -169,7 +139,7 @@ function PlanCard({ msg }: { msg: Extract<AgentMessage, { role: "plan" }> }) {
           {msg.plan.steps.map((step, i) => (
             <li key={i} className="flex items-start gap-2 text-[11.5px]">
               <span className="mt-0.5 text-muted-foreground/50">{stepIcon(step)}</span>
-              <div className="min-w-0 flex-1">{stepText(step)}</div>
+              <div className="min-w-0 flex-1">{stepText(step, t)}</div>
             </li>
           ))}
         </ol>
@@ -178,12 +148,12 @@ function PlanCard({ msg }: { msg: Extract<AgentMessage, { role: "plan" }> }) {
           <div className="mt-2.5 flex items-center gap-2 rounded-md border border-warning/25 bg-warning/10 px-2 py-1.5">
             <ShieldAlert className="size-3 shrink-0 text-warning" />
             <span className="flex-1 text-[10.5px] leading-snug text-warning">
-              This plan commits directly to a protected branch.
+              {t("agent.protectedWarn")}
             </span>
             <Switch
               checked={allowProtected}
               onCheckedChange={setAllowProtected}
-              aria-label="Allow protected branch commit"
+              aria-label={t("agent.allowProtected")}
             />
           </div>
         ) : null}
@@ -224,7 +194,7 @@ function PlanCard({ msg }: { msg: Extract<AgentMessage, { role: "plan" }> }) {
             ) : (
               <Play className="size-3.5" />
             )}
-            {running ? "Running…" : "Run plan"}
+            {running ? t("agent.running") : t("agent.run")}
           </Button>
         </div>
       ) : null}
@@ -240,6 +210,7 @@ export function AgentPanel() {
   const state = useStore((s) => s.state);
   const mode = useStore((s) => s.agentMode);
   const setMode = useStore((s) => s.setAgentMode);
+  const { t } = useI18n();
   const [intent, setIntent] = useState("");
 
   const suggestions = mode === "plan" ? PLAN_SUGGESTIONS : EXPLAIN_SUGGESTIONS;
@@ -266,22 +237,20 @@ export function AgentPanel() {
             </div>
             <div>
               <p className="text-xs font-medium">
-                {mode === "plan" ? "Describe the workflow you want" : "Ask about this repository"}
+                {mode === "plan" ? t("agent.title.plan") : t("agent.title.explain")}
               </p>
               <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-                {mode === "plan"
-                  ? "The agent turns your request into a reviewable plan. Nothing runs until you press Run plan."
-                  : "Explain mode answers questions using the repository state. It never changes anything."}
+                {mode === "plan" ? t("agent.desc.plan") : t("agent.desc.explain")}
               </p>
             </div>
             <div className="mt-1 flex w-full max-w-sm flex-col gap-1.5">
               {suggestions.map((s) => (
                 <button
                   key={s}
-                  className="rounded-md border border-border bg-card/50 px-2.5 py-1.5 text-left text-[11px] text-muted-foreground transition-colors hover:border-primary/30 hover:text-foreground"
+                  className="rounded-md border border-border bg-card/50 px-2.5 py-1.5 text-start text-[11px] text-muted-foreground transition-colors hover:border-primary/30 hover:text-foreground"
                   onClick={() => setIntent(s)}
                 >
-                  {s}
+                  {t(s)}
                 </button>
               ))}
             </div>
@@ -297,7 +266,7 @@ export function AgentPanel() {
                   className={cn(
                     "animate-fade-in rounded-lg px-3 py-2 text-[12px] leading-relaxed",
                     msg.role === "user"
-                      ? "ml-6 bg-accent text-foreground"
+                      ? "ms-6 bg-accent text-foreground"
                       : msg.error
                         ? "border border-destructive/25 bg-destructive/10 text-destructive"
                         : "border border-border bg-card/60 text-foreground/85",
@@ -310,7 +279,7 @@ export function AgentPanel() {
             {busy ? (
               <div className="flex items-center gap-2 px-1 text-[11px] text-muted-foreground">
                 <Loader2 className="size-3 animate-spin" />
-                Planning…
+                {t("agent.planning")}
               </div>
             ) : null}
             <div ref={endRef} />
@@ -325,7 +294,7 @@ export function AgentPanel() {
               className="text-[10px] text-muted-foreground/60 hover:text-foreground"
               onClick={clear}
             >
-              Clear conversation
+              {t("agent.clear")}
             </button>
           </div>
         ) : null}
@@ -341,15 +310,16 @@ export function AgentPanel() {
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
-              {m === "plan" ? "Plan" : "Explain"}
+              {m === "plan" ? t("agent.mode.plan") : t("agent.mode.explain")}
             </button>
           ))}
-          <span className="ml-auto text-[9.5px] text-muted-foreground/60">
-            {mode === "plan" ? "actions, with your approval" : "read-only answers"}
+          <span className="ms-auto text-[9.5px] text-muted-foreground/60">
+            {mode === "plan" ? t("agent.hint.plan") : t("agent.hint.explain")}
           </span>
         </div>
         <div className="relative">
           <Textarea
+            dir="auto"
             value={intent}
             onChange={(e) => setIntent(e.target.value)}
             onKeyDown={(e) => {
@@ -361,17 +331,17 @@ export function AgentPanel() {
             rows={2}
             placeholder={
               !state
-                ? "Open a repository first"
+                ? t("agent.openFirst")
                 : mode === "plan"
-                  ? "e.g. create feat/login from main, commit the staged files, push"
-                  : "e.g. what changed on this branch, and what should I test?"
+                  ? t("agent.placeholder.plan")
+                  : t("agent.placeholder.explain")
             }
             disabled={!state}
-            className="min-h-[52px] pr-10"
+            className="min-h-[52px] pe-10"
           />
           <Button
             size="icon-sm"
-            className="absolute bottom-2 right-2"
+            className="absolute bottom-2 end-2"
             onClick={submit}
             disabled={!intent.trim() || busy || !state}
           >

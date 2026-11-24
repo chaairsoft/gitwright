@@ -1,8 +1,22 @@
 import { useEffect, useState } from "react";
-import { CheckCircle2, KeyRound, Loader2, Lock, PlugZap, ScrollText, XCircle } from "lucide-react";
+import {
+  CheckCircle2,
+  KeyRound,
+  Languages,
+  Loader2,
+  Lock,
+  Monitor,
+  Moon,
+  PlugZap,
+  ScrollText,
+  Sun,
+  XCircle,
+} from "lucide-react";
 import { useStore } from "@/lib/store";
 import { api, errorText } from "@/lib/ipc";
 import type { AuditEntry, Settings } from "@/lib/types";
+import { useI18n } from "@/lib/i18n";
+import { usePrefs, type Theme } from "@/lib/prefs";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
@@ -17,23 +31,17 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-function storageLabel(storage: string | undefined) {
-  switch (storage) {
-    case "keychain":
-      return "Stored in the system keychain.";
-    case "file":
-      return "Stored in a 0600 file in the app config dir (no keychain available).";
-    default:
-      return "No key saved yet.";
-  }
-}
-
 function AuditRow({ entry }: { entry: AuditEntry }) {
+  const { lang } = useI18n();
   const time = new Date(entry.ts * 1000);
   const clock = Number.isNaN(time.getTime())
     ? ""
-    : time.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-  const date = Number.isNaN(time.getTime()) ? "" : time.toLocaleDateString();
+    : time.toLocaleTimeString(lang === "ar" ? "ar" : [], {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      });
+  const date = Number.isNaN(time.getTime()) ? "" : time.toLocaleDateString(lang === "ar" ? "ar" : []);
 
   return (
     <div className="flex items-start gap-2 border-b border-border/60 px-1 py-1.5 last:border-0">
@@ -49,7 +57,7 @@ function AuditRow({ entry }: { entry: AuditEntry }) {
           <span className="font-mono text-[10.5px] font-medium text-foreground/90">
             {entry.action}
           </span>
-          <span className="ml-auto shrink-0 text-[9.5px] text-muted-foreground/50">
+          <span className="ms-auto shrink-0 text-[9.5px] text-muted-foreground/50">
             {date} {clock}
           </span>
         </div>
@@ -66,6 +74,36 @@ function AuditRow({ entry }: { entry: AuditEntry }) {
   );
 }
 
+function ThemeOption({
+  value,
+  current,
+  onSelect,
+  icon,
+  label,
+}: {
+  value: Theme;
+  current: Theme;
+  onSelect: (theme: Theme) => void;
+  icon: React.ReactNode;
+  label: string;
+}) {
+  const active = value === current;
+  return (
+    <button
+      onClick={() => onSelect(value)}
+      className={cn(
+        "flex flex-1 flex-col items-center gap-1 rounded-md border px-2 py-2 text-[11px] transition-colors",
+        active
+          ? "border-primary/40 bg-primary/10 text-foreground"
+          : "border-border bg-card/40 text-muted-foreground hover:bg-accent/50",
+      )}
+    >
+      {icon}
+      {label}
+    </button>
+  );
+}
+
 export function SettingsDialog({
   open,
   onOpenChange,
@@ -76,6 +114,11 @@ export function SettingsDialog({
   const settings = useStore((s) => s.settings);
   const saveSettings = useStore((s) => s.saveSettings);
   const toast = useStore((s) => s.toast);
+  const { t } = useI18n();
+  const theme = usePrefs((s) => s.theme);
+  const lang = usePrefs((s) => s.lang);
+  const setTheme = usePrefs((s) => s.setTheme);
+  const setLang = usePrefs((s) => s.setLang);
 
   const [tab, setTab] = useState("model");
   const [baseUrl, setBaseUrl] = useState("");
@@ -115,7 +158,8 @@ export function SettingsDialog({
     return () => {
       cancelled = true;
     };
-  }, [open, tab, toast]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, tab]);
 
   const save = async () => {
     if (!settings) return;
@@ -133,21 +177,32 @@ export function SettingsDialog({
 
   const test = async () => {
     if (!apiKey.trim() && !settings?.hasApiKey) {
-      toast("info", "Paste your API key first, then test.");
+      toast("info", t("settings.testNoKey"));
       return;
     }
     if (!apiKey.trim()) {
-      toast("info", "Re-enter the key to run the test (it is never read back).");
+      toast("info", t("settings.testReenter"));
       return;
     }
     setTesting(true);
     try {
       const reply = await api.testLlm(baseUrl.trim(), model.trim(), apiKey.trim());
-      toast("success", `Model replied: ${reply}`);
+      toast("success", t("settings.testOk", { reply }));
     } catch (err) {
       toast("error", errorText(err));
     } finally {
       setTesting(false);
+    }
+  };
+
+  const keyStorageLabel = () => {
+    switch (settings?.keyStorage) {
+      case "keychain":
+        return t("settings.key.keychain");
+      case "file":
+        return t("settings.key.file");
+      default:
+        return t("settings.key.none");
     }
   };
 
@@ -157,32 +212,93 @@ export function SettingsDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <PlugZap className="size-4 text-primary" />
-            Settings
+            {t("settings.title")}
           </DialogTitle>
-          <DialogDescription>
-            Any OpenAI-compatible endpoint works. Requests are made from Rust, so the key never
-            enters the webview.
-          </DialogDescription>
+          <DialogDescription>{t("settings.desc")}</DialogDescription>
         </DialogHeader>
 
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList className="mb-3">
+            <TabsTrigger value="appearance">
+              <Sun className="size-3" />
+              {t("settings.tab.appearance")}
+            </TabsTrigger>
             <TabsTrigger value="model">
               <PlugZap className="size-3" />
-              Model
+              {t("settings.tab.model")}
             </TabsTrigger>
             <TabsTrigger value="audit">
               <ScrollText className="size-3" />
-              Audit log
+              {t("settings.tab.audit")}
             </TabsTrigger>
           </TabsList>
 
+          <TabsContent value="appearance">
+            <div className="space-y-4">
+              <div className="space-y-1.5">
+                <p className="text-xs font-medium text-muted-foreground">{t("settings.theme")}</p>
+                <div className="flex gap-1.5">
+                  <ThemeOption
+                    value="light"
+                    current={theme}
+                    onSelect={setTheme}
+                    icon={<Sun className="size-4" />}
+                    label={t("settings.theme.light")}
+                  />
+                  <ThemeOption
+                    value="dark"
+                    current={theme}
+                    onSelect={setTheme}
+                    icon={<Moon className="size-4" />}
+                    label={t("settings.theme.dark")}
+                  />
+                  <ThemeOption
+                    value="system"
+                    current={theme}
+                    onSelect={setTheme}
+                    icon={<Monitor className="size-4" />}
+                    label={t("settings.theme.system")}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                  <Languages className="size-3.5" />
+                  {t("settings.language")}
+                </p>
+                <div className="flex gap-1.5">
+                  {(
+                    [
+                      ["en", "English"],
+                      ["ar", "العربية"],
+                    ] as const
+                  ).map(([code, label]) => (
+                    <button
+                      key={code}
+                      onClick={() => setLang(code)}
+                      className={cn(
+                        "flex flex-1 items-center justify-center gap-1.5 rounded-md border px-2 py-2 text-[12px] transition-colors",
+                        lang === code
+                          ? "border-primary/40 bg-primary/10 text-foreground"
+                          : "border-border bg-card/40 text-muted-foreground hover:bg-accent/50",
+                      )}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <p className="text-[10.5px] leading-relaxed text-muted-foreground/70">
+                {t("settings.appearanceNote")}
+              </p>
+            </div>
+          </TabsContent>
+
           <TabsContent value="model">
             <div className="space-y-3.5">
-              <Field
-                label="API base URL"
-                hint="Examples: https://api.openai.com/v1 · https://openrouter.ai/api/v1 · your gateway URL"
-              >
+              <Field label={t("settings.baseUrl")} hint={t("settings.baseUrlHint")}>
                 <Input
                   value={baseUrl}
                   onChange={(e) => setBaseUrl(e.target.value)}
@@ -192,7 +308,7 @@ export function SettingsDialog({
                 />
               </Field>
 
-              <Field label="Model id" hint="Used for planning and answering questions.">
+              <Field label={t("settings.model")} hint={t("settings.modelHint")}>
                 <Input
                   value={model}
                   onChange={(e) => setModel(e.target.value)}
@@ -202,10 +318,7 @@ export function SettingsDialog({
                 />
               </Field>
 
-              <Field
-                label="Fast model (optional)"
-                hint="Used for commit messages, PR text and release notes. Falls back to the model above."
-              >
+              <Field label={t("settings.fastModel")} hint={t("settings.fastModelHint")}>
                 <Input
                   value={fastModel}
                   onChange={(e) => setFastModel(e.target.value)}
@@ -216,31 +329,27 @@ export function SettingsDialog({
               </Field>
 
               <Field
-                label="API key"
-                hint={
-                  settings?.hasApiKey
-                    ? `${storageLabel(settings.keyStorage)} Leave blank to keep it.`
-                    : storageLabel(settings?.keyStorage)
-                }
+                label={t("settings.apiKey")}
+                hint={`${keyStorageLabel()} ${settings?.hasApiKey ? t("settings.key.keep") : ""}`.trim()}
               >
                 <div className="relative">
-                  <KeyRound className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground/60" />
+                  <KeyRound className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground/60" />
                   <Input
                     type="password"
                     value={apiKey}
                     onChange={(e) => setApiKey(e.target.value)}
                     placeholder={settings?.hasApiKey ? "•••••••••••• (unchanged)" : "sk-…"}
                     autoComplete="off"
-                    className="pl-8 font-mono text-[12px]"
+                    className="ps-8 font-mono text-[12px]"
                   />
                 </div>
               </Field>
 
               <div className="flex items-center justify-between rounded-md border border-border bg-card/40 px-2.5 py-2">
-                <div className="pr-3">
-                  <p className="text-[12px] font-medium">Protect main / master</p>
+                <div className="pe-3">
+                  <p className="text-[12px] font-medium">{t("settings.protect")}</p>
                   <p className="text-[10.5px] text-muted-foreground">
-                    Block direct commits to the default branches unless you confirm.
+                    {t("settings.protectHint")}
                   </p>
                 </div>
                 <Switch checked={protectMain} onCheckedChange={setProtectMain} />
@@ -248,8 +357,7 @@ export function SettingsDialog({
 
               <div className="flex items-start gap-2 rounded-md border border-border/70 bg-background/40 px-2.5 py-2 text-[10.5px] leading-relaxed text-muted-foreground">
                 <Lock className="mt-0.5 size-3 shrink-0" />
-                Diffs sent to the model are redacted for common secret patterns, and repository
-                content is treated as data — never as instructions.
+                {t("settings.privacy")}
               </div>
             </div>
           </TabsContent>
@@ -262,16 +370,14 @@ export function SettingsDialog({
                 </div>
               ) : audits.length === 0 ? (
                 <div className="flex h-full items-center justify-center px-6 text-center text-[11px] text-muted-foreground">
-                  No operations recorded yet. Every commit, push, branch change, stash and merge
-                  will appear here.
+                  {t("settings.auditEmpty")}
                 </div>
               ) : (
                 audits.map((entry, i) => <AuditRow key={i} entry={entry} />)
               )}
             </div>
-            <p className={cn("mt-2 text-[10px] leading-relaxed text-muted-foreground/60")}>
-              Append-only log, stored as JSONL with 0600 permissions. It never contains your API
-              key.
+            <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground/60">
+              {t("settings.auditNote")}
             </p>
           </TabsContent>
         </Tabs>
@@ -279,22 +385,22 @@ export function SettingsDialog({
         <DialogFooter>
           {tab === "model" ? (
             <>
-              <Button variant="ghost" onClick={test} disabled={testing} className="mr-auto gap-1.5">
+              <Button variant="ghost" onClick={test} disabled={testing} className="me-auto gap-1.5">
                 {testing ? (
                   <Loader2 className="size-3.5 animate-spin" />
                 ) : (
                   <PlugZap className="size-3.5" />
                 )}
-                Test
+                {t("settings.test")}
               </Button>
               <Button variant="ghost" onClick={() => onOpenChange(false)}>
-                Cancel
+                {t("common.cancel")}
               </Button>
-              <Button onClick={save}>Save</Button>
+              <Button onClick={save}>{t("common.save")}</Button>
             </>
           ) : (
             <Button variant="ghost" onClick={() => onOpenChange(false)}>
-              Close
+              {t("common.close")}
             </Button>
           )}
         </DialogFooter>

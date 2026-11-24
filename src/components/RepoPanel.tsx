@@ -12,6 +12,7 @@ import {
   Wifi,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
+import { useI18n, type MessageKey } from "@/lib/i18n";
 import { api, errorText } from "@/lib/ipc";
 import type { CompareResult, ReflogEntry, RemoteInfo, TagInfo } from "@/lib/types";
 import { cn, timeAgo } from "@/lib/utils";
@@ -30,11 +31,11 @@ import {
 
 type Section = "tags" | "reflog" | "remotes" | "compare";
 
-const SECTIONS: { key: Section; label: string }[] = [
-  { key: "tags", label: "Tags" },
-  { key: "reflog", label: "Reflog" },
-  { key: "remotes", label: "Remotes" },
-  { key: "compare", label: "Compare" },
+const SECTIONS: { key: Section; label: MessageKey }[] = [
+  { key: "tags", label: "repo.tags" },
+  { key: "reflog", label: "repo.reflog" },
+  { key: "remotes", label: "repo.remotes" },
+  { key: "compare", label: "repo.compare" },
 ];
 
 function Empty({ children }: { children: React.ReactNode }) {
@@ -48,6 +49,7 @@ export function RepoPanel() {
   const refresh = useStore((s) => s.refresh);
   const undoLastCommit = useStore((s) => s.undoLastCommit);
   const toast = useStore((s) => s.toast);
+  const { t, lang } = useI18n();
 
   const [section, setSection] = useState<Section>("tags");
   const [tick, setTick] = useState(0);
@@ -142,7 +144,7 @@ export function RepoPanel() {
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
-              {s.label}
+              {t(s.label)}
             </button>
           ))}
         </div>
@@ -157,7 +159,7 @@ export function RepoPanel() {
                 <Input
                   value={tagName}
                   onChange={(e) => setTagName(e.target.value)}
-                  placeholder="v1.2.0"
+                  placeholder={t("repo.tagName")}
                   className="h-7 font-mono text-[11.5px]"
                   spellCheck={false}
                 />
@@ -166,7 +168,7 @@ export function RepoPanel() {
                 <Input
                   value={tagMessage}
                   onChange={(e) => setTagMessage(e.target.value)}
-                  placeholder="annotation (optional)"
+                  placeholder={t("repo.tagMessage")}
                   className="h-7 text-[11.5px]"
                 />
               </div>
@@ -174,7 +176,7 @@ export function RepoPanel() {
                 <Input
                   value={tagTarget}
                   onChange={(e) => setTagTarget(e.target.value)}
-                  placeholder="HEAD"
+                  placeholder={t("repo.tagTarget")}
                   className="h-7 font-mono text-[11.5px]"
                   spellCheck={false}
                 />
@@ -196,17 +198,17 @@ export function RepoPanel() {
                     setTagTarget("");
                     setTags(await api.listTags(state.summary.root));
                     await refresh();
-                    toast("success", "Tag created");
+                    toast("success", t("toast.tagCreated"));
                   })
                 }
               >
                 <Plus className="size-3" />
-                Add
+                {t("common.add")}
               </Button>
             </div>
 
             {tags.length === 0 ? (
-              <Empty>No tags yet.</Empty>
+              <Empty>{t("repo.noTags")}</Empty>
             ) : (
               <div className="space-y-1">
                 {tags.map((tag) => (
@@ -222,7 +224,7 @@ export function RepoPanel() {
                     <span className="min-w-0 flex-1 truncate text-[10.5px] text-muted-foreground">
                       {tag.subject}
                     </span>
-                    <Tip label="Delete tag">
+                    <Tip label={t("repo.deleteTag")}>
                       <button
                         className="rounded p-1 text-muted-foreground opacity-0 hover:bg-destructive/15 hover:text-destructive group-hover:opacity-100"
                         onClick={() => setDeleteTag(tag)}
@@ -241,22 +243,22 @@ export function RepoPanel() {
           <div className="space-y-2">
             <div className="flex items-center gap-2">
               <p className="text-[10.5px] text-muted-foreground">
-                Every movement of HEAD. Nothing is lost here.
+                {t("repo.reflogHint")}
               </p>
               <Button
                 variant="outline"
                 size="xs"
-                className="ml-auto gap-1"
+                className="ms-auto gap-1"
                 onClick={() => setUndoOpen(true)}
                 disabled={!!busy || !state.summary.hasCommits}
               >
                 <Undo2 className="size-3" />
-                Undo last commit
+                {t("repo.undo")}
               </Button>
             </div>
 
             {reflog.length === 0 ? (
-              <Empty>No reflog entries.</Empty>
+              <Empty>{t("repo.noReflog")}</Empty>
             ) : (
               <div className="space-y-1">
                 {reflog.map((entry) => (
@@ -274,7 +276,7 @@ export function RepoPanel() {
                       <span className="text-muted-foreground">{entry.action}</span>
                       {entry.subject ? `: ${entry.subject}` : ""}
                     </span>
-                    <Tip label="Create a branch at this point">
+                    <Tip label={t("repo.branchFrom")}>
                       <button
                         className="shrink-0 rounded p-1 text-muted-foreground opacity-0 hover:bg-accent hover:text-foreground group-hover:opacity-100"
                         onClick={() => {
@@ -335,9 +337,9 @@ export function RepoPanel() {
                     })
                   }
                 >
-                  Save
+                  {t("common.save")}
                 </Button>
-                <Tip label="Remove remote">
+                <Tip label={t("repo.removeRemote")}>
                   <button
                     className="rounded p-1 text-muted-foreground hover:bg-destructive/15 hover:text-destructive"
                     onClick={() => setRemoveRemote(remote)}
@@ -359,7 +361,7 @@ export function RepoPanel() {
               <Input
                 value={remoteUrl}
                 onChange={(e) => setRemoteUrl(e.target.value)}
-                placeholder="git@github.com:owner/repo.git"
+                placeholder={t("repo.placeholder.remote")}
                 className="h-6 flex-1 font-mono text-[10.5px]"
                 spellCheck={false}
               />
@@ -380,16 +382,16 @@ export function RepoPanel() {
                     setRemotes(list);
                     setRemoteEdits(Object.fromEntries(list.map((r) => [r.name, r.url])));
                     await refresh();
-                    toast("success", "Remote added");
+                    toast("success", t("toast.remoteAdded"));
                   })
                 }
               >
                 <Plus className="size-3" />
-                Add
+                {t("common.add")}
               </Button>
             </div>
             <p className="px-1 text-[10px] leading-relaxed text-muted-foreground/60">
-              `ext::` and other command transports are rejected on purpose.
+              {t("repo.urlNote")}
             </p>
           </div>
         ) : null}
@@ -404,7 +406,7 @@ export function RepoPanel() {
                 className="h-7 w-32 font-mono text-[11.5px]"
                 spellCheck={false}
               />
-              <ArrowRight className="size-3 shrink-0 text-muted-foreground" />
+              <ArrowRight className="size-3 shrink-0 text-muted-foreground rtl:rotate-180" />
               <Input
                 value={head}
                 onChange={(e) => setHead(e.target.value)}
@@ -423,7 +425,7 @@ export function RepoPanel() {
                 ) : (
                   <GitCompare className="size-3" />
                 )}
-                Compare
+                {t("repo.compare")}
               </Button>
               <datalist id="compare-branches">
                 {branches.map((b) => (
@@ -435,19 +437,24 @@ export function RepoPanel() {
             {compare ? (
               <div className="space-y-2">
                 <div className="flex items-center gap-2 rounded-md border border-border bg-card/40 px-2 py-1.5 text-[10.5px]">
-                  <Badge variant="primary">{compare.ahead} ahead</Badge>
-                  <Badge>{compare.behind} behind</Badge>
+                  <Badge variant="primary">{t("repo.ahead", { count: compare.ahead })}</Badge>
+                  <Badge>{t("repo.behind", { count: compare.behind })}</Badge>
                   <span className="text-muted-foreground">
-                    {compare.commits.length} commits · {compare.files.length} files
+                    {t("repo.summary", {
+                      commits: compare.commits.length,
+                      files: compare.files.length,
+                    })}
                   </span>
-                  <span className="ml-auto font-mono text-[10.5px]">
+                  <span className="ms-auto font-mono text-[10.5px]">
                     <span className="text-add">+{compare.additions}</span>{" "}
                     <span className="text-del">-{compare.deletions}</span>
                   </span>
                 </div>
 
                 {compare.commits.length === 0 ? (
-                  <Empty>No commits in {compare.head} that are missing from {compare.base}.</Empty>
+                  <Empty>
+                    {t("repo.compareNone", { head: compare.head, base: compare.base })}
+                  </Empty>
                 ) : (
                   <div className="space-y-0.5">
                     {compare.commits.map((c) => (
@@ -459,7 +466,7 @@ export function RepoPanel() {
                           {c.summary}
                         </span>
                         <span className="shrink-0 text-[10px] text-muted-foreground/60">
-                          {c.author} · {timeAgo(c.time)}
+                          {c.author} · {timeAgo(c.time, lang)}
                         </span>
                       </div>
                     ))}
@@ -481,7 +488,7 @@ export function RepoPanel() {
                 ) : null}
               </div>
             ) : (
-              <Empty>Pick two branches to see what would be merged.</Empty>
+              <Empty>{t("repo.compareEmpty")}</Empty>
             )}
           </div>
         ) : null}
@@ -493,16 +500,15 @@ export function RepoPanel() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-destructive">
               <Trash2 className="size-4" />
-              Delete tag
+              {t("repo.deleteTag")}
             </DialogTitle>
             <DialogDescription>
-              <span className="font-mono text-foreground">{deleteTag?.name}</span> will be removed
-              locally. Pushing the deletion is up to you.
+              {t("repo.deleteTagBody", { name: deleteTag?.name ?? "" })}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setDeleteTag(null)}>
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button
               variant="destructive"
@@ -518,7 +524,7 @@ export function RepoPanel() {
                 });
               }}
             >
-              Delete
+              {t("common.delete")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -530,16 +536,15 @@ export function RepoPanel() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-destructive">
               <Trash2 className="size-4" />
-              Remove remote
+              {t("repo.removeRemoteTitle")}
             </DialogTitle>
             <DialogDescription>
-              Removing <span className="font-mono text-foreground">{removeRemote?.name}</span> only
-              changes this local clone.
+              {t("repo.removeRemoteBody", { name: removeRemote?.name ?? "" })}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setRemoveRemote(null)}>
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button
               variant="destructive"
@@ -557,7 +562,7 @@ export function RepoPanel() {
                 });
               }}
             >
-              Remove
+              {t("repo.remove")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -569,17 +574,15 @@ export function RepoPanel() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Undo2 className="size-4 text-warning" />
-              Undo the last commit
+              {t("repo.undoTitle")}
             </DialogTitle>
             <DialogDescription>
-              Runs <span className="font-mono text-foreground">reset --soft HEAD~1</span>: the
-              commit disappears and its changes stay staged. Refused when the commit is already
-              published.
+              {t("repo.undoBody")}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setUndoOpen(false)}>
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button
               disabled={!!busy}
@@ -589,7 +592,7 @@ export function RepoPanel() {
                 if (ok && root) setReflog(await api.reflog(root));
               }}
             >
-              Undo commit
+              {t("repo.undoConfirm")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -606,24 +609,22 @@ export function RepoPanel() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <History className="size-4 text-primary" />
-              Branch from {branchEntry?.selector}
+              {t("repo.branchFromTitle", { selector: branchEntry?.selector ?? "" })}
             </DialogTitle>
             <DialogDescription>
-              Creates a new branch at{" "}
-              <span className="font-mono text-foreground">{branchEntry?.shortOid}</span> without
-              touching the current one.
+              {t("repo.branchFromBody", { oid: branchEntry?.shortOid ?? "" })}
             </DialogDescription>
           </DialogHeader>
           <Input
             autoFocus
             value={newBranch}
             onChange={(e) => setNewBranch(e.target.value)}
-            placeholder="recover/lost-work"
+            placeholder={t("repo.placeholder.branch")}
             className="font-mono"
           />
           <DialogFooter>
             <Button variant="ghost" onClick={() => setBranchEntry(null)}>
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button
               disabled={!newBranch.trim() || !!busy}
@@ -634,11 +635,11 @@ export function RepoPanel() {
                 await run("Creating branch…", async () => {
                   await api.branchFrom(root!, newBranch.trim(), entry.oid);
                   await refresh();
-                  toast("success", `Switched to ${newBranch.trim()}`);
+                  toast("success", t("toast.branchSwitched", { name: newBranch.trim() }));
                 });
               }}
             >
-              Create and switch
+              {t("repo.createSwitch")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -656,7 +657,7 @@ export function RepoPanel() {
           </Button>
         </Tip>
         <span className="text-[10px] text-muted-foreground/60">
-          Local repository tools. Nothing here touches the network except the remote URL itself.
+          {t("repo.localNote")}
         </span>
       </div>
     </div>

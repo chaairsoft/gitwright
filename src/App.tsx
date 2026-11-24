@@ -10,6 +10,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
+import { useI18n } from "@/lib/i18n";
 import type { CommitInfo, FileStatus } from "@/lib/types";
 import { Sidebar } from "@/components/Sidebar";
 import { Header } from "@/components/Header";
@@ -48,6 +49,8 @@ export default function App() {
   const dismissProtected = useStore((s) => s.dismissProtected);
   const commit = useStore((s) => s.commit);
   const busy = useStore((s) => s.busy);
+
+  const { t } = useI18n();
 
   const [tab, setTab] = useState<TabKey>("changes");
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -104,13 +107,13 @@ export default function App() {
           <EmptyState />
         ) : (
           <div className="flex min-h-0 flex-1">
-            <section className="flex min-w-0 flex-1 flex-col border-r border-border">
+            <section className="flex min-w-0 flex-1 flex-col border-e border-border">
               <div className="flex h-10 shrink-0 items-center gap-2 overflow-hidden px-3">
                 <Tabs value={tab} onValueChange={(v) => setTab(v as TabKey)}>
                   <TabsList>
                     <TabsTrigger value="changes">
                       <GitCommitHorizontal className="size-3" />
-                      Changes
+                      {t("app.tab.changes")}
                       {files.length > 0 ? (
                         <span className="rounded bg-primary/20 px-1 text-[9.5px] text-primary">
                           {files.length}
@@ -119,11 +122,11 @@ export default function App() {
                     </TabsTrigger>
                     <TabsTrigger value="history">
                       <History className="size-3" />
-                      History
+                      {t("app.tab.history")}
                     </TabsTrigger>
                     <TabsTrigger value="pulls">
                       <GitPullRequest className="size-3" />
-                      Pulls
+                      {t("app.tab.pulls")}
                       {openPulls > 0 ? (
                         <span className="rounded bg-primary/20 px-1 text-[9.5px] text-primary">
                           {openPulls}
@@ -132,17 +135,17 @@ export default function App() {
                     </TabsTrigger>
                     <TabsTrigger value="repo">
                       <Wrench className="size-3" />
-                      Repo
+                      {t("app.tab.repo")}
                     </TabsTrigger>
                     <TabsTrigger value="agent">
                       <MessageSquare className="size-3" />
-                      Agent
+                      {t("app.tab.agent")}
                     </TabsTrigger>
                   </TabsList>
                 </Tabs>
 
-                <span className="ml-auto hidden shrink-0 whitespace-nowrap font-mono text-[10px] text-muted-foreground/50 xl:inline">
-                  {staged} staged · {changed} changed
+                <span className="ms-auto hidden shrink-0 whitespace-nowrap font-mono text-[10px] text-muted-foreground/50 xl:inline">
+                  {t("app.counts", { staged, changed })}
                 </span>
               </div>
 
@@ -174,17 +177,26 @@ export default function App() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <ShieldAlert className="size-4 text-warning" />
-              Protected branch
+              {t("app.protected.title")}
             </DialogTitle>
             <DialogDescription>
-              You are about to commit directly to{" "}
-              <span className="font-mono text-foreground">{state?.summary.branch}</span>. A feature
-              branch plus a pull request is usually the safer path.
+              {t("app.protected.body", { branch: state?.summary.branch ?? "" })
+                .split(String(state?.summary.branch ?? ""))
+                .flatMap((part, i, arr) =>
+                  i < arr.length - 1
+                    ? [
+                        part,
+                        <span key={i} className="font-mono text-foreground">
+                          {state?.summary.branch}
+                        </span>,
+                      ]
+                    : [part],
+                )}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="ghost" onClick={dismissProtected}>
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button
               variant="destructive"
@@ -192,7 +204,7 @@ export default function App() {
               onClick={() => commit(true)}
             >
               <GitBranch className="size-3.5" />
-              Commit to {state?.summary.branch}
+              {t("app.protected.confirm", { branch: state?.summary.branch ?? "" })}
             </Button>
           </DialogFooter>
         </DialogContent>

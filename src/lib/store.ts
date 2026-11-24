@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { api, errorText } from "./ipc";
+import { tr } from "./i18n";
 import type {
   ChatTurn,
   DiffPayload,
@@ -168,7 +169,7 @@ export const useStore = create<Store>((set, get) => {
     },
 
     openRepo: async (path) => {
-      set({ busy: "Opening repository…", pulls: [], gh: null, stashes: [] });
+      set({ busy: tr("busy.opening"), pulls: [], gh: null, stashes: [] });
       try {
         const state = await api.openRepo(path);
         set({
@@ -221,7 +222,7 @@ export const useStore = create<Store>((set, get) => {
     stagePaths: async (paths) => {
       const state = get().state;
       if (!state || paths.length === 0) return;
-      await guard("Staging…", async () => {
+      await guard(tr("busy.staging"), async () => {
         applyState(await api.stage(state.summary.root, paths));
         const selected = get().selected;
         if (selected && paths.includes(selected.path)) {
@@ -234,7 +235,7 @@ export const useStore = create<Store>((set, get) => {
     unstagePaths: async (paths) => {
       const state = get().state;
       if (!state || paths.length === 0) return;
-      await guard("Unstaging…", async () => {
+      await guard(tr("busy.unstaging"), async () => {
         applyState(await api.unstage(state.summary.root, paths));
         const selected = get().selected;
         if (selected && paths.includes(selected.path)) {
@@ -251,7 +252,7 @@ export const useStore = create<Store>((set, get) => {
     generateMessage: async (useStaged) => {
       const state = get().state;
       if (!state) return;
-      await guard("Asking the model for a message…", async () => {
+      await guard(tr("busy.model"), async () => {
         const message = await api.generateCommitMessage(
           state.summary.root,
           useStaged,
@@ -264,10 +265,10 @@ export const useStore = create<Store>((set, get) => {
       const { state, message, amend } = get();
       if (!state) return;
       if (!message.trim()) {
-        toast("info", "Write or generate a commit message first.");
+        toast("info", tr("toast.needMessage"));
         return;
       }
-      await guard("Committing…", async () => {
+      await guard(tr("busy.committing"), async () => {
         try {
           const result = await api.commit(
             state.summary.root,
@@ -283,7 +284,7 @@ export const useStore = create<Store>((set, get) => {
             diff: null,
             protectedPrompt: false,
           });
-          toast("success", `Committed ${result.oid.slice(0, 7)}`);
+          toast("success", tr("toast.committed", { oid: result.oid.slice(0, 7) }));
         } catch (err) {
           const text = errorText(err);
           if (text.includes("protected branch") && !overrideProtected) {
@@ -300,23 +301,23 @@ export const useStore = create<Store>((set, get) => {
       if (!state) return;
       const { remotes, defaultRemote, branch, upstream } = state.summary;
       if (remotes.length === 0) {
-        toast("info", "This repository has no remotes yet.");
+        toast("info", tr("toast.noRemote"));
         return;
       }
-      await guard("Pushing…", async () => {
+      await guard(tr("busy.pushing"), async () => {
         applyState(
           await api.push(state.summary.root, defaultRemote, branch, !upstream),
         );
-        toast("success", `Pushed ${branch} to ${defaultRemote}`);
+        toast("success", tr("toast.pushed", { branch, remote: defaultRemote }));
       });
     },
 
     pull: async () => {
       const state = get().state;
       if (!state) return;
-      await guard("Pulling…", async () => {
+      await guard(tr("busy.pulling"), async () => {
         applyState(await api.pull(state.summary.root));
-        toast("success", "Up to date");
+        toast("success", tr("toast.upToDate"));
       });
     },
 
@@ -324,10 +325,10 @@ export const useStore = create<Store>((set, get) => {
       const state = get().state;
       if (!state) return false;
       let ok = false;
-      await guard("Creating branch…", async () => {
+      await guard(tr("busy.creatingBranch"), async () => {
         applyState(await api.createBranch(state.summary.root, name, checkout));
         ok = true;
-        toast("success", `Created ${name}`);
+        toast("success", tr("toast.branchCreated", { name }));
       });
       return ok;
     },
@@ -336,7 +337,7 @@ export const useStore = create<Store>((set, get) => {
       const state = get().state;
       if (!state) return;
       set({ selected: null, diff: null });
-      await guard(`Switching to ${name}…`, async () => {
+      await guard(tr("busy.switching", { name }), async () => {
         applyState(await api.switchBranch(state.summary.root, name));
       });
     },
@@ -344,19 +345,19 @@ export const useStore = create<Store>((set, get) => {
     deleteBranch: async (name) => {
       const state = get().state;
       if (!state) return;
-      await guard("Deleting branch…", async () => {
+      await guard(tr("busy.creatingBranch"), async () => {
         applyState(await api.deleteBranch(state.summary.root, name));
-        toast("success", `Deleted ${name}`);
+        toast("success", tr("toast.branchDeleted", { name }));
       });
     },
 
     saveSettings: async (next) => {
       let ok = false;
-      await guard("Saving settings…", async () => {
+      await guard(tr("busy.settings"), async () => {
         const settings = await api.saveSettings(next);
         set({ settings });
         ok = true;
-        toast("success", "Settings saved");
+        toast("success", tr("toast.settingsSaved"));
       });
       return ok;
     },
@@ -371,10 +372,10 @@ export const useStore = create<Store>((set, get) => {
       const state = get().state;
       if (!state) return false;
       let ok = false;
-      await guard("Undoing the last commit…", async () => {
+      await guard(tr("busy.undoing"), async () => {
         applyState(await api.undoLastCommit(state.summary.root, true));
         ok = true;
-        toast("success", "Last commit undone — its changes are staged again");
+        toast("success", tr("toast.undone"));
       });
       return ok;
     },
@@ -486,7 +487,7 @@ export const useStore = create<Store>((set, get) => {
       const state = get().state;
       if (!state) return false;
       let ok = false;
-      await guard("Creating pull request…", async () => {
+      await guard(tr("busy.pr"), async () => {
         // A PR needs the branch on the remote; push first when it has no upstream.
         if (!state.summary.upstream) {
           await api.push(
@@ -498,7 +499,7 @@ export const useStore = create<Store>((set, get) => {
         }
         const pr = await api.createPr(state.summary.root, spec);
         ok = true;
-        toast("success", `Opened pull request${pr.number ? ` #${pr.number}` : ""}`);
+        toast("success", pr.number ? tr("toast.prOpened", { number: pr.number }) : tr("toast.prOpenedNoNumber"));
       });
       if (ok) {
         await get().refresh();
@@ -511,10 +512,10 @@ export const useStore = create<Store>((set, get) => {
       const state = get().state;
       if (!state) return false;
       let ok = false;
-      await guard(`Merging #${number}…`, async () => {
+      await guard(tr("busy.merging", { number }), async () => {
         await api.mergePr(state.summary.root, number, strategy, deleteBranch);
         ok = true;
-        toast("success", `Merged pull request #${number}`);
+        toast("success", tr("toast.merged", { number }));
       });
       if (ok) {
         await get().refresh();
@@ -527,10 +528,10 @@ export const useStore = create<Store>((set, get) => {
       const state = get().state;
       if (!state) return false;
       let ok = false;
-      await guard("Creating release…", async () => {
+      await guard(tr("busy.release"), async () => {
         const rel = await api.createRelease(state.summary.root, spec);
         ok = true;
-        toast("success", `Release ${spec.tag} created${rel.url ? "" : " (no URL returned)"}`);
+        toast("success", tr("toast.releaseCreated", { tag: spec.tag }));
       });
       return ok;
     },
@@ -538,9 +539,9 @@ export const useStore = create<Store>((set, get) => {
     fetchRemote: async () => {
       const state = get().state;
       if (!state) return;
-      await guard("Fetching…", async () => {
+      await guard(tr("busy.fetching"), async () => {
         applyState(await api.fetch(state.summary.root));
-        toast("success", "Fetched all remotes");
+        toast("success", tr("toast.fetched"));
       });
     },
 
@@ -548,14 +549,14 @@ export const useStore = create<Store>((set, get) => {
       const state = get().state;
       if (!state || paths.length === 0) return;
       const selected = get().selected;
-      await guard("Discarding changes…", async () => {
+      await guard(tr("busy.discarding"), async () => {
         applyState(await api.discard(state.summary.root, paths));
         if (selected && paths.includes(selected.path)) {
           set({ selected: null, diff: null });
         } else if (selected) {
           await get().refreshDiff();
         }
-        toast("success", `Discarded ${paths.length} file(s)`);
+        toast("success", tr("toast.discarded", { count: paths.length }));
       });
     },
 
@@ -563,7 +564,7 @@ export const useStore = create<Store>((set, get) => {
       const state = get().state;
       const selected = get().selected;
       if (!state || !selected) return;
-      await guard(reverse ? "Unstaging hunk…" : "Staging hunk…", async () => {
+      await guard(reverse ? tr("busy.unstagingHunk") : tr("busy.stagingHunk"), async () => {
         applyState(
           await api.applyPatch(state.summary.root, selected.path, patch, reverse),
         );
@@ -584,18 +585,18 @@ export const useStore = create<Store>((set, get) => {
     stashPush: async () => {
       const state = get().state;
       if (!state) return;
-      await guard("Stashing…", async () => {
+      await guard(tr("busy.stashing"), async () => {
         applyState(await api.stashPush(state.summary.root, null));
         set({ selected: null, diff: null });
         await get().loadStashes();
-        toast("success", "Changes stashed");
+        toast("success", tr("toast.stashed"));
       });
     },
 
     stashApply: async (index) => {
       const state = get().state;
       if (!state) return;
-      await guard("Applying stash…", async () => {
+      await guard(tr("busy.applyingStash"), async () => {
         applyState(await api.stashApply(state.summary.root, index));
         await get().loadStashes();
       });
@@ -604,17 +605,17 @@ export const useStore = create<Store>((set, get) => {
     stashPop: async (index) => {
       const state = get().state;
       if (!state) return;
-      await guard("Popping stash…", async () => {
+      await guard(tr("busy.poppingStash"), async () => {
         applyState(await api.stashPop(state.summary.root, index));
         await get().loadStashes();
-        toast("success", "Stash applied and dropped");
+        toast("success", tr("toast.stashPopped"));
       });
     },
 
     stashDrop: async (index) => {
       const state = get().state;
       if (!state) return;
-      await guard("Dropping stash…", async () => {
+      await guard(tr("busy.droppingStash"), async () => {
         applyState(await api.stashDrop(state.summary.root, index));
         await get().loadStashes();
       });

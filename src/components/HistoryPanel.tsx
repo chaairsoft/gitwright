@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { History, Loader2, Search, X } from "lucide-react";
 import { useStore } from "@/lib/store";
+import { useI18n } from "@/lib/i18n";
 import { api, errorText } from "@/lib/ipc";
 import type { CommitInfo } from "@/lib/types";
 import { timeAgo } from "@/lib/utils";
@@ -13,6 +14,7 @@ export function HistoryPanel() {
   const loaded = useStore((s) => s.state?.commits ?? NO_COMMITS);
   const state = useStore((s) => s.state);
   const toast = useStore((s) => s.toast);
+  const { t, lang } = useI18n();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<CommitInfo[] | null>(null);
   const [searching, setSearching] = useState(false);
@@ -40,19 +42,19 @@ export function HistoryPanel() {
     <div className="p-2">
       <div className="mb-2 flex items-center gap-1.5">
         <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-2 top-1/2 size-3 -translate-y-1/2 text-muted-foreground/60" />
+          <Search className="pointer-events-none absolute start-2 top-1/2 size-3 -translate-y-1/2 text-muted-foreground/60" />
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter") search();
             }}
-            placeholder="Search all branches by message"
-            className="h-7 pl-6 pr-6 text-[11px]"
+            placeholder={t("history.searchPlaceholder")}
+            className="h-7 ps-6 pe-6 text-[11px]"
           />
           {query ? (
             <button
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
+              className="absolute end-1.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
               onClick={() => {
                 setQuery("");
                 setResults(null);
@@ -70,15 +72,15 @@ export function HistoryPanel() {
           disabled={searching}
         >
           {searching ? <Loader2 className="size-3 animate-spin" /> : <Search className="size-3" />}
-          Search
+          {t("common.search")}
         </Button>
       </div>
 
       {results ? (
         <p className="mb-1.5 px-1 text-[10px] text-muted-foreground">
-          {results.length} match(es) across all branches ·{" "}
+          {t("history.matches", { count: results.length })} ·{" "}
           <button className="text-primary hover:underline" onClick={() => setResults(null)}>
-            back to current branch
+            {t("history.back")}
           </button>
         </p>
       ) : null}
@@ -87,7 +89,7 @@ export function HistoryPanel() {
         <div className="flex flex-col items-center gap-2 py-10 text-center">
           <History className="size-5 text-muted-foreground/40" />
           <p className="text-xs text-muted-foreground">
-            {results ? "No commits match that search." : "No commits yet."}
+            {results ? t("history.noMatch") : t("history.empty")}
           </p>
         </div>
       ) : null}
@@ -105,7 +107,7 @@ export function HistoryPanel() {
             <p className="mt-0.5 flex items-center gap-1.5 text-[10.5px] text-muted-foreground">
               <span className="truncate">{commit.author}</span>
               <span className="text-muted-foreground/40">·</span>
-              <span>{timeAgo(commit.time)}</span>
+              <span>{timeAgo(commit.time, lang)}</span>
             </p>
           </div>
           <span className="shrink-0 rounded border border-border px-1 font-mono text-[10px] text-muted-foreground">

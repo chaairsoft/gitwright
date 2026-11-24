@@ -5,11 +5,15 @@ import {
   ExternalLink,
   GitBranch,
   Loader2,
+  Moon,
   RefreshCw,
+  Sun,
   Upload,
 } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useStore } from "@/lib/store";
+import { useI18n } from "@/lib/i18n";
+import { usePrefs } from "@/lib/prefs";
 import { repoWebUrl } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -23,11 +27,15 @@ export function Header() {
   const pull = useStore((s) => s.pull);
   const fetchRemote = useStore((s) => s.fetchRemote);
   const toast = useStore((s) => s.toast);
+  const { t } = useI18n();
+  const theme = usePrefs((s) => s.theme);
+  const setTheme = usePrefs((s) => s.setTheme);
+  const dark = usePrefs((s) => s.theme !== "light");
 
   if (!state) {
     return (
       <header className="flex h-11 items-center border-b border-border px-4">
-        <span className="text-xs text-muted-foreground">No repository open</span>
+        <span className="text-xs text-muted-foreground">{t("header.noRepo")}</span>
       </header>
     );
   }
@@ -55,8 +63,8 @@ export function Header() {
         <GitBranch className="size-2.5" />
         {summary.branch}
       </Badge>
-      {summary.protectedBranch ? <Badge variant="warning">protected</Badge> : null}
-      {summary.detached ? <Badge variant="destructive">detached</Badge> : null}
+      {summary.protectedBranch ? <Badge variant="warning">{t("header.protected")}</Badge> : null}
+      {summary.detached ? <Badge variant="destructive">{t("header.detached")}</Badge> : null}
 
       {summary.upstream ? (
         <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
@@ -73,37 +81,55 @@ export function Header() {
             </span>
           ) : null}
           {summary.ahead === 0 && summary.behind === 0 ? (
-            <span className="text-muted-foreground/60">in sync</span>
+            <span className="text-muted-foreground/60">{t("header.inSync")}</span>
           ) : null}
         </span>
       ) : (
-        <span className="text-[11px] text-muted-foreground/60">no upstream</span>
+        <span className="text-[11px] text-muted-foreground/60">{t("header.noUpstream")}</span>
       )}
 
       {dirty > 0 ? (
-        <span className="text-[11px] text-muted-foreground/70">· {dirty} changed</span>
+        <span className="text-[11px] text-muted-foreground/70">
+          · {t("header.changed", { count: dirty })}
+        </span>
       ) : null}
 
-      <div className="ml-auto flex items-center gap-1">
+      <div className="ms-auto flex items-center gap-1">
         {busy ? (
-          <span className="mr-1 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+          <span className="me-1 flex items-center gap-1.5 text-[11px] text-muted-foreground">
             <Loader2 className="size-3 animate-spin" />
             {busy}
           </span>
         ) : null}
         {webUrl ? (
-          <Tip label={webUrl}>
+          <Tip label={t("header.openGithub")}>
             <Button variant="ghost" size="icon-sm" onClick={openRemote} disabled={!!busy}>
               <ExternalLink className="size-3.5" />
             </Button>
           </Tip>
         ) : null}
-        <Tip label="Refresh the working tree">
+        <Tip label={t("header.themeToggle")}>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={() => setTheme(dark ? "light" : "dark")}
+            disabled={!!busy}
+          >
+            {theme === "system" ? (
+              <Sun className="size-3.5 opacity-60" />
+            ) : dark ? (
+              <Sun className="size-3.5" />
+            ) : (
+              <Moon className="size-3.5" />
+            )}
+          </Button>
+        </Tip>
+        <Tip label={t("header.refresh")}>
           <Button variant="ghost" size="icon-sm" onClick={refresh} disabled={!!busy}>
             <RefreshCw className="size-3.5" />
           </Button>
         </Tip>
-        <Tip label="Fetch from all remotes">
+        <Tip label={t("header.fetch")}>
           <Button
             variant="ghost"
             size="icon-sm"
@@ -121,7 +147,7 @@ export function Header() {
           disabled={!!busy || !summary.upstream}
         >
           <ArrowDown className="size-3.5" />
-          Pull
+          {t("header.pull")}
         </Button>
         <Button
           size="sm"
@@ -130,7 +156,7 @@ export function Header() {
           disabled={!!busy || summary.remotes.length === 0}
         >
           <Upload className="size-3.5" />
-          Push
+          {t("header.push")}
         </Button>
       </div>
     </header>

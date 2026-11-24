@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { CheckCheck, Minus, Plus, Trash2 } from "lucide-react";
 import { useStore } from "@/lib/store";
+import { useI18n } from "@/lib/i18n";
 import type { FileStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -72,6 +73,7 @@ function FileRow({
   const stagePaths = useStore((s) => s.stagePaths);
   const unstagePaths = useStore((s) => s.unstagePaths);
   const busy = useStore((s) => s.busy);
+  const { t } = useI18n();
 
   const isSelected = selected?.path === file.path && selected?.staged === staged;
   const letter = statusLetter(file);
@@ -103,7 +105,7 @@ function FileRow({
         </span>
       ) : null}
       {!staged && onDiscard ? (
-        <Tip label="Discard changes">
+        <Tip label={t("changes.discard")}>
           <button
             className="shrink-0 rounded p-0.5 text-muted-foreground opacity-0 transition-opacity hover:bg-destructive/15 hover:text-destructive group-hover:opacity-100"
             onClick={(e) => {
@@ -116,7 +118,7 @@ function FileRow({
           </button>
         </Tip>
       ) : null}
-      <Tip label={staged ? "Unstage" : "Stage"}>
+      <Tip label={staged ? t("changes.unstage") : t("changes.stage")}>
         <button
           className="shrink-0 rounded p-0.5 text-muted-foreground opacity-0 transition-opacity hover:bg-background hover:text-foreground group-hover:opacity-100"
           onClick={(e) => {
@@ -147,6 +149,7 @@ function Group({
   const stagePaths = useStore((s) => s.stagePaths);
   const unstagePaths = useStore((s) => s.unstagePaths);
   const busy = useStore((s) => s.busy);
+  const { t } = useI18n();
 
   if (files.length === 0) return null;
 
@@ -156,8 +159,8 @@ function Group({
         <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
           {title}
         </span>
-        <span className="ml-1.5 text-[10px] text-muted-foreground/50">{files.length}</span>
-        <div className="ml-auto flex items-center gap-1">
+        <span className="ms-1.5 text-[10px] text-muted-foreground/50">{files.length}</span>
+        <div className="ms-auto flex items-center gap-1">
           {!staged ? (
             <Button
               variant="ghost"
@@ -166,7 +169,7 @@ function Group({
               disabled={!!busy}
               onClick={() => onDiscard(files)}
             >
-              Discard all
+              {t("changes.discardAll")}
             </Button>
           ) : null}
           <Button
@@ -180,7 +183,7 @@ function Group({
                 : stagePaths(files.map((f) => f.path))
             }
           >
-            {staged ? "Unstage all" : "Stage all"}
+            {staged ? t("changes.unstageAll") : t("changes.stageAll")}
           </Button>
         </div>
       </div>
@@ -201,6 +204,7 @@ function Group({
 export function ChangesPanel() {
   const files = useStore((s) => s.state?.files ?? []);
   const discardPaths = useStore((s) => s.discardPaths);
+  const { t } = useI18n();
   const busy = useStore((s) => s.busy);
   const [discardTarget, setDiscardTarget] = useState<FileStatus[] | null>(null);
   const staged = files.filter((f) => f.staged);
@@ -219,14 +223,14 @@ export function ChangesPanel() {
           <div className="grid size-9 place-items-center rounded-full bg-success/10 ring-1 ring-success/25">
             <CheckCheck className="size-4 text-success" />
           </div>
-          <p className="text-xs font-medium">Working tree clean</p>
-          <p className="text-[11px] text-muted-foreground">Nothing to commit right now.</p>
+          <p className="text-xs font-medium">{t("changes.clean")}</p>
+          <p className="text-[11px] text-muted-foreground">{t("changes.cleanHint")}</p>
         </div>
       ) : (
         <>
-          <Group title="Staged" files={staged} staged onDiscard={() => {}} />
+          <Group title={t("changes.staged")} files={staged} staged onDiscard={() => {}} />
           <Group
-            title="Changes"
+            title={t("changes.changes")}
             files={unstaged}
             staged={false}
             onDiscard={(target) =>
@@ -241,15 +245,10 @@ export function ChangesPanel() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-destructive">
               <Trash2 className="size-4" />
-              Discard changes
+              {t("changes.discardTitle")}
             </DialogTitle>
             <DialogDescription>
-              This permanently deletes uncommitted work in{" "}
-              <span className="font-medium text-foreground">
-                {discardTarget?.length ?? 0} file(s)
-              </span>
-              . Tracked files are restored from the index; untracked files are removed from disk.
-              This cannot be undone from the app.
+              {t("changes.discardBody", { count: discardTarget?.length ?? 0 })}
             </DialogDescription>
           </DialogHeader>
 
@@ -262,7 +261,7 @@ export function ChangesPanel() {
               ))}
               {discardTarget.length > 20 ? (
                 <li className="text-[10.5px] text-muted-foreground/60">
-                  … and {discardTarget.length - 20} more
+                  {t("changes.andMore", { count: discardTarget.length - 20 })}
                 </li>
               ) : null}
             </ul>
@@ -270,10 +269,10 @@ export function ChangesPanel() {
 
           <DialogFooter>
             <Button variant="ghost" onClick={() => setDiscardTarget(null)}>
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button variant="destructive" onClick={confirmDiscard} disabled={!!busy}>
-              Discard
+              {t("changes.discardConfirm")}
             </Button>
           </DialogFooter>
         </DialogContent>
