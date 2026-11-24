@@ -82,6 +82,7 @@ export type StepKind =
   | "switchBranch"
   | "commit"
   | "push"
+  | "openPullRequest"
   | "noop";
 
 export interface PlannedStep {
@@ -91,6 +92,10 @@ export interface PlannedStep {
   message?: string;
   branch?: string | null;
   reason?: string;
+  title?: string;
+  body?: string;
+  base?: string | null;
+  draft?: boolean;
 }
 
 export interface Plan {
@@ -107,4 +112,52 @@ export interface PlanResult {
 export interface PromptSuggestion {
   intent: string;
   label: string;
+}
+
+export interface GhStatus {
+  installed: boolean;
+  authenticated: boolean;
+  version: string | null;
+  account: string | null;
+  message: string;
+}
+
+export interface PullRequest {
+  number: number;
+  title: string;
+  state: string;
+  draft: boolean;
+  head: string;
+  base: string;
+  url: string;
+  author: string;
+  updatedAt: string;
+  review: string | null;
+  mergeable: string | null;
+}
+
+export type PullsFilter = "open" | "closed" | "merged" | "all";
+
+export type MergeStrategy = "squash" | "merge" | "rebase";
+
+export interface PrSpec {
+  title: string;
+  body: string;
+  base: string;
+  head: string;
+  draft: boolean;
+}
+
+export interface PrRef {
+  url: string;
+  number: number | null;
+}
+
+export interface ReleaseSpec {
+  tag: string;
+  title: string;
+  notes: string;
+  draft: boolean;
+  prerelease: boolean;
+  target: string | null;
 }

@@ -1,5 +1,13 @@
 import { useEffect, useState } from "react";
-import { GitBranch, GitCommitHorizontal, History, Loader2, MessageSquare, ShieldAlert } from "lucide-react";
+import {
+  GitBranch,
+  GitCommitHorizontal,
+  GitPullRequest,
+  History,
+  Loader2,
+  MessageSquare,
+  ShieldAlert,
+} from "lucide-react";
 import { useStore } from "@/lib/store";
 import type { CommitInfo, FileStatus } from "@/lib/types";
 import { Sidebar } from "@/components/Sidebar";
@@ -9,6 +17,7 @@ import { DiffView } from "@/components/DiffView";
 import { CommitComposer } from "@/components/CommitComposer";
 import { HistoryPanel } from "@/components/HistoryPanel";
 import { AgentPanel } from "@/components/AgentPanel";
+import { PullsPanel } from "@/components/PullsPanel";
 import { SettingsDialog } from "@/components/SettingsDialog";
 import { EmptyState } from "@/components/EmptyState";
 import { Toasts } from "@/components/Toasts";
@@ -23,7 +32,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-type TabKey = "changes" | "history" | "agent";
+type TabKey = "changes" | "history" | "pulls" | "agent";
 
 const NO_FILES: FileStatus[] = [];
 const NO_COMMITS: CommitInfo[] = [];
@@ -51,9 +60,11 @@ export default function App() {
         e.preventDefault();
         setSettingsOpen(true);
       }
-      if ((e.metaKey || e.ctrlKey) && ["1", "2", "3"].includes(e.key)) {
+      if ((e.metaKey || e.ctrlKey) && ["1", "2", "3", "4"].includes(e.key)) {
         e.preventDefault();
-        setTab(e.key === "1" ? "changes" : e.key === "2" ? "history" : "agent");
+        setTab(
+          e.key === "1" ? "changes" : e.key === "2" ? "history" : e.key === "3" ? "pulls" : "agent",
+        );
       }
     };
     window.addEventListener("keydown", onKey);
@@ -62,6 +73,7 @@ export default function App() {
 
   const staged = files.filter((f) => f.staged).length;
   const changed = files.filter((f) => !f.staged).length;
+  const openPulls = useStore((s) => s.pulls.filter((p) => p.state.toLowerCase() === "open").length);
 
   if (!booted) {
     return (
@@ -99,6 +111,15 @@ export default function App() {
                       <History className="size-3" />
                       History
                     </TabsTrigger>
+                    <TabsTrigger value="pulls">
+                      <GitPullRequest className="size-3" />
+                      Pulls
+                      {openPulls > 0 ? (
+                        <span className="rounded bg-primary/20 px-1 text-[9.5px] text-primary">
+                          {openPulls}
+                        </span>
+                      ) : null}
+                    </TabsTrigger>
                     <TabsTrigger value="agent">
                       <MessageSquare className="size-3" />
                       Agent
@@ -114,13 +135,14 @@ export default function App() {
               <div className="min-h-0 flex-1 overflow-y-auto">
                 {tab === "changes" ? <ChangesPanel /> : null}
                 {tab === "history" ? <HistoryPanel /> : null}
+                {tab === "pulls" ? <PullsPanel /> : null}
                 {tab === "agent" ? <AgentPanel /> : null}
               </div>
 
               {tab === "changes" ? <CommitComposer /> : null}
             </section>
 
-            {tab !== "agent" ? (
+            {tab === "changes" || tab === "history" ? (
               <div className="hidden w-[44%] min-w-[320px] flex-col md:flex">
                 <DiffView />
               </div>

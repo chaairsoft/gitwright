@@ -197,13 +197,26 @@ fn safe_rel_path(p: &str) -> GResult<String> {
     Ok(p.to_string())
 }
 
-async fn validate_branch_name(name: &str) -> GResult<()> {
+pub(crate) async fn validate_branch_name(name: &str) -> GResult<()> {
     if name.trim().is_empty() || name.len() > 200 {
         return msg("invalid branch name");
     }
     let out = run_raw(".", &["check-ref-format", "--branch", name]).await?;
     if out.code != 0 {
         return msg(format!("invalid branch name: {name}"));
+    }
+    Ok(())
+}
+
+pub(crate) async fn validate_tag_name(name: &str) -> GResult<()> {
+    let name = name.trim();
+    if name.is_empty() || name.len() > 200 {
+        return msg("invalid tag name");
+    }
+    let full = format!("refs/tags/{name}");
+    let out = run_raw(".", &["check-ref-format", &full]).await?;
+    if out.code != 0 {
+        return msg(format!("invalid tag name: {name}"));
     }
     Ok(())
 }

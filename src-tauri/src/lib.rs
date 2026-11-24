@@ -1,12 +1,14 @@
 mod agent;
 mod git;
 mod llm;
+mod remote;
 mod settings;
 
 use tauri::AppHandle;
 
 use agent::{Plan, PlanResult, PlannedStep};
 use git::{CommitResult, DiffPayload, RepoState};
+use remote::{GhStatus, MergeStrategy, PrRef, PrSpec, PullRequest, ReleaseSpec};
 
 fn e(err: impl ToString) -> String {
     err.to_string()
@@ -130,6 +132,36 @@ async fn test_llm(base_url: String, model: String, api_key: String) -> Result<St
     Ok(reply.chars().take(120).collect())
 }
 
+#[tauri::command]
+async fn gh_status(repo: String) -> GhStatus {
+    remote::status(&repo).await
+}
+
+#[tauri::command]
+async fn list_prs(repo: String, state: String) -> Result<Vec<PullRequest>, String> {
+    remote::list_prs(&repo, &state).await
+}
+
+#[tauri::command]
+async fn create_pr(repo: String, spec: PrSpec) -> Result<PrRef, String> {
+    remote::create_pr(&repo, spec).await
+}
+
+#[tauri::command]
+async fn merge_pr(
+    repo: String,
+    number: u64,
+    strategy: MergeStrategy,
+    delete_branch: bool,
+) -> Result<(), String> {
+    remote::merge_pr(&repo, number, strategy, delete_branch).await
+}
+
+#[tauri::command]
+async fn create_release(repo: String, spec: ReleaseSpec) -> Result<PrRef, String> {
+    remote::create_release(&repo, spec).await
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -152,7 +184,12 @@ pub fn run() {
             execute_plan,
             get_settings,
             save_settings,
-            test_llm
+            test_llm,
+            gh_status,
+            list_prs,
+            create_pr,
+            merge_pr,
+            create_release
         ])
         .run(tauri::generate_context!())
         .expect("error while running myworkflow");

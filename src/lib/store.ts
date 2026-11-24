@@ -2,7 +2,13 @@ import { create } from "zustand";
 import { api, errorText } from "./ipc";
 import type {
   DiffPayload,
+  GhStatus,
+  MergeStrategy,
   Plan,
+  PrSpec,
+  PullRequest,
+  PullsFilter,
+  ReleaseSpec,
   RepoState,
   Settings,
 } from "./types";
@@ -39,6 +45,10 @@ interface Store {
   protectedPrompt: boolean;
   agent: AgentMessage[];
   agentBusy: boolean;
+  gh: GhStatus | null;
+  pulls: PullRequest[];
+  pullsFilter: PullsFilter;
+  pullsLoading: boolean;
 
   boot: () => Promise<void>;
   openRepo: (path: string) => Promise<void>;
@@ -63,6 +73,10 @@ interface Store {
   runPlan: (id: string, allowProtected: boolean) => Promise<void>;
   clearAgent: () => void;
   refreshDiff: () => Promise<void>;
+  loadPulls: (filter?: PullsFilter) => Promise<void>;
+  createPr: (spec: PrSpec) => Promise<boolean>;
+  mergePr: (number: number, strategy: MergeStrategy, deleteBranch: boolean) => Promise<boolean>;
+  createRelease: (spec: ReleaseSpec) => Promise<boolean>;
 }
 
 const uid = () =>
@@ -101,6 +115,10 @@ export const useStore = create<Store>((set, get) => {
     protectedPrompt: false,
     agent: [],
     agentBusy: false,
+    gh: null,
+    pulls: [],
+    pullsFilter: "open",
+    pullsLoading: false,
 
     boot: async () => {
       try {
@@ -115,7 +133,7 @@ export const useStore = create<Store>((set, get) => {
     },
 
     openRepo: async (path) => {
-      set({ busy: "Opening repository…" });
+      set({ busy: "Opening repository…", pulls: [], gh: null });
       try {
         const state = await api.openRepo(path);
         set({
@@ -382,6 +400,80 @@ export const useStore = create<Store>((set, get) => {
     },
 
     clearAgent: () => set({ agent: [] }),
+
+    loadPulls: async (filter) => {
+      const state = get().state;
+      if (!state) return;
+      const nextFilter = filter ?? get().pullsFilter;
+      set({ pullsLoading: true, pullsFilter: nextFilter });
+      try {
+        const gh = await api.ghStatus(state.summary.root);
+        if (!gh.installed || !gh.authenticated) {
+          set({ gh, pulls: [] });
+          return;
+        }
+        const pulls = await api.listPrs(state.summary.root, nextFilter);
+        set({ gh, pulls });
+      } catch (err) {
+        set({ pulls: [] });
+        toast("error", errorText(err));
+      } finally {
+        set({ pullsLoading: false });
+      }
+    },
+
+    createPr: async (spec) => {
+      const state = get().state;
+      if (!state) return false;
+      let ok = false;
+      await guard("Creating pull request…", async () => {
+        // A PR needs the branch on the remote; push first when it has no upstream.
+        if (!state.summary.upstream) {
+          await api.push(
+            state.summary.root,
+            state.summary.defaultRemote,
+            state.summary.branch,
+            true,
+          );
+        }
+        const pr = await api.createPr(state.summary.root, spec);
+        ok = true;
+        toast("success", `Opened pull request${pr.number ? ` #${pr.number}` : ""}`);
+      });
+      if (ok) {
+        await get().refresh();
+        await get().loadPulls("open");
+      }
+      return ok;
+    },
+
+    mergePr: async (number, strategy, deleteBranch) => {
+      const state = get().state;
+      if (!state) return false;
+      let ok = false;
+      await guard(`Merging #${number}…`, async () => {
+        await api.mergePr(state.summary.root, number, strategy, deleteBranch);
+        ok = true;
+        toast("success", `Merged pull request #${number}`);
+      });
+      if (ok) {
+        await get().refresh();
+        await get().loadPulls(get().pullsFilter);
+      }
+      return ok;
+    },
+
+    createRelease: async (spec) => {
+      const state = get().state;
+      if (!state) return false;
+      let ok = false;
+      await guard("Creating release…", async () => {
+        const rel = await api.createRelease(state.summary.root, spec);
+        ok = true;
+        toast("success", `Release ${spec.tag} created${rel.url ? "" : " (no URL returned)"}`);
+      });
+      return ok;
+    },
 
     // internal helper used by stage/unstage
     refreshDiff: async () => {

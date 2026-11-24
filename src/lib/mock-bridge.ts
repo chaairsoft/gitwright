@@ -11,6 +11,7 @@ import type {
   CommitInfo,
   FileStatus,
   Plan,
+  PullRequest,
   RepoState,
   Settings,
 } from "./types";
@@ -142,6 +143,48 @@ function buildState(): RepoState {
     commits: commits.map((c) => ({ ...c })),
   };
 }
+
+let pulls: PullRequest[] = [
+  {
+    number: 42,
+    title: "feat(ui): greet fallback and farewell helper",
+    state: "OPEN",
+    draft: false,
+    head: "feat/ui",
+    base: "main",
+    url: "https://github.com/acme/demo-repo/pull/42",
+    author: "layla",
+    updatedAt: new Date(Date.now() - 3_600_000).toISOString(),
+    review: "APPROVED",
+    mergeable: "MERGEABLE",
+  },
+  {
+    number: 41,
+    title: "chore(deps): bump vite and tauri plugins",
+    state: "OPEN",
+    draft: true,
+    head: "chore/deps",
+    base: "main",
+    url: "https://github.com/acme/demo-repo/pull/41",
+    author: "omar",
+    updatedAt: new Date(Date.now() - 172_800_000).toISOString(),
+    review: "REVIEW_REQUIRED",
+    mergeable: "CONFLICTING",
+  },
+  {
+    number: 39,
+    title: "fix(parser): handle empty porcelain records",
+    state: "MERGED",
+    draft: false,
+    head: "fix/parser",
+    base: "main",
+    url: "https://github.com/acme/demo-repo/pull/39",
+    author: "sara",
+    updatedAt: new Date(Date.now() - 604_800_000).toISOString(),
+    review: "APPROVED",
+    mergeable: "UNKNOWN",
+  },
+];
 
 const delay = (ms = 350) => new Promise((r) => setTimeout(r, ms));
 
@@ -293,6 +336,57 @@ export function installMockBridge() {
       };
     },
     test_llm: () => "ready",
+    gh_status: () => ({
+      installed: true,
+      authenticated: true,
+      version: "gh version 2.46.0",
+      account: "layla",
+      message: "gh is ready.",
+    }),
+    list_prs: (args) => {
+      const filter = String(args.state);
+      return pulls
+        .filter((p) => (filter === "all" ? true : p.state.toLowerCase() === filter))
+        .map((p) => ({ ...p }));
+    },
+    create_pr: (args) => {
+      const spec = args.spec as {
+        title: string;
+        body: string;
+        base: string;
+        head: string;
+        draft: boolean;
+      };
+      const number = pulls.reduce((max, p) => Math.max(max, p.number), 0) + 1;
+      pulls = [
+        {
+          number,
+          title: spec.title,
+          state: "OPEN",
+          draft: spec.draft,
+          head: spec.head,
+          base: spec.base,
+          url: `https://github.com/acme/demo-repo/pull/${number}`,
+          author: "layla",
+          updatedAt: new Date().toISOString(),
+          review: null,
+          mergeable: "MERGEABLE",
+        },
+        ...pulls,
+      ];
+      return { url: `https://github.com/acme/demo-repo/pull/${number}`, number };
+    },
+    merge_pr: (args) => {
+      const number = Number(args.number);
+      pulls = pulls.map((p) =>
+        p.number === number ? { ...p, state: "MERGED", mergeable: "UNKNOWN" } : p,
+      );
+      return null;
+    },
+    create_release: (args) => {
+      const spec = args.spec as { tag: string };
+      return { url: `https://github.com/acme/demo-repo/releases/tag/${spec.tag}`, number: null };
+    },
   };
 
   (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {

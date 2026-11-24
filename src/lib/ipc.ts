@@ -2,9 +2,16 @@ import { invoke } from "@tauri-apps/api/core";
 import type {
   CommitResult,
   DiffPayload,
+  GhStatus,
+  MergeStrategy,
   Plan,
   PlanResult,
   PlannedStep,
+  PrRef,
+  PrSpec,
+  PullRequest,
+  PullsFilter,
+  ReleaseSpec,
   RepoState,
   Settings,
 } from "./types";
@@ -43,6 +50,19 @@ export const api = {
     call<Settings>("save_settings", { settings }),
   testLlm: (baseUrl: string, model: string, apiKey: string) =>
     call<string>("test_llm", { baseUrl, model, apiKey }),
+  ghStatus: (repo: string) => call<GhStatus>("gh_status", { repo }),
+  listPrs: (repo: string, state: PullsFilter) =>
+    call<PullRequest[]>("list_prs", { repo, state }),
+  createPr: (repo: string, spec: PrSpec) =>
+    call<PrRef>("create_pr", { repo, spec }),
+  mergePr: (
+    repo: string,
+    number: number,
+    strategy: MergeStrategy,
+    deleteBranch: boolean,
+  ) => call<void>("merge_pr", { repo, number, strategy, deleteBranch }),
+  createRelease: (repo: string, spec: ReleaseSpec) =>
+    call<PrRef>("create_release", { repo, spec }),
 };
 
 export function errorText(error: unknown): string {

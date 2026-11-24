@@ -24,7 +24,9 @@
 | حماية `main` / `master` من الـ commit المباشر | ✅ |
 | لوحة Agent: طلب بلغة طبيعية → خطة → موافقة → تنفيذ | ✅ |
 | سجل تدقيق (stderr/stdout عبر رسائل الأخطاء + سجل الخطة) | جزئي |
-| PR / Merge / Release | ⏳ المرحلة التالية |
+| قائمة Pull Requests + إنشاء PR + merge (squash/merge/rebase) | ✅ عبر `gh` |
+| إنشاء Release + tag | ✅ عبر `gh` |
+| فتح PR من لوحة الوكيل | ✅ |
 | حل التعارضات | ⏳ لاحقًا (خارج النطاق عمدًا) |
 
 ---
@@ -33,6 +35,7 @@
 
 المتطلبات: Node 20+، Rust 1.77+، Git 2.30+، ومكتبات Tauri على لينكس
 (`webkit2gtk-4.1`, `gtk+-3.0`, `libsoup-3.0`).
+ولميزات GitHub: `gh` 2.40+ مسجَّل الدخول (`gh auth login`).
 
 ```bash
 npm install
@@ -46,8 +49,9 @@ npm run tauri build      # نسخة نهائية
 cd src-tauri && cargo test
 ```
 
-هناك 8 اختبارات تغطي: تحليل `porcelain v2`، stage/commit/branch، رفض المسارات الخارجة
-عن المستودع، رفض أسماء الفروع غير الصالحة، unstage دون فقدان الملف، وتنقيح الأسرار.
+هناك 14 اختبارًا تغطي: تحليل `porcelain v2`، stage/commit/branch، رفض المسارات الخارجة
+عن المستودع، رفض أسماء الفروع غير الصالحة، unstage دون فقدان الملف، تنقيح الأسرار،
+وبناء أوامر `gh` (صيغة `--flag=value`، allowlist للحالات، تحليل JSON، خرائط استراتيجيات الدمج).
 
 ### معاينة الواجهة في المتصفح (بدون Tauri)
 
@@ -97,9 +101,10 @@ React (WebView)  ──invoke──▶  Rust commands  ──argv──▶  git
 | `src-tauri/src/git.rs` | كل عمليات Git. argv فقط، بلا shell، مع تحقق من المسارات والـ refs |
 | `src-tauri/src/agent.rs` | مخطّط الخطوات `PlannedStep`، الـ planner، المنفّذ، رسائل الكوميت |
 | `src-tauri/src/llm.rs` | عميل OpenAI-compatible + تنظيف مخرجات النموذج |
+| `src-tauri/src/remote.rs` | أوامر `gh`: PR، merge، release، حالة المصادقة |
 | `src-tauri/src/settings.rs` | الإعدادات وملف الاعتماد |
 | `src/lib/store.ts` | حالة الواجهة وكل العمليات غير المتزامنة |
-| `src/components/` | الواجهة: Sidebar, Header, Changes, Diff, Composer, History, Agent |
+| `src/components/` | الواجهة: Sidebar, Header, Changes, Diff, Composer, History, Pulls, Agent |
 
 ---
 
@@ -107,9 +112,10 @@ React (WebView)  ──invoke──▶  Rust commands  ──argv──▶  git
 
 هذا هو الجزء الذي يُميّز المشروع، فلا تخرج عنه:
 
-1. **لا shell.** كل استدعاء هو `Command::new("git").args([...])`. لا `sh -c` أبدًا.
-2. **مخطّط مغلق.** النموذج يختار من: `createBranch`, `switchBranch`, `commit`, `push`, `noop`.
-   لا يوجد حقل يحمل أمرًا.
+1. **لا shell.** كل استدعاء هو `Command::new("git").args([...])` أو `Command::new("gh")`،
+   لا `sh -c` أبدًا.
+2. **مخطّط مغلق.** النموذج يختار من: `createBranch`, `switchBranch`, `commit`, `push`,
+   `openPullRequest`, `noop`. لا يوجد حقل يحمل أمرًا.
 3. **موافقة بشرية.** لا شيء يُنفَّذ قبل زر *Run plan*، والخطة معروضة خطوة بخطوة.
 4. **تحقق مزدوج.** `execute_plan` يعيد التحقق من كل خطوة في Rust؛ الواجهة غير موثوقة.
 5. **حماية الفروع.** الـ commit المباشر على `main`/`master` يحتاج تأكيدًا صريحًا.
@@ -119,6 +125,10 @@ React (WebView)  ──invoke──▶  Rust commands  ──argv──▶  git
 8. **تنقيح الأسرار.** قبل الإرسال للنموذج تُحذف الأسطر التي تشبه المفاتيح/كلمات المرور.
 9. **المفتاح لا يعود للواجهة.** `apiKey` يُرسل فارغًا دائمًا؛ ملف الاعتماد `0600`.
 10. **بلا `--no-verify`.** خطافات Git تعمل كما هي.
+11. **`gh` بلا توكن عندنا.** يستخدم التطبيق جلسة `gh` المخزّنة في keychain النظام؛ لا نطلب
+    توكن GitHub ولا نخزّنه.
+12. **قيم لا تُقرأ كأعلام.** النصوص الحرّة تُمرَّر بصيغة `--title=…` / `--body=…`، وحالة PR
+    من allowlist، والـ tag يُتحقق منه بـ `check-ref-format`.
 
 ### ما يجب تحسينه قبل التوزيع
 
@@ -139,16 +149,25 @@ React (WebView)  ──invoke──▶  Rust commands  ──argv──▶  git
 ## حدود النسخة الحالية (مقصودة)
 
 - لا حل تعارضات، لا rebase، لا reset، لا force-push من الواجهة.
-- لا PR/Merge/Release بعد — الطبقة التالية هي `RemoteProvider` عبر `gh` CLI.
+- GitHub فقط عبر `gh`؛ لا GitLab أو Bitbucket بعد.
+- لا عرض لفروق PR أو مراجعة داخل التطبيق — تُفتح على GitHub.
 - Push يعتمد على إعدادات Git لديك (SSH agent أو credential helper)؛ لا يدير التطبيق المصادقة.
 - المسارات في Windows غير مختبرة بعد.
 
 ---
 
-## الخطوة التالية (v1.1)
+## GitHub عبر `gh`
 
-1. `RemoteProvider` trait + تنفيذ `gh` (`gh pr create --json`, `gh pr merge`, `gh release create`).
-2. شاشة PRs داخل التطبيق (قائمة، تفاصيل، فتح في المتصفح).
-3. سجل تدقيق SQLite + عرضه في الواجهة.
-4. نقل المفتاح إلى keychain.
+- تحقّق الحالة تلقائيًا: مثبّت؟ مسجَّل الدخول؟ ومن أي حساب.
+- إنشاء PR يدفع الفرع أولًا فقط إن لم يكن له upstream، ثم `gh pr create`.
+- الدمج يدعم squash / merge commit / rebase، مع حذف الفرع اختياريًا.
+- الإصدارات: `gh release create` مع tag مُتحقَّق منه، draft/prerelease/target.
+- عند غياب `gh` أو المصادقة تعرض الواجهة تعليمات `gh auth login` بدل الفشل الصامت.
+
+## الخطوة التالية (v1.2)
+
+1. سجل تدقيق دائم في SQLite لكل أمر (argv، المدة، exit code، من وافق).
+2. نقل مفتاح النموذج إلى OS keychain (`keyring`) بدل ملف `0600`.
+3. عرض حالة CI للـ PR داخل التطبيق (`gh pr checks`).
+4. مزوّد ثانٍ (GitLab) خلف نفس الواجهة.
 5. لوحة أوامر (`⌘K`) لسير العمل السريع.

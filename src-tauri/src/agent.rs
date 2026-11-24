@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::git;
 use crate::llm::{self, LlmCfg};
+use crate::remote;
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
 #[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
@@ -25,6 +26,15 @@ pub enum PlannedStep {
     Push {
         #[serde(default)]
         branch: Option<String>,
+    },
+    OpenPullRequest {
+        title: String,
+        #[serde(default)]
+        body: String,
+        #[serde(default)]
+        base: Option<String>,
+        #[serde(default)]
+        draft: bool,
     },
     Noop {
         #[serde(default)]
@@ -59,6 +69,7 @@ Allowed actions (nothing else exists):
 {"kind":"switchBranch","name":"<branch>"}
 {"kind":"commit","message":"<conventional commit message>"}
 {"kind":"push","branch":"<branch or null>"}
+{"kind":"openPullRequest","title":"<pr title>","body":"<markdown body>","base":"<base branch>","draft":false}
 {"kind":"noop","reason":"<why nothing can be done>"}
 
 Response schema:
@@ -71,7 +82,10 @@ Rules:
 - Branch names: lowercase, kebab-case, ascii, e.g. "feat/login", no spaces.
 - Commit messages: Conventional Commits, imperative, <= 72 chars for the subject.
 - Do not create a branch if the current branch is already a suitable feature branch.
-- Push only when the user asks to push/open a PR, and only to the default remote.
+- Push only when the user asks to push, and only to the default remote.
+- openPullRequest already pushes the branch when it has no upstream; do not add a
+  separate push step before it. Use "main" as the base unless the user names another branch.
+- Put the pull request body in markdown: a short summary, then a Testing section.
 - If the request is ambiguous or destructive (reset, force, delete, rebase), return a noop
   explaining what the user must do manually.
 - Reply with JSON only: no markdown fences, no commentary."#;
@@ -164,6 +178,59 @@ pub async fn execute(root: &str, steps: &[PlannedStep], allow_protected: bool) -
                     ))
                 })
                 .map_err(|e| e.to_string()),
+            PlannedStep::OpenPullRequest {
+                title,
+                body,
+                base,
+                draft,
+            } => {
+                let snapshot = git::state(root).await.ok();
+                let branch = snapshot
+                    .as_ref()
+                    .map(|s| s.summary.branch.clone())
+                    .unwrap_or_else(|| summary.branch.clone());
+                let upstream = snapshot.as_ref().and_then(|s| s.summary.upstream.clone());
+                let remote_name = snapshot
+                    .as_ref()
+                    .map(|s| s.summary.default_remote.clone())
+                    .unwrap_or_else(|| summary.default_remote.clone());
+                let base = base
+                    .clone()
+                    .filter(|b| !b.is_empty())
+                    .unwrap_or_else(|| "main".to_string());
+
+                if upstream.is_none() {
+                    if let Err(e) = git::push(root, &remote_name, &branch, true).await {
+                        log.push(format!("{}. push before PR failed: {e}", i + 1));
+                        error = Some(e.to_string());
+                        break;
+                    }
+                    log.push(format!("{}. pushed `{branch}` to `{remote_name}`", i + 1));
+                }
+
+                let spec = remote::PrSpec {
+                    title: title.clone(),
+                    body: body.clone(),
+                    base: base.clone(),
+                    head: branch.clone(),
+                    draft: *draft,
+                };
+                match remote::create_pr(root, spec).await {
+                    Ok(pr) => {
+                        let label = pr
+                            .number
+                            .map(|n| format!("#{n}"))
+                            .unwrap_or_else(|| "pull request".into());
+                        log.push(format!(
+                            "{}. opened {label} `{branch}` → `{base}`: {}",
+                            i + 1,
+                            pr.url
+                        ));
+                        Ok(())
+                    }
+                    Err(e) => Err(e),
+                }
+            }
             PlannedStep::Push { branch } => {
                 let branch = match branch.clone().filter(|b| !b.is_empty()) {
                     Some(b) => b,

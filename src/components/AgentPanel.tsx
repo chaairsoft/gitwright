@@ -3,6 +3,7 @@ import {
   ArrowRightLeft,
   GitBranch,
   GitCommitHorizontal,
+  GitPullRequest,
   Loader2,
   Play,
   Send,
@@ -33,6 +34,8 @@ function stepIcon(step: PlannedStep) {
       return <GitCommitHorizontal className="size-3" />;
     case "push":
       return <Upload className="size-3" />;
+    case "openPullRequest":
+      return <GitPullRequest className="size-3" />;
     default:
       return <Terminal className="size-3" />;
   }
@@ -66,6 +69,16 @@ function stepText(step: PlannedStep) {
       return (
         <>
           Push <code className="text-primary">{step.branch ?? "current branch"}</code>
+        </>
+      );
+    case "openPullRequest":
+      return (
+        <>
+          Open a pull request: <span className="text-foreground">{step.title}</span>
+          {step.base ? (
+            <span className="text-muted-foreground"> → {step.base}</span>
+          ) : null}
+          {step.draft ? <span className="text-muted-foreground"> · draft</span> : null}
         </>
       );
     default:
