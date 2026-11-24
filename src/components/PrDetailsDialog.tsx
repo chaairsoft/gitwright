@@ -204,7 +204,7 @@ export function PrDetailsDialog({
                 <input
                   value={editTitle}
                   onChange={(e) => setEditTitle(e.target.value)}
-                  className="w-full rounded border border-input bg-background/60 px-2 py-1 text-[12px] focus:outline-none"
+                  className="w-full rounded border border-input bg-background/60 px-2 py-1 text-[12px] focus:outline-hidden"
                 />
                 <Textarea
                   dir="auto"

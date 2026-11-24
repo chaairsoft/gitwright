@@ -6,7 +6,7 @@
 > **الفكرة الجوهرية:** النموذج لا يكتب أوامر شل. يكتب JSON مطابقًا لمخطّط مغلق، فيستحيل
 > بنيويًا أن ينفّذ شيئًا لم نوافق عليه.
 
-مبني بـ **Tauri 2 + Rust + React + TypeScript + Tailwind + shadcn/ui**، ويعمل مع أي مزوّد
+مبني بـ **Tauri 2 + Rust + React + TypeScript + Tailwind CSS 4 + shadcn/ui**، ويعمل مع أي مزوّد
 متوافق مع OpenAI API (بوابة opencode، OpenAI، OpenRouter، أو نموذج محلي).
 
 ---
@@ -191,6 +191,15 @@ release، تنفيذ خطة) تُسجَّل في `audit.jsonl` داخل مجلد
 - الدمج يدعم squash / merge commit / rebase، مع حذف الفرع اختياريًا.
 - الإصدارات: `gh release create` مع tag مُتحقَّق منه، draft/prerelease/target.
 - عند غياب `gh` أو المصادقة تعرض الواجهة تعليمات `gh auth login` بدل الفشل الصامت.
+
+## Tailwind CSS 4
+
+- لا يوجد `tailwind.config.js` بعد الآن: الثيم معرّف في `@theme` داخل `src/index.css`،
+  وكشف الأصناف تلقائي (مع `@source` صريح للمجلدات).
+- البناء عبر `@tailwindcss/vite` — لا PostCSS ولا autoprefixer.
+- الوضع الداكن عبر `@custom-variant dark (&:where(.dark, .dark *))`.
+- الأدوات المُعاد تسميتها طُبِّقت: `outline-hidden`، `shadow-xs`.
+- أُعيد `cursor: pointer` للأزرار وحدّدنا لون الحدود صراحةً (Preflight في v4 يختلف).
 
 ## المظهر واللغة
 

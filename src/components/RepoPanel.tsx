@@ -140,7 +140,7 @@ function RepoPanelBase() {
               className={cn(
                 "rounded px-2 py-1 text-[11px] font-medium transition-colors",
                 section === s.key
-                  ? "bg-card text-foreground shadow-sm"
+                  ? "bg-card text-foreground shadow-xs"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
