@@ -1,0 +1,245 @@
+import { useMemo, useState } from "react";
+import { open } from "@tauri-apps/plugin-dialog";
+import {
+  Check,
+  ChevronDown,
+  FolderGit2,
+  GitBranch,
+  Plus,
+  Search,
+  Settings,
+  Trash2,
+} from "lucide-react";
+import { useStore } from "@/lib/store";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Input, Label } from "@/components/ui/input";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
+import {
+  Dropdown,
+  DropdownContent,
+  DropdownItem,
+  DropdownLabel,
+  DropdownSeparator,
+  DropdownTrigger,
+} from "@/components/ui/dropdown";
+import { Tip } from "@/components/ui/tooltip";
+
+async function pickFolder() {
+  const selected = await open({ directory: true, multiple: false, title: "Open a git repository" });
+  return typeof selected === "string" ? selected : null;
+}
+
+export function Sidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
+  const state = useStore((s) => s.state);
+  const settings = useStore((s) => s.settings);
+  const openRepo = useStore((s) => s.openRepo);
+  const switchBranch = useStore((s) => s.switchBranch);
+  const deleteBranch = useStore((s) => s.deleteBranch);
+  const createBranch = useStore((s) => s.createBranch);
+  const busy = useStore((s) => s.busy);
+
+  const [query, setQuery] = useState("");
+  const [newBranchOpen, setNewBranchOpen] = useState(false);
+  const [branchName, setBranchName] = useState("");
+
+  const branches = useMemo(() => {
+    const list = state?.branches ?? [];
+    const q = query.trim().toLowerCase();
+    return q ? list.filter((b) => b.name.toLowerCase().includes(q)) : list;
+  }, [state?.branches, query]);
+
+  const chooseFolder = async () => {
+    const path = await pickFolder();
+    if (path) await openRepo(path);
+  };
+
+  return (
+    <aside className="flex w-60 shrink-0 flex-col border-r border-border bg-panel">
+      <div className="flex h-11 items-center gap-2 px-3">
+        <div className="grid size-6 place-items-center rounded-md bg-primary/15 ring-1 ring-primary/30">
+          <GitBranch className="size-3.5 text-primary" />
+        </div>
+        <span className="text-[13px] font-semibold tracking-tight">myworkflow</span>
+        <Tip label="Settings">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="ml-auto text-muted-foreground"
+            onClick={onOpenSettings}
+          >
+            <Settings className="size-3.5" />
+          </Button>
+        </Tip>
+      </div>
+
+      <div className="px-2 pb-2">
+        <Dropdown>
+          <DropdownTrigger asChild>
+            <button className="flex w-full items-center gap-2 rounded-md border border-border bg-card/60 px-2 py-1.5 text-left transition-colors hover:bg-accent">
+              <FolderGit2 className="size-3.5 shrink-0 text-muted-foreground" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-xs font-medium">
+                  {state?.summary.name ?? "No repository"}
+                </span>
+                <span className="block truncate text-[10px] text-muted-foreground">
+                  {state?.summary.root ?? "Open a folder to begin"}
+                </span>
+              </span>
+              <ChevronDown className="size-3 shrink-0 text-muted-foreground" />
+            </button>
+          </DropdownTrigger>
+          <DropdownContent align="start" className="w-60">
+            <DropdownLabel>Recent</DropdownLabel>
+            {(settings?.recentRepos ?? []).length === 0 ? (
+              <div className="px-2 py-1.5 text-[11px] text-muted-foreground">
+                Nothing yet.
+              </div>
+            ) : (
+              settings?.recentRepos.map((repo) => (
+                <DropdownItem key={repo.path} onSelect={() => openRepo(repo.path)}>
+                  <FolderGit2 className="size-3.5 text-muted-foreground" />
+                  <span className="truncate">{repo.name}</span>
+                  {state?.summary.root === repo.path ? (
+                    <Check className="ml-auto size-3 text-primary" />
+                  ) : null}
+                </DropdownItem>
+              ))
+            )}
+            <DropdownSeparator />
+            <DropdownItem onSelect={chooseFolder}>
+              <Plus className="size-3.5" /> Open folder…
+            </DropdownItem>
+          </DropdownContent>
+        </Dropdown>
+      </div>
+
+      <div className="flex items-center gap-1 px-3 pb-1.5 pt-1">
+        <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
+          Branches
+        </span>
+        <span className="text-[10px] text-muted-foreground/50">
+          {state?.branches.length ?? 0}
+        </span>
+        <Tip label="New branch">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="ml-auto size-5 text-muted-foreground"
+            onClick={() => setNewBranchOpen(true)}
+            disabled={!state}
+          >
+            <Plus className="size-3" />
+          </Button>
+        </Tip>
+      </div>
+
+      <div className="px-2 pb-1">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-2 top-1/2 size-3 -translate-y-1/2 text-muted-foreground/60" />
+          <Input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Filter branches"
+            className="h-6 pl-6 text-[11px]"
+          />
+        </div>
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+        {branches.map((branch) => (
+          <div
+            key={branch.name}
+            className={cn(
+              "group flex items-center gap-1.5 rounded-md px-1.5 py-1 text-[11.5px]",
+              branch.isHead
+                ? "bg-primary/10 text-foreground"
+                : "text-muted-foreground hover:bg-accent/70 hover:text-foreground",
+            )}
+          >
+            <button
+              className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
+              onClick={() => !branch.isHead && switchBranch(branch.name)}
+              title={branch.subject}
+              disabled={!!busy}
+            >
+              <GitBranch
+                className={cn("size-3 shrink-0", branch.isHead ? "text-primary" : "opacity-60")}
+              />
+              <span className="truncate">{branch.name}</span>
+            </button>
+            {!branch.isHead ? (
+              <Tip label={`Delete ${branch.name}`}>
+                <button
+                  className="hidden rounded p-0.5 text-muted-foreground hover:bg-destructive/15 hover:text-destructive group-hover:block"
+                  onClick={() => deleteBranch(branch.name)}
+                  disabled={!!busy}
+                >
+                  <Trash2 className="size-3" />
+                </button>
+              </Tip>
+            ) : null}
+          </div>
+        ))}
+        {state && branches.length === 0 ? (
+          <p className="px-2 py-3 text-[11px] text-muted-foreground">No matching branches.</p>
+        ) : null}
+      </div>
+
+      <div className="border-t border-border px-3 py-2">
+        <p className="truncate font-mono text-[10px] text-muted-foreground/60">
+          {state?.summary.remoteUrl ?? "local only"}
+        </p>
+      </div>
+
+      <Dialog open={newBranchOpen} onOpenChange={setNewBranchOpen}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>New branch</DialogTitle>
+            <DialogDescription>
+              Created from <span className="font-mono">{state?.summary.branch}</span> and checked out.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const ok = await createBranch(branchName.trim(), true);
+              if (ok) {
+                setBranchName("");
+                setNewBranchOpen(false);
+              }
+            }}
+            className="space-y-3"
+          >
+            <div className="space-y-1.5">
+              <Label htmlFor="branch-name">Branch name</Label>
+              <Input
+                id="branch-name"
+                autoFocus
+                value={branchName}
+                onChange={(e) => setBranchName(e.target.value)}
+                placeholder="feat/short-description"
+                className="font-mono"
+              />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={() => setNewBranchOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={!branchName.trim() || !!busy}>
+                Create branch
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </aside>
+  );
+}

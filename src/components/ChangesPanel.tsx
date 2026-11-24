@@ -1,0 +1,179 @@
+import { CheckCheck, Minus, Plus } from "lucide-react";
+import { useStore } from "@/lib/store";
+import type { FileStatus } from "@/lib/types";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Tip } from "@/components/ui/tooltip";
+
+const LETTERS: Record<string, string> = {
+  M: "M",
+  A: "A",
+  D: "D",
+  R: "R",
+  C: "C",
+  U: "U",
+  T: "T",
+  "?": "U",
+};
+
+function statusLetter(file: FileStatus) {
+  if (file.conflicted) return "U";
+  if (file.untracked) return "?";
+  const code = file.index !== " " ? file.index : file.worktree;
+  return LETTERS[code] ?? code;
+}
+
+function letterClass(letter: string) {
+  switch (letter) {
+    case "A":
+      return "text-success";
+    case "D":
+      return "text-destructive";
+    case "M":
+      return "text-warning";
+    case "R":
+      return "text-primary";
+    case "U":
+      return "text-destructive";
+    default:
+      return "text-muted-foreground";
+  }
+}
+
+function splitPath(path: string) {
+  const idx = path.lastIndexOf("/");
+  return idx === -1
+    ? { dir: "", name: path }
+    : { dir: path.slice(0, idx + 1), name: path.slice(idx + 1) };
+}
+
+function FileRow({
+  file,
+  staged,
+}: {
+  file: FileStatus;
+  staged: boolean;
+}) {
+  const selected = useStore((s) => s.selected);
+  const selectFile = useStore((s) => s.selectFile);
+  const stagePaths = useStore((s) => s.stagePaths);
+  const unstagePaths = useStore((s) => s.unstagePaths);
+  const busy = useStore((s) => s.busy);
+
+  const isSelected = selected?.path === file.path && selected?.staged === staged;
+  const letter = statusLetter(file);
+  const { dir, name } = splitPath(file.path);
+
+  return (
+    <div
+      className={cn(
+        "group flex h-7 cursor-pointer items-center gap-2 rounded-md px-2 text-[11.5px]",
+        isSelected ? "bg-accent text-foreground" : "text-muted-foreground hover:bg-accent/50",
+      )}
+      onClick={() => selectFile(file.path, staged)}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") selectFile(file.path, staged);
+      }}
+    >
+      <span className={cn("w-3 shrink-0 text-center font-mono text-[10.5px] font-bold", letterClass(letter))}>
+        {letter}
+      </span>
+      <span className="min-w-0 flex-1 truncate font-mono">
+        <span className="text-muted-foreground/55">{dir}</span>
+        <span className="text-foreground/90">{name}</span>
+      </span>
+      {file.origPath && !staged ? (
+        <span className="shrink-0 text-[10px] text-muted-foreground/50">
+          ← {file.origPath}
+        </span>
+      ) : null}
+      <Tip label={staged ? "Unstage" : "Stage"}>
+        <button
+          className="shrink-0 rounded p-0.5 text-muted-foreground opacity-0 transition-opacity hover:bg-background hover:text-foreground group-hover:opacity-100"
+          onClick={(e) => {
+            e.stopPropagation();
+            if (staged) unstagePaths([file.path]);
+            else stagePaths([file.path]);
+          }}
+          disabled={!!busy}
+        >
+          {staged ? <Minus className="size-3" /> : <Plus className="size-3" />}
+        </button>
+      </Tip>
+    </div>
+  );
+}
+
+function Group({
+  title,
+  files,
+  staged,
+}: {
+  title: string;
+  files: FileStatus[];
+  staged: boolean;
+}) {
+  const stagePaths = useStore((s) => s.stagePaths);
+  const unstagePaths = useStore((s) => s.unstagePaths);
+  const busy = useStore((s) => s.busy);
+
+  if (files.length === 0) return null;
+
+  return (
+    <div className="mb-2">
+      <div className="flex h-6 items-center px-2">
+        <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
+          {title}
+        </span>
+        <span className="ml-1.5 text-[10px] text-muted-foreground/50">{files.length}</span>
+        <Button
+          variant="ghost"
+          size="xs"
+          className="ml-auto h-5 px-1.5 text-[10px] text-muted-foreground"
+          disabled={!!busy || files.length === 0}
+          onClick={() =>
+            staged
+              ? unstagePaths(files.map((f) => f.path))
+              : stagePaths(files.map((f) => f.path))
+          }
+        >
+          {staged ? "Unstage all" : "Stage all"}
+        </Button>
+      </div>
+      <div className="space-y-px">
+        {files.map((file) => (
+          <FileRow key={`${file.path}:${staged}`} file={file} staged={staged} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const NO_FILES: FileStatus[] = [];
+
+export function ChangesPanel() {
+  const files = useStore((s) => s.state?.files ?? NO_FILES);
+  const staged = files.filter((f) => f.staged);
+  const unstaged = files.filter((f) => f.unstaged || f.untracked || f.conflicted);
+
+  return (
+    <div className="p-2">
+      {files.length === 0 ? (
+        <div className="flex flex-col items-center gap-2 py-10 text-center">
+          <div className="grid size-9 place-items-center rounded-full bg-success/10 ring-1 ring-success/25">
+            <CheckCheck className="size-4 text-success" />
+          </div>
+          <p className="text-xs font-medium">Working tree clean</p>
+          <p className="text-[11px] text-muted-foreground">Nothing to commit right now.</p>
+        </div>
+      ) : (
+        <>
+          <Group title="Staged" files={staged} staged />
+          <Group title="Changes" files={unstaged} staged={false} />
+        </>
+      )}
+    </div>
+  );
+}

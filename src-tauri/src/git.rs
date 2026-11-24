@@ -1,0 +1,911 @@
+//! Git engine.
+//!
+//! Design rules (do not break these):
+//!  * Never invoke a shell. `git` is always started with an argv array, so
+//!    user- or model-provided strings can never be interpreted as commands.
+//!  * Paths are validated to stay inside the repository before being passed on.
+//!  * Ref names are validated with `git check-ref-format`.
+//!  * Hooks are never skipped (`--no-verify` is not used).
+use serde::Serialize;
+use std::path::{Component, Path};
+use std::process::Stdio;
+use std::time::Duration;
+use tokio::process::Command;
+
+const CMD_TIMEOUT: Duration = Duration::from_secs(180);
+const MAX_PATCH_CHARS: usize = 400_000;
+
+#[derive(Debug, thiserror::Error)]
+pub enum GitError {
+    #[error("{0}")]
+    Message(String),
+    #[error("git failed: {0}")]
+    Failed(String),
+}
+
+pub type GResult<T> = Result<T, GitError>;
+
+fn msg<T>(s: impl Into<String>) -> GResult<T> {
+    Err(GitError::Message(s.into()))
+}
+
+// ---------------------------------------------------------------------------
+// Types
+// ---------------------------------------------------------------------------
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct RepoSummary {
+    pub root: String,
+    pub name: String,
+    pub branch: String,
+    pub detached: bool,
+    pub head: Option<String>,
+    pub upstream: Option<String>,
+    pub ahead: u32,
+    pub behind: u32,
+    pub remotes: Vec<String>,
+    pub remote_url: Option<String>,
+    pub default_remote: String,
+    pub protected_branch: bool,
+    pub has_commits: bool,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct FileStatus {
+    pub path: String,
+    pub orig_path: Option<String>,
+    pub index: String,
+    pub worktree: String,
+    pub staged: bool,
+    pub unstaged: bool,
+    pub untracked: bool,
+    pub conflicted: bool,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct BranchInfo {
+    pub name: String,
+    pub is_head: bool,
+    pub upstream: Option<String>,
+    pub last_commit: String,
+    pub subject: String,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct CommitInfo {
+    pub id: String,
+    pub short_id: String,
+    pub summary: String,
+    pub author: String,
+    pub time: u64,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct RepoState {
+    pub summary: RepoSummary,
+    pub files: Vec<FileStatus>,
+    pub branches: Vec<BranchInfo>,
+    pub commits: Vec<CommitInfo>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct DiffPayload {
+    pub path: String,
+    pub patch: String,
+    pub binary: bool,
+    pub additions: usize,
+    pub deletions: usize,
+    pub truncated: bool,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct CommitResult {
+    pub oid: String,
+    pub state: RepoState,
+}
+
+// ---------------------------------------------------------------------------
+// Process helpers
+// ---------------------------------------------------------------------------
+
+struct RawOut {
+    code: i32,
+    stdout: String,
+    stderr: String,
+}
+
+async fn run_raw(dir: &str, args: &[&str]) -> GResult<RawOut> {
+    let mut cmd = Command::new("git");
+    cmd.arg("-C")
+        .arg(dir)
+        .args(args)
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .env("GIT_PAGER", "cat")
+        .env("GIT_OPTIONAL_LOCKS", "0")
+        .env("LC_ALL", "C")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+
+    let output = match tokio::time::timeout(CMD_TIMEOUT, cmd.output()).await {
+        Err(_) => return msg("git command timed out after 180s"),
+        Ok(Err(e)) if e.kind() == std::io::ErrorKind::NotFound => {
+            return msg("`git` was not found on PATH. Install Git and restart the app.")
+        }
+        Ok(Err(e)) => return Err(GitError::Failed(format!("could not spawn git: {e}"))),
+        Ok(Ok(o)) => o,
+    };
+
+    Ok(RawOut {
+        code: output.status.code().unwrap_or(-1),
+        stdout: String::from_utf8_lossy(&output.stdout).to_string(),
+        stderr: String::from_utf8_lossy(&output.stderr).to_string(),
+    })
+}
+
+async fn run_ok(dir: &str, args: &[&str]) -> GResult<String> {
+    let out = run_raw(dir, args).await?;
+    if out.code != 0 {
+        let detail = out.stderr.trim();
+        let detail = if detail.is_empty() { out.stdout.trim() } else { detail };
+        return Err(GitError::Failed(if detail.is_empty() {
+            format!("git {} exited with code {}", args.join(" "), out.code)
+        } else {
+            detail.to_string()
+        }));
+    }
+    Ok(out.stdout)
+}
+
+/// Resolves the repository root and rejects paths that are not repositories.
+pub async fn resolve_root(path: &str) -> GResult<String> {
+    let p = Path::new(path);
+    if !p.exists() {
+        return msg(format!("path does not exist: {path}"));
+    }
+    let out = run_raw(path, &["rev-parse", "--show-toplevel"]).await?;
+    if out.code != 0 {
+        return msg(format!(
+            "not a git repository: {}",
+            out.stderr.trim().replace('\n', " ")
+        ));
+    }
+    Ok(out.stdout.trim().to_string())
+}
+
+/// Rejects absolute paths and any `..` traversal before a path reaches git.
+fn safe_rel_path(p: &str) -> GResult<String> {
+    let path = Path::new(p);
+    if path.is_absolute() {
+        return msg(format!("absolute paths are not allowed: {p}"));
+    }
+    for c in path.components() {
+        match c {
+            Component::ParentDir | Component::RootDir | Component::Prefix(_) => {
+                return msg(format!("unsafe path: {p}"))
+            }
+            _ => {}
+        }
+    }
+    Ok(p.to_string())
+}
+
+async fn validate_branch_name(name: &str) -> GResult<()> {
+    if name.trim().is_empty() || name.len() > 200 {
+        return msg("invalid branch name");
+    }
+    let out = run_raw(".", &["check-ref-format", "--branch", name]).await?;
+    if out.code != 0 {
+        return msg(format!("invalid branch name: {name}"));
+    }
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------
+// Read operations
+// ---------------------------------------------------------------------------
+
+fn parse_status(out: &str) -> Vec<FileStatus> {
+    let mut files = Vec::new();
+    let mut it = out.split('\0').filter(|s| !s.is_empty());
+
+    while let Some(entry) = it.next() {
+        let (kind, rest) = entry.split_at(1);
+        match kind {
+            "1" => {
+                // 1 XY sub mH mI mW hH hI path
+                if let Some(f) = parse_ordinary(rest, 8) {
+                    files.push(f);
+                }
+            }
+            "2" => {
+                // 2 XY sub mH mI mW hH hI Xscore path  (+ \0 origPath)
+                if let Some(f) = parse_ordinary(rest, 9) {
+                    let orig = it.next().map(|s| s.to_string());
+                    files.push(FileStatus { orig_path: orig, ..f });
+                }
+            }
+            "u" => {
+                // u XY sub m1 m2 m3 mW h1 h2 h3 path
+                if let Some(f) = parse_ordinary(rest, 10) {
+                    files.push(FileStatus { conflicted: true, ..f });
+                }
+            }
+            "?" => {
+                let path = rest.strip_prefix(' ').unwrap_or(rest).to_string();
+                files.push(FileStatus {
+                    path,
+                    orig_path: None,
+                    index: "?".into(),
+                    worktree: "?".into(),
+                    staged: false,
+                    unstaged: true,
+                    untracked: true,
+                    conflicted: false,
+                });
+            }
+            _ => {}
+        }
+    }
+
+    files.sort_by(|a, b| {
+        let rank = |f: &FileStatus| {
+            if f.conflicted {
+                0
+            } else if f.staged {
+                1
+            } else {
+                2
+            }
+        };
+        rank(a).cmp(&rank(b)).then_with(|| a.path.cmp(&b.path))
+    });
+    files
+}
+
+/// Splits a porcelain-v2 record, keeping the (possibly spaced) path intact.
+fn parse_ordinary(rest: &str, field_count: usize) -> Option<FileStatus> {
+    let body = rest.trim_start();
+    let parts: Vec<&str> = body.splitn(field_count, ' ').collect();
+    if parts.len() < field_count {
+        return None;
+    }
+    let xy = parts[0];
+    let path = parts[field_count - 1].to_string();
+    let index = xy.chars().next().unwrap_or(' ').to_string();
+    let worktree = xy.chars().nth(1).unwrap_or(' ').to_string();
+    let untracked = index == "?" || worktree == "?";
+    Some(FileStatus {
+        path,
+        orig_path: None,
+        staged: index != " " && index != "?",
+        unstaged: worktree != " " && worktree != "?",
+        untracked,
+        conflicted: false,
+        index,
+        worktree,
+    })
+}
+
+async fn read_files(root: &str) -> GResult<Vec<FileStatus>> {
+    let out = run_ok(root, &["status", "--porcelain=v2", "-z", "--branch"]).await?;
+    Ok(parse_status(&out))
+}
+
+async fn read_summary(root: &str) -> GResult<RepoSummary> {
+    let branch_fut = run_raw(root, &["symbolic-ref", "--quiet", "--short", "HEAD"]);
+    let head_fut = run_raw(root, &["rev-parse", "--short", "HEAD"]);
+    let up_fut = run_raw(
+        root,
+        &["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}"],
+    );
+    let remotes_fut = run_raw(root, &["remote"]);
+    let (branch_out, head_out, up_out, remotes_out) =
+        tokio::join!(branch_fut, head_fut, up_fut, remotes_fut);
+
+    let branch_out = branch_out?;
+    let head_out = head_out?;
+    let up_out = up_out?;
+    let remotes_out = remotes_out?;
+
+    let detached = branch_out.code != 0;
+    let branch = if detached {
+        head_out.stdout.trim().to_string()
+    } else {
+        branch_out.stdout.trim().to_string()
+    };
+    let has_commits = head_out.code == 0 && !head_out.stdout.trim().is_empty();
+    let head = if has_commits {
+        Some(head_out.stdout.trim().to_string())
+    } else {
+        None
+    };
+    let upstream = if up_out.code == 0 {
+        let v = up_out.stdout.trim().to_string();
+        (!v.is_empty()).then_some(v)
+    } else {
+        None
+    };
+
+    let remotes: Vec<String> = remotes_out
+        .stdout
+        .lines()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect();
+
+    let default_remote = if remotes.iter().any(|r| r == "origin") {
+        "origin".to_string()
+    } else {
+        remotes.first().cloned().unwrap_or_else(|| "origin".into())
+    };
+
+    let (ahead, behind) = match &upstream {
+        Some(_) => {
+            let out = run_raw(
+                root,
+                &["rev-list", "--left-right", "--count", "@{upstream}...HEAD"],
+            )
+            .await?;
+            if out.code == 0 {
+                let mut it = out.stdout.split_whitespace();
+                let b = it.next().and_then(|v| v.parse().ok()).unwrap_or(0);
+                let a = it.next().and_then(|v| v.parse().ok()).unwrap_or(0);
+                (a, b)
+            } else {
+                (0, 0)
+            }
+        }
+        None => (0, 0),
+    };
+
+    let remote_url = if remotes.is_empty() {
+        None
+    } else {
+        let out = run_raw(root, &["remote", "get-url", &default_remote]).await?;
+        (out.code == 0).then(|| out.stdout.trim().to_string())
+    };
+
+    let name = Path::new(root)
+        .file_name()
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_else(|| root.to_string());
+
+    let protected_branch = !detached && (branch == "main" || branch == "master");
+
+    Ok(RepoSummary {
+        root: root.to_string(),
+        name,
+        branch,
+        detached,
+        head,
+        upstream,
+        ahead,
+        behind,
+        remotes,
+        remote_url,
+        default_remote,
+        protected_branch,
+        has_commits,
+    })
+}
+
+async fn read_branches(root: &str) -> GResult<Vec<BranchInfo>> {
+    let out = run_ok(
+        root,
+        &[
+            "for-each-ref",
+            "--sort=-committerdate",
+            "--format=%(refname:short)\t%(HEAD)\t%(upstream:short)\t%(objectname:short)\t%(subject)",
+            "refs/heads",
+        ],
+    )
+    .await?;
+
+    let mut branches = Vec::new();
+    for line in out.lines() {
+        if line.trim().is_empty() {
+            continue;
+        }
+        let mut parts = line.splitn(5, '\t');
+        let name = parts.next().unwrap_or("").to_string();
+        let head_mark = parts.next().unwrap_or("");
+        let upstream = parts.next().unwrap_or("");
+        let last_commit = parts.next().unwrap_or("").to_string();
+        let subject = parts.next().unwrap_or("").to_string();
+        if name.is_empty() {
+            continue;
+        }
+        branches.push(BranchInfo {
+            name,
+            is_head: head_mark.trim() == "*",
+            upstream: (!upstream.is_empty()).then(|| upstream.to_string()),
+            last_commit,
+            subject,
+        });
+    }
+    Ok(branches)
+}
+
+async fn read_commits(root: &str) -> GResult<Vec<CommitInfo>> {
+    let out = run_raw(
+        root,
+        &[
+            "log",
+            "-n",
+            "60",
+            "--pretty=format:%H%x1f%h%x1f%an%x1f%at%x1f%s%x1e",
+        ],
+    )
+    .await?;
+    if out.code != 0 {
+        // Unborn branch (no commits yet) is not an error for the UI.
+        return Ok(Vec::new());
+    }
+    Ok(out
+        .stdout
+        .split('\x1e')
+        .filter(|s| !s.trim().is_empty())
+        .filter_map(|rec| {
+            let rec = rec.trim_start_matches('\n');
+            let mut f = rec.splitn(5, '\x1f');
+            let id = f.next()?.to_string();
+            let short_id = f.next()?.to_string();
+            let author = f.next()?.to_string();
+            let time = f.next().and_then(|t| t.parse::<u64>().ok()).unwrap_or(0);
+            let summary = f.next().unwrap_or("").to_string();
+            Some(CommitInfo {
+                id,
+                short_id,
+                summary,
+                author,
+                time,
+            })
+        })
+        .collect())
+}
+
+pub async fn state(root: &str) -> GResult<RepoState> {
+    let (summary, files, branches, commits) = tokio::join!(
+        read_summary(root),
+        read_files(root),
+        read_branches(root),
+        read_commits(root)
+    );
+    Ok(RepoState {
+        summary: summary?,
+        files: files?,
+        branches: branches?,
+        commits: commits?,
+    })
+}
+
+pub async fn file_diff(root: &str, file: &str, staged: bool) -> GResult<DiffPayload> {
+    let rel = safe_rel_path(file)?;
+    let full = Path::new(root).join(&rel);
+
+    let patch = if !staged && !full.exists() {
+        return Ok(DiffPayload {
+            path: rel,
+            patch: String::new(),
+            binary: true,
+            additions: 0,
+            deletions: 0,
+            truncated: false,
+        });
+    } else if staged {
+        run_ok(
+            root,
+            &["diff", "--cached", "--no-color", "--no-ext-diff", "--", &rel],
+        )
+        .await?
+    } else {
+        let tracked = run_raw(root, &["ls-files", "--error-unmatch", "--", &rel]).await?;
+        if tracked.code != 0 {
+            synth_untracked(&full, &rel)
+        } else {
+            run_ok(
+                root,
+                &["diff", "--no-color", "--no-ext-diff", "--", &rel],
+            )
+            .await?
+        }
+    };
+
+    let binary = patch.contains("Binary files") || patch.contains("GIT binary patch");
+    let mut additions = 0usize;
+    let mut deletions = 0usize;
+    for line in patch.lines() {
+        if line.starts_with('+') && !line.starts_with("+++") {
+            additions += 1;
+        } else if line.starts_with('-') && !line.starts_with("---") {
+            deletions += 1;
+        }
+    }
+
+    let truncated = patch.chars().count() > MAX_PATCH_CHARS;
+    let patch = if truncated {
+        patch.chars().take(MAX_PATCH_CHARS).collect()
+    } else {
+        patch
+    };
+
+    Ok(DiffPayload {
+        path: rel,
+        patch,
+        binary,
+        additions,
+        deletions,
+        truncated,
+    })
+}
+
+fn synth_untracked(full: &Path, rel: &str) -> String {
+    let bytes = std::fs::read(full).unwrap_or_default();
+    if bytes.len() > 300_000 || bytes.contains(&0) {
+        return format!(
+            "diff --git a/{rel} b/{rel}\nnew file\nBinary file (not shown)\n"
+        );
+    }
+    let text = String::from_utf8_lossy(&bytes);
+    let lines: Vec<&str> = text.lines().collect();
+    let mut out = format!(
+        "diff --git a/{rel} b/{rel}\nnew file mode 100644\n--- /dev/null\n+++ b/{rel}\n@@ -0,0 +1,{} @@\n",
+        lines.len().max(1)
+    );
+    for line in &lines {
+        out.push('+');
+        out.push_str(line);
+        out.push('\n');
+    }
+    if text.ends_with('\n') || lines.is_empty() {
+        out.push_str("\\ No newline at end of file\n");
+    }
+    out
+}
+
+/// Builds a compact, secret-redacted context string for the model.
+pub async fn model_context(root: &str, staged_only: bool) -> GResult<String> {
+    let summary = read_summary(root).await?;
+    let files = read_files(root).await?;
+    let commits = read_commits(root).await?;
+
+    let mut ctx = String::new();
+    ctx.push_str(&format!(
+        "Repository: {}\nBranch: {}\n\nChanged files:\n",
+        summary.name, summary.branch
+    ));
+    for f in files.iter().take(80) {
+        let state = if f.untracked {
+            "untracked"
+        } else if f.conflicted {
+            "conflicted"
+        } else {
+            "modified"
+        };
+        ctx.push_str(&format!("- [{state}] {}{} {}\n", f.index, f.worktree, f.path));
+    }
+
+    let mut diff = String::new();
+    if staged_only {
+        diff.push_str(
+            &run_ok(
+                root,
+                &["diff", "--cached", "--no-color", "--no-ext-diff", "--stat"],
+            )
+            .await
+            .unwrap_or_default(),
+        );
+        diff.push_str(
+            &run_ok(
+                root,
+                &["diff", "--cached", "--no-color", "--no-ext-diff"],
+            )
+            .await
+            .unwrap_or_default(),
+        );
+    } else {
+        // Tracked + untracked content, still one call each (never a shell).
+        diff.push_str(&run_ok(root, &["diff", "HEAD", "--no-color", "--no-ext-diff"]).await.unwrap_or_default());
+        for f in files.iter().filter(|f| f.untracked).take(10) {
+            if let Ok(d) = file_diff(root, &f.path, false).await {
+                diff.push_str(&d.patch);
+            }
+        }
+    }
+
+    let budget = 24_000usize;
+    if diff.chars().count() > budget {
+        diff = diff.chars().take(budget).collect::<String>();
+        diff.push_str("\n[... diff truncated ...]\n");
+    }
+    ctx.push_str("\nDiff:\n");
+    ctx.push_str(&diff);
+
+    ctx.push_str("\nRecent commit subjects (style reference):\n");
+    for c in commits.iter().take(10) {
+        ctx.push_str(&format!("- {}\n", c.summary));
+    }
+
+    Ok(redact_secrets(&ctx))
+}
+
+/// Removes the highest-risk credential shapes before anything leaves the machine.
+pub fn redact_secrets(text: &str) -> String {
+    const MARKERS: &[&str] = &[
+        "-----BEGIN",
+        "AKIA",
+        "ASIA",
+        "sk-",
+        "ghp_",
+        "gho_",
+        "ghs_",
+        "github_pat_",
+        "xoxb-",
+        "xoxp-",
+        "AIza",
+        "password",
+        "passwd",
+        "secret",
+        "api_key",
+        "apikey",
+        "access_token",
+        "private_key",
+    ];
+    text.lines()
+        .map(|line| {
+            let lower = line.to_lowercase();
+            if MARKERS.iter().any(|m| lower.contains(&m.to_lowercase())) {
+                let indent_len = line.len() - line.trim_start().len();
+                format!(
+                    "{}[redacted: line may contain a secret]\n",
+                    &line[..indent_len]
+                )
+            } else {
+                format!("{line}\n")
+            }
+        })
+        .collect()
+}
+
+// ---------------------------------------------------------------------------
+// Write operations
+// ---------------------------------------------------------------------------
+
+pub async fn stage(root: &str, paths: &[String]) -> GResult<RepoState> {
+    if paths.is_empty() {
+        return msg("no files were selected");
+    }
+    let mut args = vec!["add".to_string(), "-A".to_string(), "--".to_string()];
+    for p in paths {
+        args.push(safe_rel_path(p)?);
+    }
+    let refs: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
+    run_ok(root, &refs).await?;
+    state(root).await
+}
+
+pub async fn unstage(root: &str, paths: &[String]) -> GResult<RepoState> {
+    if paths.is_empty() {
+        return msg("no files were selected");
+    }
+    let mut rel = Vec::new();
+    for p in paths {
+        rel.push(safe_rel_path(p)?);
+    }
+    let mut args: Vec<&str> = vec!["restore", "--staged", "--"];
+    args.extend(rel.iter().map(|s| s.as_str()));
+    let out = run_raw(root, &args).await?;
+    if out.code != 0 {
+        // Unborn branch fallback.
+        let mut args2: Vec<&str> = vec!["rm", "-r", "--cached", "-q", "--"];
+        args2.extend(rel.iter().map(|s| s.as_str()));
+        let out2 = run_raw(root, &args2).await?;
+        if out2.code != 0 {
+            return Err(GitError::Failed(out.stderr.trim().to_string()));
+        }
+    }
+    state(root).await
+}
+
+pub async fn commit(
+    root: &str,
+    message: &str,
+    amend: bool,
+    override_protected: bool,
+) -> GResult<CommitResult> {
+    let message = message.trim();
+    if message.is_empty() {
+        return msg("commit message is empty");
+    }
+    let summary = read_summary(root).await?;
+    if summary.protected_branch && !override_protected {
+        return msg(format!(
+            "Refusing to commit directly to the protected branch `{}`. Create a branch first, or confirm the override.",
+            summary.branch
+        ));
+    }
+    let files = read_files(root).await?;
+    let staged = files.iter().any(|f| f.staged);
+    if !staged && !amend {
+        return msg("nothing is staged — stage the files you want to commit");
+    }
+
+    let mut args: Vec<&str> = vec!["commit", "-m", message];
+    if amend {
+        args.push("--amend");
+    }
+    run_ok(root, &args).await?;
+    let oid = run_ok(root, &["rev-parse", "HEAD"]).await?.trim().to_string();
+    Ok(CommitResult {
+        oid,
+        state: state(root).await?,
+    })
+}
+
+pub async fn create_branch(root: &str, name: &str, checkout: bool) -> GResult<RepoState> {
+    validate_branch_name(name).await?;
+    if checkout {
+        run_ok(root, &["switch", "-c", name]).await?;
+    } else {
+        run_ok(root, &["branch", name]).await?;
+    }
+    state(root).await
+}
+
+pub async fn switch_branch(root: &str, name: &str) -> GResult<RepoState> {
+    validate_branch_name(name).await?;
+    run_ok(root, &["switch", name]).await?;
+    state(root).await
+}
+
+pub async fn delete_branch(root: &str, name: &str) -> GResult<RepoState> {
+    validate_branch_name(name).await?;
+    let summary = read_summary(root).await?;
+    if summary.branch == name {
+        return msg("cannot delete the branch you are currently on");
+    }
+    run_ok(root, &["branch", "-d", "--", name]).await?;
+    state(root).await
+}
+
+pub async fn push(
+    root: &str,
+    remote: &str,
+    branch: &str,
+    set_upstream: bool,
+) -> GResult<RepoState> {
+    let summary = read_summary(root).await?;
+    if !summary.remotes.iter().any(|r| r == remote) {
+        return msg(format!("unknown remote: {remote}"));
+    }
+    validate_branch_name(branch).await?;
+    let mut args: Vec<&str> = vec!["push"];
+    if set_upstream {
+        args.push("-u");
+    }
+    args.push(remote);
+    args.push(branch);
+    run_ok(root, &args).await?;
+    state(root).await
+}
+
+pub async fn pull(root: &str) -> GResult<RepoState> {
+    run_ok(root, &["pull", "--ff-only"]).await?;
+    state(root).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    fn sh(dir: &Path, args: &[&str]) {
+        let out = std::process::Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args(args)
+            .env("GIT_AUTHOR_NAME", "Test")
+            .env("GIT_AUTHOR_EMAIL", "test@example.com")
+            .env("GIT_COMMITTER_NAME", "Test")
+            .env("GIT_COMMITTER_EMAIL", "test@example.com")
+            .output()
+            .expect("run git");
+        assert!(
+            out.status.success(),
+            "git {args:?} failed: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+
+    fn repo() -> tempfile::TempDir {
+        let dir = tempfile::tempdir().unwrap();
+        sh(dir.path(), &["init", "-b", "main"]);
+        sh(dir.path(), &["config", "user.name", "Test"]);
+        sh(dir.path(), &["config", "user.email", "test@example.com"]);
+        dir
+    }
+
+    fn root(dir: &tempfile::TempDir) -> String {
+        dir.path().to_str().unwrap().to_string()
+    }
+
+    #[test]
+    fn parses_porcelain_v2_records() {
+        let raw = "1 .M N... 100644 100644 100644 abc abc src/a.rs\0\
+                   2 R. N... 100644 100644 100644 abc abc R100 new.rs\0old.rs\0\
+                   ? untracked dir/file.txt\0";
+        let files = parse_status(raw);
+        assert_eq!(files.len(), 3);
+        let renamed = files.iter().find(|f| f.path == "new.rs").unwrap();
+        assert_eq!(renamed.orig_path.as_deref(), Some("old.rs"));
+        let untracked = files.iter().find(|f| f.path == "untracked dir/file.txt").unwrap();
+        assert!(untracked.untracked);
+    }
+
+    #[tokio::test]
+    async fn stages_commits_and_branches() {
+        let dir = repo();
+        let root = root(&dir);
+        fs::write(dir.path().join("a.txt"), "hello\n").unwrap();
+
+        let st = state(&root).await.unwrap();
+        assert!(st.files.iter().any(|f| f.path == "a.txt" && f.untracked));
+        assert!(st.summary.protected_branch);
+
+        let st = stage(&root, &["a.txt".to_string()]).await.unwrap();
+        assert!(st.files.iter().any(|f| f.path == "a.txt" && f.staged));
+
+        let err = commit(&root, "feat: add a", false, false)
+            .await
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("protected branch"), "unexpected: {err}");
+
+        let res = commit(&root, "feat: add a", false, true).await.unwrap();
+        assert_eq!(res.state.commits.len(), 1);
+
+        let st = create_branch(&root, "feat/x", true).await.unwrap();
+        assert_eq!(st.summary.branch, "feat/x");
+        assert!(!st.summary.protected_branch);
+
+        fs::write(dir.path().join("a.txt"), "hello world\n").unwrap();
+        let diff = file_diff(&root, "a.txt", false).await.unwrap();
+        assert_eq!(diff.additions, 1);
+        assert_eq!(diff.deletions, 1);
+    }
+
+    #[tokio::test]
+    async fn rejects_path_traversal_and_bad_refs() {
+        let dir = repo();
+        let root = root(&dir);
+        assert!(stage(&root, &["../escape".to_string()]).await.is_err());
+        assert!(stage(&root, &["/etc/passwd".to_string()]).await.is_err());
+        assert!(create_branch(&root, "bad branch name", true).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn unstages_without_losing_the_file() {
+        let dir = repo();
+        let root = root(&dir);
+        fs::write(dir.path().join("b.txt"), "x\n").unwrap();
+        stage(&root, &["b.txt".to_string()]).await.unwrap();
+        let st = unstage(&root, &["b.txt".to_string()]).await.unwrap();
+        assert!(st.files.iter().any(|f| f.path == "b.txt" && f.untracked));
+        assert!(dir.path().join("b.txt").exists());
+    }
+
+    #[test]
+    fn redacts_credential_like_lines() {
+        let out = redact_secrets("api_key = super-secret\nnormal line\n");
+        assert!(!out.contains("super-secret"));
+        assert!(out.contains("normal line"));
+    }
+}

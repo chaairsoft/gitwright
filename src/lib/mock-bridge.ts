@@ -1,0 +1,309 @@
+/**
+ * Browser-preview bridge (development only).
+ *
+ * When the UI runs in a normal browser (`npm run dev`) there is no Tauri IPC, so
+ * this module installs a tiny in-memory implementation of the same commands.
+ * It exists purely so the interface can be developed and reviewed without the
+ * desktop shell. It is never imported in a Tauri build.
+ */
+import type {
+  BranchInfo,
+  CommitInfo,
+  FileStatus,
+  Plan,
+  RepoState,
+  Settings,
+} from "./types";
+
+const now = () => Math.floor(Date.now() / 1000);
+
+const PATCHES: Record<string, string> = {
+  "src/app.ts": `diff --git a/src/app.ts b/src/app.ts
+index 4f1c2ab..9be0d13 100644
+--- a/src/app.ts
++++ b/src/app.ts
+@@ -1,5 +1,9 @@
+ export function greet(name: string) {
++  if (!name) return "hello there";
+   return \`hello \${name}\`;
+ }
+ 
++export function farewell(name: string) {
++  return \`bye \${name}\`;
++}
++
+ export const VERSION = "1.0.0";
+`,
+  "docs/setup.md": `diff --git a/docs/setup.md b/docs/setup.md
+index 1a2b3c4..5d6e7f8 100644
+--- a/docs/setup.md
++++ b/docs/setup.md
+@@ -1,3 +1,4 @@
+ # Setup
+-Run npm install.
++Run \`npm ci\` then \`npm run dev\`.
++Requires Node 20 or newer.
+`,
+  "NOTES.md": `diff --git a/NOTES.md b/NOTES.md
+new file mode 100644
+--- /dev/null
++++ b/NOTES.md
+@@ -0,0 +1,2 @@
++draft notes
++keep this out of the commit
+`,
+  "scratch.txt": `diff --git a/scratch.txt b/scratch.txt
+new file mode 100644
+--- /dev/null
++++ b/scratch.txt
+@@ -0,0 +1 @@
++local scratch
+`,
+};
+
+function makeFiles(): FileStatus[] {
+  const mk = (
+    path: string,
+    index: string,
+    worktree: string,
+    staged: boolean,
+    untracked = false,
+  ): FileStatus => ({
+    path,
+    origPath: null,
+    index,
+    worktree,
+    staged,
+    unstaged: !staged,
+    untracked,
+    conflicted: false,
+  });
+  return [
+    mk("src/app.ts", "M", " ", true),
+    mk("docs/setup.md", " ", "M", false),
+    mk("NOTES.md", "?", "?", false, true),
+    mk("scratch.txt", "?", "?", false, true),
+  ];
+}
+
+function makeCommits(): CommitInfo[] {
+  const base = [
+    ["feat(ui): greet fallback and farewell helper", "Layla Haddad", 3600],
+    ["feat: initial scaffold", "Layla Haddad", 86_400],
+    ["chore(deps): bump vite to 5.4", "Omar Nasser", 172_800],
+    ["fix(parser): handle empty porcelain records", "Layla Haddad", 259_200],
+    ["docs: document the security model", "Sara Idris", 432_000],
+    ["refactor: split git engine from commands", "Omar Nasser", 604_800],
+  ] as const;
+  return base.map(([summary, author, age], i) => ({
+    id: `${i}0a1b2c3d4e5f60718293a4b5c6d7e8f9012345${i}`,
+    shortId: ["9c50f3a", "db9f2f1", "7a1c0de", "3f8aa21", "b21e9c4", "0d7f6b2"][i],
+    summary,
+    author,
+    time: now() - age,
+  }));
+}
+
+function makeBranches(): BranchInfo[] {
+  return [
+    { name: "feat/ui", isHead: true, upstream: "origin/feat/ui", lastCommit: "9c50f3a", subject: "feat(ui): greet fallback and farewell helper" },
+    { name: "main", isHead: false, upstream: "origin/main", lastCommit: "db9f2f1", subject: "feat: initial scaffold" },
+    { name: "fix/parser", isHead: false, upstream: null, lastCommit: "3f8aa21", subject: "fix(parser): handle empty porcelain records" },
+    { name: "chore/deps", isHead: false, upstream: "origin/chore/deps", lastCommit: "7a1c0de", subject: "chore(deps): bump vite to 5.4" },
+  ];
+}
+
+let files = makeFiles();
+let commits = makeCommits();
+let branches = makeBranches();
+let branch = "feat/ui";
+let ahead = 1;
+
+function buildState(): RepoState {
+  const protectedBranch = branch === "main" || branch === "master";
+  return {
+    summary: {
+      root: "/home/dev/projects/demo-repo",
+      name: "demo-repo",
+      branch,
+      detached: false,
+      head: commits[0]?.shortId ?? null,
+      upstream: `origin/${branch}`,
+      ahead,
+      behind: 0,
+      remotes: ["origin"],
+      remoteUrl: "git@github.com:acme/demo-repo.git",
+      defaultRemote: "origin",
+      protectedBranch,
+      hasCommits: commits.length > 0,
+    },
+    files: files.map((f) => ({ ...f })),
+    branches: branches.map((b) => ({ ...b, isHead: b.name === branch })),
+    commits: commits.map((c) => ({ ...c })),
+  };
+}
+
+const delay = (ms = 350) => new Promise((r) => setTimeout(r, ms));
+
+const settings: Settings = {
+  baseUrl: "https://opencode.ai/zen/v1",
+  model: "deepseek-v4.1-flash",
+  apiKey: "",
+  protectMain: true,
+  hasApiKey: true,
+  recentRepos: [
+    { path: "/home/dev/projects/demo-repo", name: "demo-repo", lastOpened: now() },
+    { path: "/home/dev/projects/api-gateway", name: "api-gateway", lastOpened: now() - 86_400 },
+  ],
+};
+
+function findFile(path: string) {
+  return files.find((f) => f.path === path);
+}
+
+export function installMockBridge() {
+  const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
+    get_settings: () => ({ ...settings }),
+    save_settings: (args) => {
+      Object.assign(settings, args.settings as Settings);
+      return { ...settings, apiKey: "" };
+    },
+    open_repo: () => buildState(),
+    refresh: () => buildState(),
+    file_diff: (args) => {
+      const path = String(args.file);
+      const staged = Boolean(args.staged);
+      const file = findFile(path);
+      const patch = PATCHES[path] ?? "";
+      const additions = patch.split("\n").filter((l) => l.startsWith("+") && !l.startsWith("+++")).length;
+      const deletions = patch.split("\n").filter((l) => l.startsWith("-") && !l.startsWith("---")).length;
+      return {
+        path,
+        patch: file ? patch : "",
+        binary: false,
+        additions,
+        deletions,
+        truncated: false,
+        staged,
+      };
+    },
+    stage: (args) => {
+      for (const p of args.paths as string[]) {
+        const f = findFile(p);
+        if (f) {
+          f.staged = true;
+          f.unstaged = false;
+          f.index = f.untracked ? "A" : "M";
+          f.worktree = " ";
+        }
+      }
+      return buildState();
+    },
+    unstage: (args) => {
+      for (const p of args.paths as string[]) {
+        const f = findFile(p);
+        if (f) {
+          f.staged = false;
+          f.unstaged = true;
+          f.index = " ";
+          f.worktree = f.untracked ? "?" : "M";
+        }
+      }
+      return buildState();
+    },
+    commit: (args) => {
+      const message = String(args.message);
+      const oid = Math.random().toString(16).slice(2).padEnd(40, "0");
+      commits = [
+        {
+          id: oid,
+          shortId: oid.slice(0, 7),
+          summary: message.split("\n")[0],
+          author: "You",
+          time: now(),
+        },
+        ...commits,
+      ];
+      files = files.filter((f) => !f.staged);
+      ahead += 1;
+      return { oid, state: buildState() };
+    },
+    create_branch: (args) => {
+      const name = String(args.name);
+      branches = [
+        { name, isHead: true, upstream: null, lastCommit: commits[0]?.shortId ?? "", subject: "just created" },
+        ...branches.map((b) => ({ ...b, isHead: false })),
+      ];
+      branch = name;
+      return buildState();
+    },
+    switch_branch: (args) => {
+      branch = String(args.name);
+      return buildState();
+    },
+    delete_branch: (args) => {
+      branches = branches.filter((b) => b.name !== args.name);
+      return buildState();
+    },
+    push: () => {
+      ahead = 0;
+      return buildState();
+    },
+    pull: () => buildState(),
+    generate_commit_message: () => {
+      const staged = files.filter((f) => f.staged).map((f) => f.path);
+      if (staged.some((p) => p.includes("app.ts"))) {
+        return "feat(ui): add greet fallback and farewell helper\n\nKeep the greeting usable when no name is supplied and expose a\nfarewell helper for the new profile screen.";
+      }
+      return "chore: update working tree\n\nStage and describe the current changes.";
+    },
+    plan: (args): Plan => {
+      const intent = String(args.intent).toLowerCase();
+      if (intent.includes("branch") || intent.includes("commit") || intent.includes("push")) {
+        return {
+          rationale:
+            "Put the working-tree changes on a feature branch, commit them with a conventional message, then publish the branch.",
+          steps: [
+            { kind: "createBranch", name: "feat/notes-cleanup", from: null },
+            { kind: "commit", message: "feat(notes): add draft notes for the next release" },
+            { kind: "push", branch: "feat/notes-cleanup" },
+          ],
+        };
+      }
+      return {
+        rationale:
+          "I cannot verify the request against the repository state, so I will not change anything.",
+        steps: [{ kind: "noop", reason: "The request did not match a supported workflow." }],
+      };
+    },
+    execute_plan: () => {
+      const oid = Math.random().toString(16).slice(2).padEnd(40, "0");
+      commits = [
+        { id: oid, shortId: oid.slice(0, 7), summary: "feat(notes): add draft notes for the next release", author: "You", time: now() },
+        ...commits,
+      ];
+      return {
+        log: [
+          "1. created and switched to `feat/notes-cleanup`",
+          `2. committed ${oid.slice(0, 7)} — feat(notes): add draft notes for the next release`,
+          "3. pushed `feat/notes-cleanup` to `origin`",
+        ],
+        state: buildState(),
+        error: null,
+      };
+    },
+    test_llm: () => "ready",
+  };
+
+  (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {
+    invoke: async (cmd: string, args: Record<string, unknown> = {}) => {
+      await delay();
+      const handler = handlers[cmd];
+      if (!handler) throw new Error(`mock bridge: unhandled command "${cmd}"`);
+      return handler(args);
+    },
+    transformCallback: (cb: unknown) => cb,
+    metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main" } },
+    convertFileSrc: (p: string) => p,
+  };
+}

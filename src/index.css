@@ -1,0 +1,102 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root,
+  .dark {
+    --background: 240 10% 4%;
+    --foreground: 240 8% 93%;
+    --panel: 240 9% 6.5%;
+    --card: 240 8% 9%;
+    --card-foreground: 240 8% 93%;
+    --muted: 240 6% 13%;
+    --muted-foreground: 240 5% 58%;
+    --accent: 240 6% 15%;
+    --accent-foreground: 240 8% 95%;
+    --border: 240 6% 15%;
+    --input: 240 6% 15%;
+    --ring: 252 85% 66%;
+    --primary: 252 85% 66%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 240 6% 12%;
+    --secondary-foreground: 240 8% 92%;
+    --destructive: 0 70% 56%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 152 58% 44%;
+    --warning: 38 92% 58%;
+    --add: 152 50% 42%;
+    --del: 0 68% 56%;
+    --radius: 0.65rem;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background: hsl(var(--primary) / 0.35);
+  }
+
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  *::-webkit-scrollbar-thumb {
+    background: hsl(var(--border));
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background: hsl(240 5% 26%);
+    background-clip: content-box;
+  }
+}
+
+@layer components {
+  .app-drag {
+    -webkit-app-region: drag;
+  }
+  .app-no-drag {
+    -webkit-app-region: no-drag;
+  }
+
+  .diff-row {
+    @apply grid grid-cols-[3.25rem_1fr] font-mono text-[12.5px] leading-[1.55];
+  }
+  .diff-add {
+    background: hsl(var(--add) / 0.11);
+  }
+  .diff-del {
+    background: hsl(var(--del) / 0.11);
+  }
+  .diff-hunk {
+    @apply text-muted-foreground;
+    background: hsl(var(--primary) / 0.07);
+  }
+
+  .surface {
+    @apply rounded-lg border border-border bg-card/60;
+  }
+
+  .kbd {
+    @apply inline-flex h-5 min-w-5 items-center justify-center rounded border border-border bg-muted px-1 text-[10px] font-medium text-muted-foreground;
+  }
+}

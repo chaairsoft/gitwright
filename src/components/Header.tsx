@@ -1,0 +1,118 @@
+import { ArrowDown, ArrowUp, ExternalLink, GitBranch, Loader2, RefreshCw, Upload } from "lucide-react";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { useStore } from "@/lib/store";
+import { repoWebUrl } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Tip } from "@/components/ui/tooltip";
+
+export function Header() {
+  const state = useStore((s) => s.state);
+  const busy = useStore((s) => s.busy);
+  const refresh = useStore((s) => s.refresh);
+  const push = useStore((s) => s.push);
+  const pull = useStore((s) => s.pull);
+  const toast = useStore((s) => s.toast);
+
+  if (!state) {
+    return (
+      <header className="flex h-11 items-center border-b border-border px-4">
+        <span className="text-xs text-muted-foreground">No repository open</span>
+      </header>
+    );
+  }
+
+  const { summary } = state;
+  const dirty = state.files.length;
+  const webUrl = repoWebUrl(summary.remoteUrl);
+
+  const openRemote = async () => {
+    if (!webUrl) return;
+    try {
+      await openUrl(webUrl);
+    } catch (err) {
+      toast("error", `Could not open the browser: ${String(err)}`);
+    }
+  };
+
+  return (
+    <header className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-4">
+      <span className="truncate text-[13px] font-semibold tracking-tight">
+        {summary.name}
+      </span>
+      <span className="text-muted-foreground/30">/</span>
+      <Badge variant="primary" className="gap-1 font-mono">
+        <GitBranch className="size-2.5" />
+        {summary.branch}
+      </Badge>
+      {summary.protectedBranch ? <Badge variant="warning">protected</Badge> : null}
+      {summary.detached ? <Badge variant="destructive">detached</Badge> : null}
+
+      {summary.upstream ? (
+        <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+          {summary.ahead > 0 ? (
+            <span className="flex items-center gap-0.5 text-primary">
+              <ArrowUp className="size-3" />
+              {summary.ahead}
+            </span>
+          ) : null}
+          {summary.behind > 0 ? (
+            <span className="flex items-center gap-0.5 text-warning">
+              <ArrowDown className="size-3" />
+              {summary.behind}
+            </span>
+          ) : null}
+          {summary.ahead === 0 && summary.behind === 0 ? (
+            <span className="text-muted-foreground/60">in sync</span>
+          ) : null}
+        </span>
+      ) : (
+        <span className="text-[11px] text-muted-foreground/60">no upstream</span>
+      )}
+
+      {dirty > 0 ? (
+        <span className="text-[11px] text-muted-foreground/70">· {dirty} changed</span>
+      ) : null}
+
+      <div className="ml-auto flex items-center gap-1">
+        {busy ? (
+          <span className="mr-1 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+            <Loader2 className="size-3 animate-spin" />
+            {busy}
+          </span>
+        ) : null}
+        {webUrl ? (
+          <Tip label={webUrl}>
+            <Button variant="ghost" size="icon-sm" onClick={openRemote} disabled={!!busy}>
+              <ExternalLink className="size-3.5" />
+            </Button>
+          </Tip>
+        ) : null}
+        <Tip label="Refresh">
+          <Button variant="ghost" size="icon-sm" onClick={refresh} disabled={!!busy}>
+            <RefreshCw className="size-3.5" />
+          </Button>
+        </Tip>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="gap-1.5 text-muted-foreground"
+          onClick={pull}
+          disabled={!!busy || !summary.upstream}
+        >
+          <ArrowDown className="size-3.5" />
+          Pull
+        </Button>
+        <Button
+          size="sm"
+          className="gap-1.5"
+          onClick={push}
+          disabled={!!busy || summary.remotes.length === 0}
+        >
+          <Upload className="size-3.5" />
+          Push
+        </Button>
+      </div>
+    </header>
+  );
+}

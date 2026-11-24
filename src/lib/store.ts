@@ -1,0 +1,402 @@
+import { create } from "zustand";
+import { api, errorText } from "./ipc";
+import type {
+  DiffPayload,
+  Plan,
+  RepoState,
+  Settings,
+} from "./types";
+
+export interface Toast {
+  id: string;
+  kind: "info" | "success" | "error";
+  text: string;
+}
+
+export type AgentMessage =
+  | { id: string; role: "user"; text: string }
+  | { id: string; role: "assistant"; text: string; error?: boolean }
+  | {
+      id: string;
+      role: "plan";
+      plan: Plan;
+      status: "pending" | "running" | "done" | "failed";
+      log: string[];
+      error?: string;
+    };
+
+interface Store {
+  settings: Settings | null;
+  state: RepoState | null;
+  booted: boolean;
+  busy: string | null;
+  selected: { path: string; staged: boolean } | null;
+  diff: DiffPayload | null;
+  diffLoading: boolean;
+  message: string;
+  amend: boolean;
+  toasts: Toast[];
+  protectedPrompt: boolean;
+  agent: AgentMessage[];
+  agentBusy: boolean;
+
+  boot: () => Promise<void>;
+  openRepo: (path: string) => Promise<void>;
+  refresh: () => Promise<void>;
+  selectFile: (path: string, staged: boolean) => Promise<void>;
+  stagePaths: (paths: string[]) => Promise<void>;
+  unstagePaths: (paths: string[]) => Promise<void>;
+  setMessage: (message: string) => void;
+  setAmend: (amend: boolean) => void;
+  generateMessage: (useStaged: boolean) => Promise<void>;
+  commit: (overrideProtected?: boolean) => Promise<void>;
+  dismissProtected: () => void;
+  push: () => Promise<void>;
+  pull: () => Promise<void>;
+  createBranch: (name: string, checkout: boolean) => Promise<boolean>;
+  switchBranch: (name: string) => Promise<void>;
+  deleteBranch: (name: string) => Promise<void>;
+  saveSettings: (next: Settings) => Promise<boolean>;
+  toast: (kind: Toast["kind"], text: string) => void;
+  removeToast: (id: string) => void;
+  askAgent: (intent: string) => Promise<void>;
+  runPlan: (id: string, allowProtected: boolean) => Promise<void>;
+  clearAgent: () => void;
+  refreshDiff: () => Promise<void>;
+}
+
+const uid = () =>
+  typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : Math.random().toString(36).slice(2);
+
+export const useStore = create<Store>((set, get) => {
+  const toast = (kind: Toast["kind"], text: string) =>
+    set((s) => ({ toasts: [...s.toasts.slice(-3), { id: uid(), kind, text }] }));
+
+  const applyState = (state: RepoState) => set({ state });
+
+  const guard = async (label: string, fn: () => Promise<void>) => {
+    set({ busy: label });
+    try {
+      await fn();
+    } catch (err) {
+      toast("error", errorText(err));
+    } finally {
+      set({ busy: null });
+    }
+  };
+
+  return {
+    settings: null,
+    state: null,
+    booted: false,
+    busy: null,
+    selected: null,
+    diff: null,
+    diffLoading: false,
+    message: "",
+    amend: false,
+    toasts: [],
+    protectedPrompt: false,
+    agent: [],
+    agentBusy: false,
+
+    boot: async () => {
+      try {
+        const settings = await api.getSettings();
+        set({ settings, booted: true });
+        const recent = settings.recentRepos[0];
+        if (recent) await get().openRepo(recent.path);
+      } catch (err) {
+        set({ booted: true });
+        toast("error", errorText(err));
+      }
+    },
+
+    openRepo: async (path) => {
+      set({ busy: "Opening repository…" });
+      try {
+        const state = await api.openRepo(path);
+        set({
+          state,
+          selected: null,
+          diff: null,
+          message: "",
+          amend: false,
+          agent: [],
+          protectedPrompt: false,
+        });
+        const settings = await api.getSettings();
+        set({ settings });
+      } catch (err) {
+        toast("error", errorText(err));
+      } finally {
+        set({ busy: null });
+      }
+    },
+
+    refresh: async () => {
+      const state = get().state;
+      if (!state) return;
+      try {
+        applyState(await api.refresh(state.summary.root));
+      } catch (err) {
+        toast("error", errorText(err));
+      }
+    },
+
+    selectFile: async (path, staged) => {
+      const state = get().state;
+      if (!state) return;
+      set({ selected: { path, staged }, diffLoading: true, diff: null });
+      try {
+        const diff = await api.fileDiff(state.summary.root, path, staged);
+        const current = get().selected;
+        if (current && current.path === path && current.staged === staged) {
+          set({ diff });
+        }
+      } catch (err) {
+        toast("error", errorText(err));
+      } finally {
+        set({ diffLoading: false });
+      }
+    },
+
+    stagePaths: async (paths) => {
+      const state = get().state;
+      if (!state || paths.length === 0) return;
+      await guard("Staging…", async () => {
+        applyState(await api.stage(state.summary.root, paths));
+        const selected = get().selected;
+        if (selected && paths.includes(selected.path)) {
+          set({ selected: { path: selected.path, staged: true } });
+        }
+        if (get().selected) await get().refreshDiff();
+      });
+    },
+
+    unstagePaths: async (paths) => {
+      const state = get().state;
+      if (!state || paths.length === 0) return;
+      await guard("Unstaging…", async () => {
+        applyState(await api.unstage(state.summary.root, paths));
+        const selected = get().selected;
+        if (selected && paths.includes(selected.path)) {
+          set({ selected: { path: selected.path, staged: false } });
+        }
+        if (get().selected) await get().refreshDiff();
+      });
+    },
+
+    setMessage: (message) => set({ message }),
+    setAmend: (amend) => set({ amend }),
+    dismissProtected: () => set({ protectedPrompt: false }),
+
+    generateMessage: async (useStaged) => {
+      const state = get().state;
+      if (!state) return;
+      await guard("Asking the model for a message…", async () => {
+        const message = await api.generateCommitMessage(
+          state.summary.root,
+          useStaged,
+        );
+        set({ message });
+      });
+    },
+
+    commit: async (overrideProtected = false) => {
+      const { state, message, amend } = get();
+      if (!state) return;
+      if (!message.trim()) {
+        toast("info", "Write or generate a commit message first.");
+        return;
+      }
+      await guard("Committing…", async () => {
+        try {
+          const result = await api.commit(
+            state.summary.root,
+            message,
+            amend,
+            overrideProtected,
+          );
+          set({
+            state: result.state,
+            message: "",
+            amend: false,
+            selected: null,
+            diff: null,
+            protectedPrompt: false,
+          });
+          toast("success", `Committed ${result.oid.slice(0, 7)}`);
+        } catch (err) {
+          const text = errorText(err);
+          if (text.includes("protected branch") && !overrideProtected) {
+            set({ protectedPrompt: true });
+          } else {
+            throw err;
+          }
+        }
+      });
+    },
+
+    push: async () => {
+      const state = get().state;
+      if (!state) return;
+      const { remotes, defaultRemote, branch, upstream } = state.summary;
+      if (remotes.length === 0) {
+        toast("info", "This repository has no remotes yet.");
+        return;
+      }
+      await guard("Pushing…", async () => {
+        applyState(
+          await api.push(state.summary.root, defaultRemote, branch, !upstream),
+        );
+        toast("success", `Pushed ${branch} to ${defaultRemote}`);
+      });
+    },
+
+    pull: async () => {
+      const state = get().state;
+      if (!state) return;
+      await guard("Pulling…", async () => {
+        applyState(await api.pull(state.summary.root));
+        toast("success", "Up to date");
+      });
+    },
+
+    createBranch: async (name, checkout) => {
+      const state = get().state;
+      if (!state) return false;
+      let ok = false;
+      await guard("Creating branch…", async () => {
+        applyState(await api.createBranch(state.summary.root, name, checkout));
+        ok = true;
+        toast("success", `Created ${name}`);
+      });
+      return ok;
+    },
+
+    switchBranch: async (name) => {
+      const state = get().state;
+      if (!state) return;
+      set({ selected: null, diff: null });
+      await guard(`Switching to ${name}…`, async () => {
+        applyState(await api.switchBranch(state.summary.root, name));
+      });
+    },
+
+    deleteBranch: async (name) => {
+      const state = get().state;
+      if (!state) return;
+      await guard("Deleting branch…", async () => {
+        applyState(await api.deleteBranch(state.summary.root, name));
+        toast("success", `Deleted ${name}`);
+      });
+    },
+
+    saveSettings: async (next) => {
+      let ok = false;
+      await guard("Saving settings…", async () => {
+        const settings = await api.saveSettings(next);
+        set({ settings });
+        ok = true;
+        toast("success", "Settings saved");
+      });
+      return ok;
+    },
+
+    toast,
+    removeToast: (id) =>
+      set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
+
+    askAgent: async (intent) => {
+      const state = get().state;
+      if (!state || !intent.trim()) return;
+      const userMsg: AgentMessage = { id: uid(), role: "user", text: intent.trim() };
+      set((s) => ({ agent: [...s.agent, userMsg], agentBusy: true }));
+      try {
+        const plan = await api.plan(state.summary.root, intent.trim());
+        set((s) => ({
+          agent: [
+            ...s.agent,
+            { id: uid(), role: "plan", plan, status: "pending", log: [] },
+          ],
+        }));
+      } catch (err) {
+        set((s) => ({
+          agent: [
+            ...s.agent,
+            { id: uid(), role: "assistant", text: errorText(err), error: true },
+          ],
+        }));
+      } finally {
+        set({ agentBusy: false });
+      }
+    },
+
+    runPlan: async (id, allowProtected) => {
+      const store = get();
+      const state = store.state;
+      const msg = store.agent.find((m) => m.id === id);
+      if (!state || !msg || msg.role !== "plan") return;
+
+      set((s) => ({
+        agent: s.agent.map((m) =>
+          m.id === id && m.role === "plan" ? { ...m, status: "running" } : m,
+        ),
+      }));
+
+      try {
+        const result = await api.executePlan(
+          state.summary.root,
+          msg.plan.steps,
+          allowProtected,
+        );
+        set((s) => ({
+          agent: s.agent.map((m) =>
+            m.id === id && m.role === "plan"
+              ? {
+                  ...m,
+                  status: result.error ? "failed" : "done",
+                  log: result.log,
+                  error: result.error ?? undefined,
+                }
+              : m,
+          ),
+          state: result.state.summary.root ? result.state : s.state,
+          selected: null,
+          diff: null,
+        }));
+        if (result.error) toast("error", result.error);
+      } catch (err) {
+        set((s) => ({
+          agent: s.agent.map((m) =>
+            m.id === id && m.role === "plan"
+              ? { ...m, status: "failed", error: errorText(err) }
+              : m,
+          ),
+        }));
+        toast("error", errorText(err));
+      }
+    },
+
+    clearAgent: () => set({ agent: [] }),
+
+    // internal helper used by stage/unstage
+    refreshDiff: async () => {
+      const { state, selected } = get();
+      if (!state || !selected) return;
+      try {
+        const diff = await api.fileDiff(
+          state.summary.root,
+          selected.path,
+          selected.staged,
+        );
+        set({ diff });
+      } catch {
+        set({ diff: null });
+      }
+    },
+  };
+});
