@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { usePrefs } from "@/lib/prefs";
+import { SplitHandle } from "@/components/SplitHandle";
 import {
   GitBranch,
   GitCommitHorizontal,
@@ -7,6 +9,7 @@ import {
   History,
   Loader2,
   MessageSquare,
+  PanelRight,
   ShieldAlert,
   Wrench,
 } from "lucide-react";
@@ -29,6 +32,7 @@ import { SettingsDialog } from "@/components/SettingsDialog";
 import { EmptyState } from "@/components/EmptyState";
 import { Toasts } from "@/components/Toasts";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tip } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -92,6 +96,16 @@ export default function App() {
         e.preventDefault();
         setSettingsOpen(true);
       }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "b") {
+        e.preventDefault();
+        const prefs = usePrefs.getState();
+        prefs.setSidebarCollapsed(!prefs.sidebarCollapsed);
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key === "\\") {
+        e.preventDefault();
+        const prefs = usePrefs.getState();
+        prefs.setDiffPanelVisible(!prefs.diffPanelVisible);
+      }
       if ((e.metaKey || e.ctrlKey) && ["1", "2", "3", "4", "5"].includes(e.key)) {
         e.preventDefault();
         setTab(
@@ -115,6 +129,14 @@ export default function App() {
   const changed = files.filter((f) => !f.staged).length;
   const openPulls = useStore((s) => s.pulls.filter((p) => p.state.toLowerCase() === "open").length);
   const selectedCommit = useStore((s) => s.selectedCommit);
+  const sidebarCollapsed = usePrefs((s) => s.sidebarCollapsed);
+  const diffPanelVisible = usePrefs((s) => s.diffPanelVisible);
+  const diffPanelWidth = usePrefs((s) => s.diffPanelWidth);
+  const setDiffPanelVisible = usePrefs((s) => s.setDiffPanelVisible);
+  const setDiffPanelWidth = usePrefs((s) => s.setDiffPanelWidth);
+  const splitRef = useRef<HTMLDivElement>(null);
+  const panelSupported = tab === "changes" || tab === "history";
+  const showPanel = panelSupported && diffPanelVisible;
 
   if (!booted) {
     return (
@@ -126,7 +148,7 @@ export default function App() {
 
   return (
     <div className="flex h-full overflow-hidden bg-background">
-      <Sidebar onOpenSettings={openSettings} />
+      {!sidebarCollapsed ? <Sidebar onOpenSettings={openSettings} /> : null}
 
       <main className="flex min-w-0 flex-1 flex-col">
         <Header />
@@ -134,8 +156,12 @@ export default function App() {
         {!state ? (
           <EmptyState />
         ) : (
-          <div className="flex min-h-0 flex-1">
-            <section className="flex min-w-0 flex-1 flex-col border-e border-border">
+          <div className="flex min-h-0 flex-1" ref={splitRef}>
+            <section
+              className={
+                "flex min-w-0 flex-1 flex-col" + (showPanel ? "" : " border-e border-border")
+              }
+            >
               <div className="flex h-10 shrink-0 items-center gap-2 overflow-x-auto px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 <Tabs value={tab} onValueChange={(v) => setTab(v as TabKey)}>
                   <TabsList className="shrink-0">
@@ -172,9 +198,23 @@ export default function App() {
                   </TabsList>
                 </Tabs>
 
-                <span className="ms-auto hidden shrink-0 whitespace-nowrap font-mono text-[10px] text-muted-foreground/50 xl:inline">
-                  {t("app.counts", { staged, changed })}
-                </span>
+                <div className="ms-auto flex shrink-0 items-center gap-1.5">
+                  <span className="hidden whitespace-nowrap font-mono text-[10px] text-muted-foreground/50 xl:inline">
+                    {t("app.counts", { staged, changed })}
+                  </span>
+                  {panelSupported ? (
+                    <Tip label={t("layout.togglePanel")}>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-pressed={diffPanelVisible}
+                        onClick={() => setDiffPanelVisible(!diffPanelVisible)}
+                      >
+                        <PanelRight className="size-3.5" />
+                      </Button>
+                    </Tip>
+                  ) : null}
+                </div>
               </div>
 
               <div className="min-h-0 flex-1 overflow-y-auto">
@@ -188,10 +228,21 @@ export default function App() {
               {tab === "changes" ? <CommitComposer /> : null}
             </section>
 
-            {tab === "changes" || tab === "history" ? (
-              <div className="hidden w-[46%] min-w-[360px] flex-col md:flex">
-                {tab === "history" && selectedCommit ? <CommitDetailsPanel /> : <DiffView />}
-              </div>
+            {showPanel ? (
+              <>
+                <SplitHandle
+                  container={splitRef}
+                  width={diffPanelWidth}
+                  onChange={(width) => setDiffPanelWidth(width, false)}
+                  onCommit={() => setDiffPanelWidth(usePrefs.getState().diffPanelWidth, true)}
+                />
+                <div
+                  className="hidden min-w-[320px] flex-col md:flex"
+                  style={{ width: `${diffPanelWidth}%` }}
+                >
+                  {tab === "history" && selectedCommit ? <CommitDetailsPanel /> : <DiffView />}
+                </div>
+              </>
             ) : null}
           </div>
         )}

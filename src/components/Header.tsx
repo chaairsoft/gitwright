@@ -7,6 +7,7 @@ import {
   GitBranch,
   Loader2,
   Moon,
+  PanelLeft,
   RefreshCw,
   Sun,
   Upload,
@@ -30,6 +31,8 @@ function HeaderBase() {
   const toast = useStore((s) => s.toast);
   const { t } = useI18n();
   const resolved = usePrefs((s) => s.resolved);
+  const sidebarCollapsed = usePrefs((s) => s.sidebarCollapsed);
+  const setSidebarCollapsed = usePrefs((s) => s.setSidebarCollapsed);
   const setTheme = usePrefs((s) => s.setTheme);
 
   if (!state) {
@@ -55,6 +58,16 @@ function HeaderBase() {
 
   return (
     <header className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-4">
+      <Tip label={t("layout.toggleSidebar")}>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-pressed={!sidebarCollapsed}
+          onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
+        >
+          <PanelLeft className="size-3.5" />
+        </Button>
+      </Tip>
       <span className="truncate text-[13px] font-semibold tracking-tight">
         {summary.name}
       </span>

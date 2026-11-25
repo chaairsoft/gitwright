@@ -24,6 +24,13 @@ export interface ParsedPatch {
 
 const HUNK = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/;
 
+/** A single minified/base64 line must not produce a wall of text. */
+const MAX_LINE_CHARS = 1200;
+
+function clipLine(text: string) {
+  return text.length > MAX_LINE_CHARS ? `${text.slice(0, MAX_LINE_CHARS)} …` : text;
+}
+
 export function parsePatch(patch: string): ParsedPatch {
   const lines = patch.split("\n");
   const header: string[] = [];
@@ -51,12 +58,7 @@ export function parsePatch(patch: string): ParsedPatch {
     if (!current) {
       header.push(line);
       if (line.startsWith("diff --git")) {
-        headerRows.push({
-          kind: "meta",
-          text: line.replace(/^diff --git /, ""),
-          oldNo: null,
-          newNo: null,
-        });
+        // The panel header already shows the path; this line only adds noise.
       } else if (
         line.startsWith("index ") ||
         line.startsWith("--- ") ||
@@ -64,22 +66,22 @@ export function parsePatch(patch: string): ParsedPatch {
       ) {
         // structural lines: kept in headerRaw, hidden from the view
       } else if (line.trim()) {
-        headerRows.push({ kind: "meta", text: line, oldNo: null, newNo: null });
+        headerRows.push({ kind: "meta", text: clipLine(line), oldNo: null, newNo: null });
       }
       continue;
     }
 
     current.raw += "\n" + line;
     if (line.startsWith("\\")) {
-      current.rows.push({ kind: "meta", text: line, oldNo: null, newNo: null });
+      current.rows.push({ kind: "meta", text: clipLine(line), oldNo: null, newNo: null });
     } else if (line.startsWith("+")) {
-      current.rows.push({ kind: "add", text: line.slice(1), oldNo: null, newNo: newNo++ });
+      current.rows.push({ kind: "add", text: clipLine(line.slice(1)), oldNo: null, newNo: newNo++ });
     } else if (line.startsWith("-")) {
-      current.rows.push({ kind: "del", text: line.slice(1), oldNo: oldNo++, newNo: null });
+      current.rows.push({ kind: "del", text: clipLine(line.slice(1)), oldNo: oldNo++, newNo: null });
     } else if (line.startsWith(" ")) {
-      current.rows.push({ kind: "ctx", text: line.slice(1), oldNo: oldNo++, newNo: newNo++ });
+      current.rows.push({ kind: "ctx", text: clipLine(line.slice(1)), oldNo: oldNo++, newNo: newNo++ });
     } else if (line.trim()) {
-      current.rows.push({ kind: "meta", text: line, oldNo: null, newNo: null });
+      current.rows.push({ kind: "meta", text: clipLine(line), oldNo: null, newNo: null });
     }
   }
 
@@ -90,7 +92,7 @@ export function DiffRow({ row }: { row: Row }) {
   return (
     <div
       className={cn(
-        "grid grid-cols-[3rem_3rem_1fr] leading-[1.6]",
+        "grid min-w-full w-max grid-cols-[2.75rem_2.75rem_auto] leading-[1.6]",
         row.kind === "add" && "diff-add",
         row.kind === "del" && "diff-del",
         row.kind === "hunk" && "diff-hunk",
@@ -106,7 +108,7 @@ export function DiffRow({ row }: { row: Row }) {
       <span
         dir="ltr"
         className={cn(
-          "whitespace-pre-wrap break-all px-3 text-start",
+          "whitespace-pre px-3 text-start",
           row.kind === "add" && "text-add/90",
           row.kind === "del" && "text-del/90",
           (row.kind === "ctx" || row.kind === "meta") && "text-foreground/75",
@@ -193,7 +195,7 @@ export function HunkRows({
   action?: ReactNode;
 }) {
   const header = (
-    <div className="diff-hunk sticky top-0 z-[1] flex items-center gap-2 border-y border-border/50">
+    <div className="diff-hunk sticky top-0 z-[1] flex w-max min-w-full items-center gap-2 border-y border-border/50">
       <span className="min-w-0 flex-1 truncate px-3 py-0.5 font-mono text-[12.5px]">
         {hunk.rows[0]?.text}
       </span>

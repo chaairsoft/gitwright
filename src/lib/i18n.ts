@@ -22,6 +22,9 @@ const en = {
   "common.loading": "Loading…",
   "common.none": "None",
   "common.dismiss": "Dismiss",
+  "layout.toggleSidebar": "Toggle sidebar",
+  "layout.togglePanel": "Toggle details panel",
+  "layout.resize": "Drag to resize, double-click to reset",
 
   // app shell
   "app.tab.changes": "Changes",
@@ -522,6 +525,9 @@ const ar: Record<MessageKey, string> = {
   "common.loading": "جارٍ التحميل…",
   "common.none": "لا شيء",
   "common.dismiss": "إغلاق",
+  "layout.toggleSidebar": "إظهار/إخفاء الشريط الجانبي",
+  "layout.togglePanel": "إظهار/إخفاء لوحة التفاصيل",
+  "layout.resize": "اسحب لتغيير العرض، ونقر مزدوج لإعادة الضبط",
 
   "app.tab.changes": "التغييرات",
   "app.tab.history": "السجل",
