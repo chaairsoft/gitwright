@@ -5,6 +5,7 @@ mod llm;
 mod remote;
 mod settings;
 
+use serde::Serialize;
 use tauri::{AppHandle, Manager};
 
 use agent::{ChatTurn, Plan, PlanResult, PlannedStep, PrDraft};
@@ -431,6 +432,45 @@ async fn set_auto_merge(
 // Settings and audit
 // ---------------------------------------------------------------------------
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DiagnosticsInfo {
+    app: String,
+    git: String,
+    gh: String,
+    os: String,
+    arch: String,
+}
+
+fn tool_version(command: &str) -> String {
+    std::process::Command::new(command)
+        .arg("--version")
+        .output()
+        .ok()
+        .map(|out| {
+            String::from_utf8_lossy(&out.stdout)
+                .lines()
+                .next()
+                .unwrap_or("")
+                .trim()
+                .to_string()
+        })
+        .filter(|line| !line.is_empty())
+        .unwrap_or_else(|| "not found".to_string())
+}
+
+/// Versions used by the diagnostics block in Settings.
+#[tauri::command]
+fn diagnostics() -> DiagnosticsInfo {
+    DiagnosticsInfo {
+        app: env!("CARGO_PKG_VERSION").to_string(),
+        git: tool_version("git"),
+        gh: tool_version("gh"),
+        os: std::env::consts::OS.to_string(),
+        arch: std::env::consts::ARCH.to_string(),
+    }
+}
+
 /// Shows the main window once the frontend has painted its first frame.
 #[tauri::command]
 fn show_main_window(app: AppHandle) {
@@ -684,6 +724,7 @@ pub fn run() {
             edit_pr,
             set_auto_merge,
             show_main_window,
+            diagnostics,
             get_settings,
             save_settings,
             test_llm,

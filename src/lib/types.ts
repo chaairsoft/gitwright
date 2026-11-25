@@ -296,3 +296,11 @@ export interface BlameResult {
   truncated: boolean;
   binary: boolean;
 }
+
+export interface DiagnosticsInfo {
+  app: string;
+  git: string;
+  gh: string;
+  os: string;
+  arch: string;
+}

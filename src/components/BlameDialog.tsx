@@ -38,7 +38,7 @@ export function BlameDialog({
 }) {
   const state = useStore((s) => s.state);
   const toast = useStore((s) => s.toast);
-  const { t, lang } = useI18n();
+  const { t, locale } = useI18n();
 
   const [path, setPath] = useState("");
   const [rev, setRev] = useState("");
@@ -181,7 +181,7 @@ export function BlameDialog({
                       className="px-1 py-[1px] text-end text-[9.5px] text-muted-foreground/60"
                       style={{ borderTop: start ? "1px solid hsl(var(--border))" : undefined }}
                     >
-                      {line.authorTime ? timeAgo(line.authorTime, lang) : ""}
+                      {line.authorTime ? timeAgo(line.authorTime, locale) : ""}
                     </span>
                     <span
                       className="select-none border-e border-border/40 px-1.5 py-[1px] text-end text-[9.5px] text-muted-foreground/40"

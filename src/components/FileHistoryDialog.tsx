@@ -24,7 +24,7 @@ export function FileHistoryDialog({
 }) {
   const state = useStore((s) => s.state);
   const toast = useStore((s) => s.toast);
-  const { t, lang } = useI18n();
+  const { t, locale } = useI18n();
   const [commits, setCommits] = useState<CommitInfo[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -80,7 +80,7 @@ export function FileHistoryDialog({
                     {commit.summary || "(no message)"}
                   </p>
                   <p className="text-[10px] text-muted-foreground">
-                    {commit.author} · {timeAgo(commit.time, lang)}
+                    {commit.author} · {timeAgo(commit.time, locale)}
                   </p>
                 </div>
               </div>

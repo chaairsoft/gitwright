@@ -49,7 +49,7 @@ function RepoPanelBase() {
   const refresh = useStore((s) => s.refresh);
   const undoLastCommit = useStore((s) => s.undoLastCommit);
   const toast = useStore((s) => s.toast);
-  const { t, lang } = useI18n();
+  const { t, locale } = useI18n();
 
   const [section, setSection] = useState<Section>("tags");
   const [tick, setTick] = useState(0);
@@ -466,7 +466,7 @@ function RepoPanelBase() {
                           {c.summary}
                         </span>
                         <span className="shrink-0 text-[10px] text-muted-foreground/60">
-                          {c.author} · {timeAgo(c.time, lang)}
+                          {c.author} · {timeAgo(c.time, locale)}
                         </span>
                       </div>
                     ))}

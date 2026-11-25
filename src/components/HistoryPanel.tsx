@@ -14,7 +14,7 @@ function HistoryPanelBase() {
   const loaded = useStore((s) => s.state?.commits ?? NO_COMMITS);
   const state = useStore((s) => s.state);
   const toast = useStore((s) => s.toast);
-  const { t, lang } = useI18n();
+  const { t, locale } = useI18n();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<CommitInfo[] | null>(null);
   const [searching, setSearching] = useState(false);
@@ -107,7 +107,7 @@ function HistoryPanelBase() {
             <p className="mt-0.5 flex items-center gap-1.5 text-[10.5px] text-muted-foreground">
               <span className="truncate">{commit.author}</span>
               <span className="text-muted-foreground/40">·</span>
-              <span>{timeAgo(commit.time, lang)}</span>
+              <span>{timeAgo(commit.time, locale)}</span>
             </p>
           </div>
           <span className="shrink-0 rounded border border-border px-1 font-mono text-[10px] text-muted-foreground">

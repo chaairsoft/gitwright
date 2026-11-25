@@ -1,16 +1,43 @@
 import { create } from "zustand";
+import { ARABIC_FONTS, LATIN_FONTS, MONO_FONTS, findFont } from "./fonts";
+import { hslTriplet, primaryForeground } from "./color";
+import { ACCENTS, NEUTRALS, type AccentId, type NeutralId } from "./palettes";
 
 export type Theme = "light" | "dark" | "system";
 export type ResolvedTheme = "light" | "dark";
 export type Lang = "en" | "ar";
+export type Numerals = "latin" | "arabic";
 
 const THEME_KEY = "myworkflow.theme";
 const LANG_KEY = "myworkflow.lang";
+const APPEARANCE_KEY = "myworkflow.appearance.v1";
 
 /** Kept in sync with --background in index.css. */
 const BACKGROUND: Record<ResolvedTheme, string> = {
   light: "#ffffff",
   dark: "#09090b",
+};
+
+export interface Appearance {
+  accent: AccentId;
+  customAccent: string;
+  neutral: NeutralId;
+  fontLatin: string;
+  fontArabic: string;
+  fontMono: string;
+  numerals: Numerals;
+  reduceMotion: boolean;
+}
+
+export const DEFAULT_APPEARANCE: Appearance = {
+  accent: "violet",
+  customAccent: "#7c5cf2",
+  neutral: "zinc",
+  fontLatin: "inter",
+  fontArabic: "noto",
+  fontMono: "jetbrains",
+  numerals: "latin",
+  reduceMotion: false,
 };
 
 function systemPrefersDark() {
@@ -43,18 +70,89 @@ export function applyLang(lang: Lang) {
   root.dir = lang === "ar" ? "rtl" : "ltr";
 }
 
+function applyAccent(appearance: Appearance) {
+  const root = document.documentElement;
+  if (appearance.accent === "custom") {
+    root.removeAttribute("data-accent");
+    const triplet = hslTriplet(appearance.customAccent);
+    if (triplet) {
+      root.style.setProperty("--primary", triplet);
+      root.style.setProperty("--ring", triplet);
+      root.style.setProperty("--primary-foreground", primaryForeground(appearance.customAccent));
+    }
+    return;
+  }
+  root.style.removeProperty("--primary");
+  root.style.removeProperty("--ring");
+  root.style.removeProperty("--primary-foreground");
+  root.setAttribute("data-accent", appearance.accent);
+}
+
+function applyNeutral(appearance: Appearance) {
+  document.documentElement.setAttribute("data-neutral", appearance.neutral);
+}
+
+function applyFonts(appearance: Appearance, lang: Lang) {
+  const root = document.documentElement;
+  const latin = findFont(LATIN_FONTS, appearance.fontLatin).family;
+  const arabic = findFont(ARABIC_FONTS, appearance.fontArabic).family;
+  const mono = findFont(MONO_FONTS, appearance.fontMono).family;
+  root.style.setProperty("--font-ui-primary", lang === "ar" ? arabic : latin);
+  root.style.setProperty("--font-ui-mono", mono);
+}
+
+function applyMotion(appearance: Appearance) {
+  const root = document.documentElement;
+  if (appearance.reduceMotion) root.setAttribute("data-reduce-motion", "");
+  else root.removeAttribute("data-reduce-motion");
+}
+
+function applyAll(appearance: Appearance, lang: Lang) {
+  applyAccent(appearance);
+  applyNeutral(appearance);
+  applyFonts(appearance, lang);
+  applyMotion(appearance);
+}
+
+function sanitizeAppearance(raw: unknown): Appearance {
+  const value = (raw ?? {}) as Partial<Appearance>;
+  const accentIds: string[] = [...ACCENTS.map((a) => a.id), "custom"];
+  const neutralIds: string[] = NEUTRALS.map((n) => n.id);
+  return {
+    accent: accentIds.includes(value.accent as string)
+      ? (value.accent as AccentId)
+      : DEFAULT_APPEARANCE.accent,
+    customAccent:
+      typeof value.customAccent === "string" && value.customAccent.trim()
+        ? value.customAccent
+        : DEFAULT_APPEARANCE.customAccent,
+    neutral: neutralIds.includes(value.neutral as string)
+      ? (value.neutral as NeutralId)
+      : DEFAULT_APPEARANCE.neutral,
+    fontLatin: value.fontLatin ?? DEFAULT_APPEARANCE.fontLatin,
+    fontArabic: value.fontArabic ?? DEFAULT_APPEARANCE.fontArabic,
+    fontMono: value.fontMono ?? DEFAULT_APPEARANCE.fontMono,
+    numerals: value.numerals === "arabic" ? "arabic" : "latin",
+    reduceMotion: value.reduceMotion === true,
+  };
+}
+
 interface PrefsState {
   theme: Theme;
   resolved: ResolvedTheme;
   lang: Lang;
+  appearance: Appearance;
   setTheme: (theme: Theme) => void;
   setLang: (lang: Lang) => void;
+  updateAppearance: (patch: Partial<Appearance>) => void;
 }
 
-export const usePrefs = create<PrefsState>((set) => ({
+export const usePrefs = create<PrefsState>((set, get) => ({
   theme: "dark",
   resolved: "dark",
   lang: "en",
+  appearance: DEFAULT_APPEARANCE,
+
   setTheme: (theme) => {
     const resolved = resolveTheme(theme);
     try {
@@ -65,6 +163,7 @@ export const usePrefs = create<PrefsState>((set) => ({
     paint(resolved);
     set({ theme, resolved });
   },
+
   setLang: (lang) => {
     try {
       localStorage.setItem(LANG_KEY, lang);
@@ -72,7 +171,19 @@ export const usePrefs = create<PrefsState>((set) => ({
       /* private mode */
     }
     applyLang(lang);
+    applyFonts(get().appearance, lang);
     set({ lang });
+  },
+
+  updateAppearance: (patch) => {
+    const next = { ...get().appearance, ...patch };
+    try {
+      localStorage.setItem(APPEARANCE_KEY, JSON.stringify(next));
+    } catch {
+      /* private mode */
+    }
+    applyAll(next, get().lang);
+    set({ appearance: next });
   },
 }));
 
@@ -80,6 +191,8 @@ export const usePrefs = create<PrefsState>((set) => ({
 export function initPrefs() {
   let theme: Theme = "dark";
   let lang: Lang = "en";
+  let appearance = DEFAULT_APPEARANCE;
+
   try {
     const storedTheme = localStorage.getItem(THEME_KEY);
     if (storedTheme === "light" || storedTheme === "dark" || storedTheme === "system") {
@@ -87,6 +200,9 @@ export function initPrefs() {
     }
     const storedLang = localStorage.getItem(LANG_KEY);
     if (storedLang === "en" || storedLang === "ar") lang = storedLang;
+
+    const storedAppearance = localStorage.getItem(APPEARANCE_KEY);
+    if (storedAppearance) appearance = sanitizeAppearance(JSON.parse(storedAppearance));
   } catch {
     /* first run */
   }
@@ -94,7 +210,8 @@ export function initPrefs() {
   const resolved = resolveTheme(theme);
   paint(resolved);
   applyLang(lang);
-  usePrefs.setState({ theme, lang, resolved });
+  applyAll(appearance, lang);
+  usePrefs.setState({ theme, lang, resolved, appearance });
 
   if (typeof window !== "undefined") {
     window

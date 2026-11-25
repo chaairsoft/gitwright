@@ -4,6 +4,7 @@ import type {
   BlameResult,
   ChatTurn,
   CommitInfo,
+  DiagnosticsInfo,
   CommitResult,
   CompareResult,
   DiffPayload,
@@ -97,6 +98,7 @@ export const api = {
   generateReleaseNotes: (repo: string, fromTag: string | null) =>
     call<string>("generate_release_notes", { repo, fromTag }),
   auditTail: (limit = 100) => call<AuditEntry[]>("audit_tail", { limit }),
+  diagnostics: () => call<DiagnosticsInfo>("diagnostics"),
   prDetails: (repo: string, number: number) =>
     call<PrDetails>("pr_details", { repo, number }),
   reviewPr: (repo: string, number: number, verdict: ReviewVerdict, body: string) =>

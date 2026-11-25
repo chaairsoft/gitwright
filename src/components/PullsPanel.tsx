@@ -67,7 +67,7 @@ function PrRow({
   onOpen: (pr: PullRequest) => void;
 }) {
   const toast = useStore((s) => s.toast);
-  const { t, lang } = useI18n();
+  const { t, locale } = useI18n();
   const open = pr.state.toLowerCase() === "open";
 
   const openInBrowser = async () => {
@@ -80,7 +80,7 @@ function PrRow({
 
   const updated = Number.isNaN(Date.parse(pr.updatedAt))
     ? ""
-    : timeAgo(Math.floor(Date.parse(pr.updatedAt) / 1000), lang);
+    : timeAgo(Math.floor(Date.parse(pr.updatedAt) / 1000), locale);
 
   return (
     <div className="group rounded-lg border border-border bg-card/40 px-3 py-2.5 transition-colors hover:border-border/80 hover:bg-card/60">

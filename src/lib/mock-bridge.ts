@@ -346,6 +346,13 @@ export function installMockBridge() {
     },
     test_llm: () => "ready",
     show_main_window: () => null,
+    diagnostics: () => ({
+      app: "0.1.0",
+      git: "git version 2.47.3",
+      gh: "gh version 2.46.0",
+      os: "linux",
+      arch: "x86_64",
+    }),
     "plugin:dialog|open": () => "/home/dev/projects/demo-repo",
     explain: (args) => {
       const q = String(args.question).toLowerCase();

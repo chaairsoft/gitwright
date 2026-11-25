@@ -1,4 +1,10 @@
-import { usePrefs, type Lang } from "./prefs";
+import { usePrefs, type Lang, type Numerals } from "./prefs";
+
+/** BCP-47 tag for Intl: Arabic-Indic digits when requested. */
+export function localeFor(lang: Lang, numerals: Numerals) {
+  if (lang === "ar" && numerals === "arabic") return "ar-u-nu-arab";
+  return lang;
+}
 
 /**
  * Tiny typed dictionary. Arabic must cover every key: TypeScript enforces it,
@@ -323,6 +329,32 @@ const en = {
   "onb.ready.finish": "Start using myworkflow",
   "onb.ready.hint": "You can rerun this guide from Settings → Appearance.",
   "settings.runSetup": "Run setup guide",
+  "settings.accent": "Accent color",
+  "settings.accent.violet": "Violet",
+  "settings.accent.blue": "Blue",
+  "settings.accent.teal": "Teal",
+  "settings.accent.emerald": "Emerald",
+  "settings.accent.amber": "Amber",
+  "settings.accent.rose": "Rose",
+  "settings.accent.slate": "Slate",
+  "settings.accent.custom": "Custom",
+  "settings.neutral": "Neutral palette",
+  "settings.customHex": "Hex color",
+  "settings.contrast": "Contrast {ratio}:1",
+  "settings.contrastLow": "Low contrast on this background",
+  "settings.invalidHex": "Use a hex value like #7c5cf2",
+  "settings.fonts": "Fonts",
+  "settings.fontLatin": "Latin UI",
+  "settings.fontArabic": "Arabic UI",
+  "settings.fontMono": "Code",
+  "settings.numerals": "Numbers",
+  "settings.numerals.latin": "Latin",
+  "settings.numerals.arabic": "Arabic-Indic",
+  "settings.reduceMotion": "Reduce motion",
+  "settings.reduceMotionHint": "Disable animations and transitions.",
+  "settings.diagnostics": "Diagnostics",
+  "settings.copy": "Copy",
+  "settings.copied": "Copied to the clipboard",
 
   // settings
   "settings.title": "Settings",
@@ -760,6 +792,32 @@ const ar: Record<MessageKey, string> = {
   "onb.ready.finish": "ابدأ باستخدام myworkflow",
   "onb.ready.hint": "يمكنك إعادة تشغيل هذا الدليل من Settings ← Appearance.",
   "settings.runSetup": "إعادة تشغيل دليل الإعداد",
+  "settings.accent": "لون التمييز",
+  "settings.accent.violet": "بنفسجي",
+  "settings.accent.blue": "أزرق",
+  "settings.accent.teal": "تركوازي",
+  "settings.accent.emerald": "أخضر",
+  "settings.accent.amber": "كهرماني",
+  "settings.accent.rose": "وردي",
+  "settings.accent.slate": "رمادي",
+  "settings.accent.custom": "مخصص",
+  "settings.neutral": "لوحة الحياد",
+  "settings.customHex": "لون hex",
+  "settings.contrast": "التباين {ratio}:1",
+  "settings.contrastLow": "تباين منخفض على هذه الخلفية",
+  "settings.invalidHex": "استخدم قيمة hex مثل #7c5cf2",
+  "settings.fonts": "الخطوط",
+  "settings.fontLatin": "واجهة لاتينية",
+  "settings.fontArabic": "واجهة عربية",
+  "settings.fontMono": "الكود",
+  "settings.numerals": "الأرقام",
+  "settings.numerals.latin": "لاتينية",
+  "settings.numerals.arabic": "عربية-هندية",
+  "settings.reduceMotion": "تقليل الحركة",
+  "settings.reduceMotionHint": "تعطيل الحركات والانتقالات.",
+  "settings.diagnostics": "التشخيص",
+  "settings.copy": "نسخ",
+  "settings.copied": "نُسخ إلى الحافظة",
 
   "settings.title": "الإعدادات",
   "settings.desc":
@@ -912,8 +970,10 @@ export function tr(key: MessageKey, params?: Record<string, string | number>) {
 
 export function useI18n() {
   const lang = usePrefs((s) => s.lang);
+  const numerals = usePrefs((s) => s.appearance.numerals);
   return {
     lang,
+    locale: localeFor(lang, numerals),
     t: (key: MessageKey, params?: Record<string, string | number>) =>
       translate(lang, key, params),
   };

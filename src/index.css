@@ -34,8 +34,9 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-sm: calc(var(--radius) - 4px);
 
-  --font-sans: Inter, ui-sans-serif, system-ui, "Noto Sans Arabic", sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  /* --font-ui-primary is set by prefs.ts (Latin or Arabic, per language). */
+  --font-sans: var(--font-ui-primary), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-ui-mono), ui-monospace, SFMono-Regular, monospace;
 
   --animate-fade-in: fade-in 180ms ease-out;
   --animate-fade: fade 90ms ease-out;
@@ -62,24 +63,26 @@
 }
 
 @layer base {
-  /* Light is the base palette; .dark overrides it. */
+  /* Light is the base palette; .dark overrides it. Neutral tokens read the
+     hue from --neutral-h so the neutral presets only flip one variable. */
   :root {
     color-scheme: light;
+    --neutral-h: 240;
     --background: 0 0% 100%;
     --foreground: 240 10% 9%;
-    --panel: 240 20% 98.5%;
+    --panel: var(--neutral-h) 20% 98.5%;
     --card: 0 0% 100%;
     --card-foreground: 240 10% 9%;
-    --muted: 240 12% 96%;
+    --muted: var(--neutral-h) 12% 96%;
     --muted-foreground: 240 4% 42%;
-    --accent: 240 10% 94%;
+    --accent: var(--neutral-h) 10% 94%;
     --accent-foreground: 240 10% 12%;
-    --border: 240 8% 89%;
-    --input: 240 8% 86%;
-    --ring: 252 70% 58%;
+    --border: var(--neutral-h) 8% 89%;
+    --input: var(--neutral-h) 8% 86%;
+    --ring: 252 70% 56%;
     --primary: 252 70% 56%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 240 10% 96%;
+    --secondary: var(--neutral-h) 10% 96%;
     --secondary-foreground: 240 10% 15%;
     --destructive: 0 68% 50%;
     --destructive-foreground: 0 0% 100%;
@@ -88,26 +91,29 @@
     --add: 152 50% 32%;
     --del: 0 65% 47%;
     --radius: 0.65rem;
+
+    --font-ui-primary: "Inter Variable";
+    --font-ui-mono: "JetBrains Mono Variable";
   }
 
   .dark {
     color-scheme: dark;
-    --background: 240 10% 4%;
-    --foreground: 240 8% 93%;
-    --panel: 240 9% 6.5%;
-    --card: 240 8% 9%;
-    --card-foreground: 240 8% 93%;
-    --muted: 240 6% 13%;
-    --muted-foreground: 240 5% 58%;
-    --accent: 240 6% 15%;
-    --accent-foreground: 240 8% 95%;
-    --border: 240 6% 15%;
-    --input: 240 6% 15%;
+    --background: var(--neutral-h) 10% 4%;
+    --foreground: var(--neutral-h) 8% 93%;
+    --panel: var(--neutral-h) 9% 6.5%;
+    --card: var(--neutral-h) 8% 9%;
+    --card-foreground: var(--neutral-h) 8% 93%;
+    --muted: var(--neutral-h) 6% 13%;
+    --muted-foreground: var(--neutral-h) 5% 58%;
+    --accent: var(--neutral-h) 6% 15%;
+    --accent-foreground: var(--neutral-h) 8% 95%;
+    --border: var(--neutral-h) 6% 15%;
+    --input: var(--neutral-h) 6% 15%;
     --ring: 252 85% 66%;
     --primary: 252 85% 66%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 240 6% 12%;
-    --secondary-foreground: 240 8% 92%;
+    --secondary: var(--neutral-h) 6% 12%;
+    --secondary-foreground: var(--neutral-h) 8% 92%;
     --destructive: 0 70% 56%;
     --destructive-foreground: 0 0% 100%;
     --success: 152 58% 44%;
@@ -115,6 +121,96 @@
     --add: 152 50% 42%;
     --del: 0 68% 56%;
     --radius: 0.65rem;
+  }
+
+  /* Neutral presets: only the hue moves. */
+  [data-neutral="zinc"] {
+    --neutral-h: 240;
+  }
+  [data-neutral="slate"] {
+    --neutral-h: 215;
+  }
+  [data-neutral="stone"] {
+    --neutral-h: 30;
+  }
+  [data-neutral="neutral"] {
+    --neutral-h: 0;
+  }
+
+  /* Accent presets: light and dark values per palette. */
+  [data-accent="violet"] {
+    --primary: 252 70% 56%;
+    --primary-foreground: 0 0% 100%;
+    --ring: 252 70% 56%;
+  }
+  .dark[data-accent="violet"] {
+    --primary: 252 85% 66%;
+    --ring: 252 85% 66%;
+  }
+
+  [data-accent="blue"] {
+    --primary: 221 83% 50%;
+    --primary-foreground: 0 0% 100%;
+    --ring: 221 83% 50%;
+  }
+  .dark[data-accent="blue"] {
+    --primary: 217 91% 62%;
+    --ring: 217 91% 62%;
+  }
+
+  [data-accent="teal"] {
+    --primary: 173 80% 30%;
+    --primary-foreground: 0 0% 100%;
+    --ring: 173 80% 30%;
+  }
+  .dark[data-accent="teal"] {
+    --primary: 172 66% 50%;
+    --primary-foreground: 180 30% 8%;
+    --ring: 172 66% 50%;
+  }
+
+  [data-accent="emerald"] {
+    --primary: 160 84% 30%;
+    --primary-foreground: 0 0% 100%;
+    --ring: 160 84% 30%;
+  }
+  .dark[data-accent="emerald"] {
+    --primary: 158 64% 45%;
+    --primary-foreground: 160 30% 8%;
+    --ring: 158 64% 45%;
+  }
+
+  [data-accent="amber"] {
+    --primary: 32 95% 44%;
+    --primary-foreground: 32 25% 10%;
+    --ring: 32 95% 44%;
+  }
+  .dark[data-accent="amber"] {
+    --primary: 38 92% 58%;
+    --primary-foreground: 32 25% 10%;
+    --ring: 38 92% 58%;
+  }
+
+  [data-accent="rose"] {
+    --primary: 346 77% 48%;
+    --primary-foreground: 0 0% 100%;
+    --ring: 346 77% 48%;
+  }
+  .dark[data-accent="rose"] {
+    --primary: 350 89% 65%;
+    --primary-foreground: 350 30% 10%;
+    --ring: 350 89% 65%;
+  }
+
+  [data-accent="slate"] {
+    --primary: 215 25% 33%;
+    --primary-foreground: 0 0% 100%;
+    --ring: 215 25% 33%;
+  }
+  .dark[data-accent="slate"] {
+    --primary: 215 20% 78%;
+    --primary-foreground: 215 25% 12%;
+    --ring: 215 20% 78%;
   }
 
   *,
@@ -138,7 +234,7 @@
   }
 
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background font-sans text-foreground;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     overflow: hidden;
     -webkit-font-smoothing: antialiased;
@@ -198,6 +294,15 @@
 
   .kbd {
     @apply inline-flex h-5 min-w-5 items-center justify-center rounded border border-border bg-muted px-1 text-[10px] font-medium text-muted-foreground;
+  }
+
+  /* Explicit preference wins over the OS setting. */
+  [data-reduce-motion] *,
+  [data-reduce-motion] *::before,
+  [data-reduce-motion] *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 
   @media (prefers-reduced-motion: reduce) {
