@@ -1,0 +1,194 @@
+import { useEffect, useMemo, useState } from "react";
+import { open as openFolder } from "@tauri-apps/plugin-dialog";
+import { CloudDownload, FolderOpen, Loader2 } from "lucide-react";
+import { useStore } from "@/lib/store";
+import { api, errorText } from "@/lib/ipc";
+import { useI18n } from "@/lib/i18n";
+import { Button } from "@/components/ui/button";
+import { Field, Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+
+/** "https://host/owner/repo.git" -> "repo" */
+export function folderNameFromUrl(url: string) {
+  const cleaned = url.trim().replace(/\/+$/, "").replace(/\.git$/i, "");
+  const last =
+    cleaned
+      .split(/[/\\:]/)
+      .filter(Boolean)
+      .pop() ?? "";
+  return last.replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^[-.]+|[-.]+$/g, "");
+}
+
+export function CloneDialog({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const openRepo = useStore((s) => s.openRepo);
+  const toast = useStore((s) => s.toast);
+  const { t } = useI18n();
+
+  const [url, setUrl] = useState("");
+  const [parent, setParent] = useState("");
+  const [name, setName] = useState("");
+  const [nameEdited, setNameEdited] = useState(false);
+  const [shallow, setShallow] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setUrl("");
+    setParent("");
+    setName("");
+    setNameEdited(false);
+    setShallow(false);
+    setError(null);
+    setBusy(false);
+  }, [open]);
+
+  const derived = useMemo(() => folderNameFromUrl(url), [url]);
+  const folder = nameEdited ? name : derived;
+  const destination = parent && folder ? `${parent.replace(/\/+$/, "")}/${folder}` : "";
+
+  const chooseParent = async () => {
+    const selected = await openFolder({
+      directory: true,
+      multiple: false,
+      title: t("clone.chooseFolder"),
+    });
+    if (typeof selected === "string") setParent(selected);
+  };
+
+  const submit = async () => {
+    if (!url.trim() || !folder.trim() || !parent) {
+      setError(t("clone.noFolder"));
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await api.cloneRepo(url.trim(), destination, shallow ? 1 : null);
+      toast("success", t("clone.done", { name: folder }));
+      onOpenChange(false);
+      await openRepo(destination);
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const canSubmit = url.trim().length > 0 && folder.trim().length > 0 && !!parent && !busy;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <CloudDownload className="size-4 text-primary" />
+            {t("clone.title")}
+          </DialogTitle>
+          <DialogDescription>{t("clone.desc")}</DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-3">
+          <Field label={t("clone.url")}>
+            <Input
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              placeholder={t("clone.urlPlaceholder")}
+              spellCheck={false}
+              autoFocus
+              className="font-mono text-[12px]"
+            />
+          </Field>
+
+          <Field label={t("clone.parent")}>
+            <div className="flex items-center gap-1.5">
+              <Input
+                value={parent}
+                readOnly
+                placeholder="/home/user/projects"
+                spellCheck={false}
+                className="font-mono text-[12px]"
+              />
+              <Button
+                variant="outline"
+                size="sm"
+                className="shrink-0 gap-1.5"
+                onClick={chooseParent}
+                disabled={busy}
+              >
+                <FolderOpen className="size-3.5" />
+                {t("clone.chooseFolder")}
+              </Button>
+            </div>
+          </Field>
+
+          <Field label={t("clone.folderName")}>
+            <Input
+              value={folder}
+              onChange={(e) => {
+                setName(e.target.value);
+                setNameEdited(true);
+              }}
+              placeholder={derived || "repo"}
+              spellCheck={false}
+              className="font-mono text-[12px]"
+            />
+          </Field>
+
+          {destination ? (
+            <p
+              dir="ltr"
+              className="truncate rounded-md border border-border bg-background/50 px-2 py-1.5 text-start font-mono text-[10.5px] text-muted-foreground"
+            >
+              {destination}
+            </p>
+          ) : null}
+
+          <div className="flex items-center justify-between rounded-md border border-border bg-card/40 px-2.5 py-2">
+            <div className="pe-3">
+              <p className="text-[12px] font-medium">{t("clone.shallow")}</p>
+              <p className="text-[10.5px] text-muted-foreground">{t("clone.shallowHint")}</p>
+            </div>
+            <Switch checked={shallow} onCheckedChange={setShallow} disabled={busy} />
+          </div>
+
+          <p className="text-[10.5px] text-muted-foreground/70">{t("clone.hint")}</p>
+
+          {error ? (
+            <p className="rounded-md border border-destructive/25 bg-destructive/10 px-2 py-1.5 text-[11px] leading-relaxed text-destructive">
+              {error}
+            </p>
+          ) : null}
+        </div>
+
+        <DialogFooter>
+          <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={busy}>
+            {t("common.cancel")}
+          </Button>
+          <Button onClick={submit} disabled={!canSubmit} className="gap-1.5">
+            {busy ? (
+              <Loader2 className="size-3.5 animate-spin" />
+            ) : (
+              <CloudDownload className="size-3.5" />
+            )}
+            {busy ? t("clone.cloning") : t("clone.button")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

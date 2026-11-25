@@ -21,7 +21,7 @@ export function Tip({
           side={side}
           sideOffset={6}
           className={cn(
-            "z-50 max-w-64 rounded-md border border-border bg-card px-2 py-1 text-[11px] text-foreground shadow-lg",
+            "z-[85] max-w-64 rounded-md border border-border bg-card px-2 py-1 text-[11px] text-foreground shadow-lg",
           )}
         >
           {label}

@@ -3,6 +3,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import {
   ArrowRight,
   Check,
+  CloudDownload,
   FolderGit2,
   GitBranch,
   Loader2,
@@ -17,6 +18,7 @@ import type { Settings } from "@/lib/types";
 import { markOnboardingDone } from "@/lib/onboarding";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
+import { CloneDialog } from "@/components/CloneDialog";
 
 const TOTAL = 4;
 
@@ -44,16 +46,20 @@ export function Onboarding({
   const [apiKey, setApiKey] = useState("");
   const [testing, setTesting] = useState(false);
   const [tested, setTested] = useState(false);
+  const [cloneOpen, setCloneOpen] = useState(false);
 
   useEffect(() => {
     if (!visible) return;
+    // Read settings once: depending on the store object would reset the wizard
+    // step every time the repository or settings refresh.
+    const snapshot = useStore.getState().settings;
     setStep(Math.min(Math.max(startStep, 0), TOTAL - 1));
-    setBaseUrl(settings?.baseUrl ?? "");
-    setModel(settings?.model ?? "");
-    setFastModel(settings?.fastModel ?? "");
+    setBaseUrl(snapshot?.baseUrl ?? "");
+    setModel(snapshot?.model ?? "");
+    setFastModel(snapshot?.fastModel ?? "");
     setApiKey("");
     setTested(false);
-  }, [visible, startStep, settings]);
+  }, [visible, startStep]);
 
   if (!visible) return null;
 
@@ -191,6 +197,15 @@ export function Onboarding({
               >
                 <FolderGit2 className="size-4" />
                 {state ? t("onb.repo.another") : t("onb.repo.open")}
+              </Button>
+              <Button
+                variant="ghost"
+                className="mt-1.5 w-full gap-2"
+                onClick={() => setCloneOpen(true)}
+                disabled={!!busy}
+              >
+                <CloudDownload className="size-4" />
+                {t("clone.menu")}
               </Button>
             </div>
           ) : null}
@@ -337,6 +352,8 @@ export function Onboarding({
           )}
         </div>
       </div>
+
+      <CloneDialog open={cloneOpen} onOpenChange={setCloneOpen} />
     </div>
   );
 }

@@ -122,6 +122,10 @@ struct RawOut {
 }
 
 async fn run_raw(dir: &str, args: &[&str]) -> GResult<RawOut> {
+    run_raw_timeout(dir, args, CMD_TIMEOUT).await
+}
+
+async fn run_raw_timeout(dir: &str, args: &[&str], limit: Duration) -> GResult<RawOut> {
     let mut cmd = Command::new("git");
     cmd.arg("-C")
         .arg(dir)
@@ -134,8 +138,13 @@ async fn run_raw(dir: &str, args: &[&str]) -> GResult<RawOut> {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
 
-    let output = match tokio::time::timeout(CMD_TIMEOUT, cmd.output()).await {
-        Err(_) => return msg("git command timed out after 180s"),
+    let output = match tokio::time::timeout(limit, cmd.output()).await {
+        Err(_) => {
+            return msg(format!(
+                "git command timed out after {}s",
+                limit.as_secs()
+            ))
+        }
         Ok(Err(e)) if e.kind() == std::io::ErrorKind::NotFound => {
             return msg("`git` was not found on PATH. Install Git and restart the app.")
         }
@@ -1807,6 +1816,78 @@ pub async fn commit_file_diff(root: &str, oid: &str, path: &str) -> GResult<Diff
     Ok(build_diff(rel, patch))
 }
 
+
+// ---------------------------------------------------------------------------
+// Cloning
+// ---------------------------------------------------------------------------
+
+const CLONE_TIMEOUT: Duration = Duration::from_secs(1800);
+
+pub async fn clone_repo(
+    url: &str,
+    destination: &str,
+    depth: Option<u32>,
+) -> GResult<RepoState> {
+    validate_remote_url(url)?;
+
+    let destination = destination.trim();
+    if destination.is_empty() || destination.starts_with('-') || destination.contains('\n') {
+        return msg("invalid destination path");
+    }
+    let dest = Path::new(destination);
+    if !dest.is_absolute() {
+        return msg("choose an absolute destination path");
+    }
+
+    if dest.exists() {
+        if !dest.is_dir() {
+            return msg("the destination already exists and is not a folder");
+        }
+        let empty = std::fs::read_dir(dest)
+            .map(|mut entries| entries.next().is_none())
+            .unwrap_or(false);
+        if !empty {
+            return msg("the destination folder is not empty");
+        }
+    }
+
+    let parent = dest
+        .parent()
+        .ok_or_else(|| GitError::Message("invalid destination path".into()))?;
+    if !parent.is_dir() {
+        return msg("the destination's parent folder does not exist");
+    }
+    let parent = parent.to_string_lossy().to_string();
+
+    let mut args: Vec<String> = vec!["clone".into(), "--progress".into()];
+    if let Some(depth) = depth.filter(|d| *d > 0) {
+        args.push("--depth".into());
+        args.push(depth.min(1000).to_string());
+    }
+    // `--` keeps option-like URLs and paths from being parsed as flags.
+    args.push("--".into());
+    args.push(url.trim().to_string());
+    args.push(destination.to_string());
+
+    let refs: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
+    let out = run_raw_timeout(&parent, &refs, CLONE_TIMEOUT).await?;
+    if out.code != 0 {
+        let detail = if out.stderr.trim().is_empty() {
+            out.stdout.trim()
+        } else {
+            out.stderr.trim()
+        };
+        return Err(GitError::Failed(if detail.is_empty() {
+            "git clone failed".to_string()
+        } else {
+            detail.to_string()
+        }));
+    }
+
+    let root = resolve_root(destination).await?;
+    state(&root).await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1915,6 +1996,87 @@ mod tests {
         let out = redact_secrets("api_key = super-secret\nnormal line\n");
         assert!(!out.contains("super-secret"));
         assert!(out.contains("normal line"));
+    }
+}
+
+#[cfg(test)]
+mod tests_clone {
+    use super::*;
+    use std::fs;
+
+    fn sh(dir: &Path, args: &[&str]) {
+        let out = std::process::Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args(args)
+            .env("GIT_AUTHOR_NAME", "Test")
+            .env("GIT_AUTHOR_EMAIL", "test@example.com")
+            .env("GIT_COMMITTER_NAME", "Test")
+            .env("GIT_COMMITTER_EMAIL", "test@example.com")
+            .output()
+            .expect("run git");
+        assert!(
+            out.status.success(),
+            "git {args:?} failed: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+
+    fn source_repo() -> tempfile::TempDir {
+        let dir = tempfile::tempdir().unwrap();
+        sh(dir.path(), &["init", "-b", "main"]);
+        sh(dir.path(), &["config", "user.name", "Test"]);
+        sh(dir.path(), &["config", "user.email", "test@example.com"]);
+        fs::write(dir.path().join("a.txt"), "one
+").unwrap();
+        sh(dir.path(), &["add", "."]);
+        sh(dir.path(), &["commit", "-m", "feat: first"]);
+        dir
+    }
+
+    #[tokio::test]
+    async fn clones_into_a_new_folder() {
+        let src = source_repo();
+        let dest_parent = tempfile::tempdir().unwrap();
+        let dest = dest_parent.path().join("cloned");
+
+        let st = clone_repo(
+            src.path().to_str().unwrap(),
+            dest.to_str().unwrap(),
+            None,
+        )
+        .await
+        .unwrap();
+
+        assert!(dest.join("a.txt").exists());
+        assert_eq!(st.summary.name, "cloned");
+        assert_eq!(st.commits.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn refuses_non_empty_destination() {
+        let src = source_repo();
+        let dest_parent = tempfile::tempdir().unwrap();
+        let dest = dest_parent.path().join("taken");
+        fs::create_dir(&dest).unwrap();
+        fs::write(dest.join("x.txt"), "x").unwrap();
+
+        let err = clone_repo(src.path().to_str().unwrap(), dest.to_str().unwrap(), None)
+            .await
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("not empty"), "unexpected: {err}");
+    }
+
+    #[tokio::test]
+    async fn refuses_command_transport_urls() {
+        let dest_parent = tempfile::tempdir().unwrap();
+        let dest = dest_parent.path().join("evil");
+        let err = clone_repo("ext::sh -c 'echo pwned'", dest.to_str().unwrap(), None)
+            .await
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("not allowed"), "unexpected: {err}");
     }
 }
 

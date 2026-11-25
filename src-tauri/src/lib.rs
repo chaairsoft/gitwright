@@ -51,6 +51,28 @@ async fn open_repo(app: AppHandle, path: String) -> Result<RepoState, String> {
 }
 
 #[tauri::command]
+async fn clone_repo(
+    app: AppHandle,
+    url: String,
+    destination: String,
+    depth: Option<u32>,
+) -> Result<RepoState, String> {
+    let detail = serde_json::json!({
+        "url": &url,
+        "destination": &destination,
+        "depth": depth
+    });
+    let result = audit(
+        &app,
+        "clone_repo",
+        detail,
+        git::clone_repo(&url, &destination, depth).await.map_err(e),
+    )?;
+    let _ = settings::touch_recent(&app, &result.summary.root);
+    Ok(result)
+}
+
+#[tauri::command]
 async fn refresh(repo: String) -> Result<RepoState, String> {
     git::state(&repo).await.map_err(e)
 }
@@ -688,6 +710,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
             open_repo,
+            clone_repo,
             refresh,
             file_diff,
             stage,

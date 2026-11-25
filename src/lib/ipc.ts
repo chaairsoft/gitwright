@@ -35,6 +35,8 @@ const call = <T>(cmd: string, args?: Record<string, unknown>) =>
 
 export const api = {
   openRepo: (path: string) => call<RepoState>("open_repo", { path }),
+  cloneRepo: (url: string, destination: string, depth: number | null) =>
+    call<RepoState>("clone_repo", { url, destination, depth }),
   refresh: (repo: string) => call<RepoState>("refresh", { repo }),
   listRecent: () => call<Settings>("get_settings"),
   fileDiff: (repo: string, file: string, staged: boolean) =>

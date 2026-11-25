@@ -221,6 +221,7 @@ export function installMockBridge() {
       return { ...settings, apiKey: "" };
     },
     open_repo: () => buildState(),
+    clone_repo: () => buildState(),
     refresh: () => buildState(),
     file_diff: (args) => {
       const path = String(args.file);

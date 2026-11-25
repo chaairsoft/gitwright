@@ -4,6 +4,7 @@ import {
   Archive,
   ArrowUp,
   Check,
+  CloudDownload,
   ChevronRight,
   ChevronDown,
   FolderGit2,
@@ -38,6 +39,7 @@ import {
   DropdownTrigger,
 } from "@/components/ui/dropdown";
 import { Tip } from "@/components/ui/tooltip";
+import { CloneDialog } from "@/components/CloneDialog";
 
 async function pickFolder() {
   const selected = await open({ directory: true, multiple: false, title: "Open a git repository" });
@@ -59,6 +61,7 @@ function SidebarBase({ onOpenSettings }: { onOpenSettings: () => void }) {
   const [newBranchOpen, setNewBranchOpen] = useState(false);
   const [branchName, setBranchName] = useState("");
   const [dropTarget, setDropTarget] = useState<StashEntry | null>(null);
+  const [cloneOpen, setCloneOpen] = useState(false);
 
   const stashes = useStore((s) => s.stashes);
   const stashPush = useStore((s) => s.stashPush);
@@ -140,6 +143,9 @@ function SidebarBase({ onOpenSettings }: { onOpenSettings: () => void }) {
             <DropdownSeparator />
             <DropdownItem onSelect={chooseFolder}>
               <Plus className="size-3.5" /> {t("sidebar.openFolder")}
+            </DropdownItem>
+            <DropdownItem onSelect={() => setCloneOpen(true)}>
+              <CloudDownload className="size-3.5" /> {t("clone.menu")}
             </DropdownItem>
           </DropdownContent>
         </Dropdown>
@@ -319,6 +325,8 @@ function SidebarBase({ onOpenSettings }: { onOpenSettings: () => void }) {
           {state?.summary.remoteUrl ?? "local only"}
         </p>
       </div>
+
+      <CloneDialog open={cloneOpen} onOpenChange={setCloneOpen} />
 
       <Dialog open={newBranchOpen} onOpenChange={setNewBranchOpen}>
         <DialogContent className="max-w-sm">

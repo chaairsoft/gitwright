@@ -1,14 +1,17 @@
 import { memo } from "react";
+import { useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { FolderOpen, GitBranch, Lock, Sparkles } from "lucide-react";
+import { CloudDownload, FolderOpen, GitBranch, Lock, Sparkles } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
+import { CloneDialog } from "@/components/CloneDialog";
 
 function EmptyStateBase() {
   const openRepo = useStore((s) => s.openRepo);
   const settings = useStore((s) => s.settings);
   const { t } = useI18n();
+  const [cloneOpen, setCloneOpen] = useState(false);
 
   const choose = async () => {
     const selected = await open({
@@ -32,10 +35,22 @@ function EmptyStateBase() {
         </p>
       </div>
 
-      <Button onClick={choose} className="gap-2" size="lg">
-        <FolderOpen className="size-4" />
-        {t("empty.open")}
-      </Button>
+      <div className="flex items-center gap-2">
+        <Button onClick={choose} className="gap-2" size="lg">
+          <FolderOpen className="size-4" />
+          {t("empty.open")}
+        </Button>
+        <Button
+          onClick={() => setCloneOpen(true)}
+          variant="outline"
+          className="gap-2"
+          size="lg"
+        >
+          <CloudDownload className="size-4" />
+          {t("clone.button")}
+        </Button>
+      </div>
+      <CloneDialog open={cloneOpen} onOpenChange={setCloneOpen} />
 
       <div className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[10.5px] text-muted-foreground/70">
         <span className="flex items-center gap-1">
