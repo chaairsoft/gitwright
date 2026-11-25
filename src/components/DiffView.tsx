@@ -6,7 +6,9 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tooltip";
 import { FileHistoryDialog } from "@/components/FileHistoryDialog";
-import { DiffRow as RowView, parsePatch } from "@/components/diff-shared";
+import { DiffRow as RowView, HunkRows, parsePatch } from "@/components/diff-shared";
+import { DiffLayoutToggle } from "@/components/DiffLayoutToggle";
+import { usePrefs } from "@/lib/prefs";
 import { BlameDialog } from "@/components/BlameDialog";
 
 function DiffViewBase() {
@@ -19,6 +21,7 @@ function DiffViewBase() {
   const unstagePaths = useStore((s) => s.unstagePaths);
   const busy = useStore((s) => s.busy);
   const { t } = useI18n();
+  const layout = usePrefs((s) => s.diffLayout);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [blameOpen, setBlameOpen] = useState(false);
 
@@ -60,8 +63,10 @@ function DiffViewBase() {
             {t("diff.staged")}
           </span>
         ) : null}
+        <span className="ms-auto" />
+        <DiffLayoutToggle />
         {diff && !diff.binary ? (
-          <span className="ms-auto flex shrink-0 items-center gap-2 font-mono text-[11px]">
+          <span className="flex shrink-0 items-center gap-2 font-mono text-[11px]">
             <span className="text-add">+{diff.additions}</span>
             <span className="text-del">-{diff.deletions}</span>
           </span>
@@ -129,33 +134,26 @@ function DiffViewBase() {
             ))}
 
             {visibleHunks.map((hunk, i) => (
-              <div key={`k${i}`} className="group/hunk">
-                <div className="sticky top-0 z-[1] flex items-center gap-2 border-y border-border/50">
-                  <div className="min-w-0 flex-1">
-                    <RowView row={hunk.rows[0]} />
-                  </div>
-                  {canHunk ? (
+              <HunkRows
+                key={`k${i}`}
+                hunk={hunk}
+                layout={layout}
+                action={
+                  canHunk ? (
                     <Tip label={reverse ? t("diff.unstageHunk") : t("diff.stageHunk")}>
                       <button
-                        className="me-2 shrink-0 rounded border border-border bg-card/90 p-1 text-muted-foreground opacity-60 transition-opacity hover:text-foreground group-hover/hunk:opacity-100"
+                        className="shrink-0 rounded border border-border bg-card/90 p-1 text-muted-foreground opacity-60 transition-opacity hover:text-foreground group-hover/hunk:opacity-100"
                         disabled={!!busy}
                         onClick={() =>
                           applyPatch(`${parsed.headerRaw}\n${hunk.raw}\n`, reverse)
                         }
                       >
-                        {reverse ? (
-                          <Undo2 className="size-3" />
-                        ) : (
-                          <Plus className="size-3" />
-                        )}
+                        {reverse ? <Undo2 className="size-3" /> : <Plus className="size-3" />}
                       </button>
                     </Tip>
-                  ) : null}
-                </div>
-                {hunk.rows.slice(1).map((row, j) => (
-                  <RowView key={`r${i}-${j}`} row={row} />
-                ))}
-              </div>
+                  ) : null
+                }
+              />
             ))}
 
             {hiddenHunks > 0 ? (

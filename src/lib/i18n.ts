@@ -107,6 +107,8 @@ const en = {
   "diff.fileHistory": "File history",
   "diff.stageFile": "Stage the whole file",
   "diff.unstageFile": "Unstage the whole file",
+  "diff.layout.unified": "Unified view",
+  "diff.layout.split": "Split view",
   "diff.stageHunk": "Stage this hunk",
   "diff.unstageHunk": "Unstage this hunk",
 
@@ -600,6 +602,8 @@ const ar: Record<MessageKey, string> = {
   "diff.fileHistory": "سجل الملف",
   "diff.stageFile": "ترحيل الملف كاملًا",
   "diff.unstageFile": "إلغاء ترحيل الملف كاملًا",
+  "diff.layout.unified": "عرض موحّد",
+  "diff.layout.split": "عرض مقسوم",
   "diff.stageHunk": "ترحيل هذا الجزء",
   "diff.unstageHunk": "إلغاء ترحيل هذا الجزء",
 

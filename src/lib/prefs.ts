@@ -7,10 +7,12 @@ export type Theme = "light" | "dark" | "system";
 export type ResolvedTheme = "light" | "dark";
 export type Lang = "en" | "ar";
 export type Numerals = "latin" | "arabic";
+export type DiffLayout = "unified" | "split";
 
 const THEME_KEY = "myworkflow.theme";
 const LANG_KEY = "myworkflow.lang";
 const APPEARANCE_KEY = "myworkflow.appearance.v1";
+const LAYOUT_KEY = "myworkflow.difflayout.v1";
 
 /** Kept in sync with --background in index.css. */
 const BACKGROUND: Record<ResolvedTheme, string> = {
@@ -142,9 +144,11 @@ interface PrefsState {
   resolved: ResolvedTheme;
   lang: Lang;
   appearance: Appearance;
+  diffLayout: DiffLayout;
   setTheme: (theme: Theme) => void;
   setLang: (lang: Lang) => void;
   updateAppearance: (patch: Partial<Appearance>) => void;
+  setDiffLayout: (layout: DiffLayout) => void;
 }
 
 export const usePrefs = create<PrefsState>((set, get) => ({
@@ -152,6 +156,16 @@ export const usePrefs = create<PrefsState>((set, get) => ({
   resolved: "dark",
   lang: "en",
   appearance: DEFAULT_APPEARANCE,
+  diffLayout: "unified",
+
+  setDiffLayout: (diffLayout) => {
+    try {
+      localStorage.setItem(LAYOUT_KEY, diffLayout);
+    } catch {
+      /* private mode */
+    }
+    set({ diffLayout });
+  },
 
   setTheme: (theme) => {
     const resolved = resolveTheme(theme);
@@ -192,6 +206,7 @@ export function initPrefs() {
   let theme: Theme = "dark";
   let lang: Lang = "en";
   let appearance = DEFAULT_APPEARANCE;
+  let diffLayout: DiffLayout = "unified";
 
   try {
     const storedTheme = localStorage.getItem(THEME_KEY);
@@ -203,6 +218,9 @@ export function initPrefs() {
 
     const storedAppearance = localStorage.getItem(APPEARANCE_KEY);
     if (storedAppearance) appearance = sanitizeAppearance(JSON.parse(storedAppearance));
+
+    const storedLayout = localStorage.getItem(LAYOUT_KEY);
+    if (storedLayout === "split" || storedLayout === "unified") diffLayout = storedLayout;
   } catch {
     /* first run */
   }
@@ -211,7 +229,7 @@ export function initPrefs() {
   paint(resolved);
   applyLang(lang);
   applyAll(appearance, lang);
-  usePrefs.setState({ theme, lang, resolved, appearance });
+  usePrefs.setState({ theme, lang, resolved, appearance, diffLayout });
 
   if (typeof window !== "undefined") {
     window

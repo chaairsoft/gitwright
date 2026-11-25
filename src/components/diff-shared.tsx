@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 export type RowKind = "meta" | "hunk" | "add" | "del" | "ctx";
@@ -113,6 +114,119 @@ export function DiffRow({ row }: { row: Row }) {
       >
         {row.text || " "}
       </span>
+    </div>
+  );
+}
+
+export type DiffLayout = "unified" | "split";
+
+type SplitPair =
+  | { type: "row"; left: Row | null; right: Row | null }
+  | { type: "meta"; row: Row };
+
+/** Pairs deletions with additions line by line, like GitHub's split view. */
+export function pairHunkRows(rows: Row[]): SplitPair[] {
+  const out: SplitPair[] = [];
+  let i = 0;
+  while (i < rows.length) {
+    const row = rows[i];
+    if (row.kind === "ctx") {
+      out.push({ type: "row", left: row, right: row });
+      i++;
+      continue;
+    }
+    if (row.kind === "del" || row.kind === "add") {
+      const dels: Row[] = [];
+      const adds: Row[] = [];
+      while (i < rows.length && rows[i].kind === "del") dels.push(rows[i++]);
+      while (i < rows.length && rows[i].kind === "add") adds.push(rows[i++]);
+      const count = Math.max(dels.length, adds.length);
+      for (let k = 0; k < count; k++) {
+        out.push({ type: "row", left: dels[k] ?? null, right: adds[k] ?? null });
+      }
+      continue;
+    }
+    out.push({ type: "meta", row });
+    i++;
+  }
+  return out;
+}
+
+function SplitCell({ row, side }: { row: Row | null; side: "left" | "right" }) {
+  const empty = !row;
+  return (
+    <div
+      className={cn(
+        "grid grid-cols-[3rem_1fr] leading-[1.6]",
+        side === "left" && "border-e border-border/40",
+        empty && "bg-muted/10",
+        row?.kind === "del" && "diff-del",
+        row?.kind === "add" && "diff-add",
+      )}
+    >
+      <span className="select-none px-2 text-end text-[10.5px] text-muted-foreground/40">
+        {row ? (side === "left" ? row.oldNo : row.newNo) ?? "" : ""}
+      </span>
+      <span
+        dir="ltr"
+        className={cn(
+          "whitespace-pre-wrap break-all px-2 text-start text-[11.5px]",
+          row?.kind === "del" && "text-del/90",
+          row?.kind === "add" && "text-add/90",
+          (!row || row.kind === "ctx") && "text-foreground/80",
+        )}
+      >
+        {row ? row.text || " " : " "}
+      </span>
+    </div>
+  );
+}
+
+/** Renders one hunk in the selected layout, with an optional header action. */
+export function HunkRows({
+  hunk,
+  layout,
+  action,
+}: {
+  hunk: HunkBlock;
+  layout: DiffLayout;
+  action?: ReactNode;
+}) {
+  const header = (
+    <div className="diff-hunk sticky top-0 z-[1] flex items-center gap-2 border-y border-border/50">
+      <span className="min-w-0 flex-1 truncate px-3 py-0.5 font-mono text-[12.5px]">
+        {hunk.rows[0]?.text}
+      </span>
+      {action ? <span className="shrink-0 pe-2">{action}</span> : null}
+    </div>
+  );
+
+  if (layout === "unified") {
+    return (
+      <div className="group/hunk">
+        {header}
+        {hunk.rows.slice(1).map((row, i) => (
+          <DiffRow key={i} row={row} />
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div className="group/hunk">
+      {header}
+      {pairHunkRows(hunk.rows.slice(1)).map((pair, i) =>
+        pair.type === "meta" ? (
+          <div key={i} className="px-3 py-0.5 font-mono text-[10.5px] text-muted-foreground/60">
+            {pair.row.text}
+          </div>
+        ) : (
+          <div key={i} className="grid grid-cols-2">
+            <SplitCell row={pair.left} side="left" />
+            <SplitCell row={pair.right} side="right" />
+          </div>
+        ),
+      )}
     </div>
   );
 }

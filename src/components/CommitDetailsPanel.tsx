@@ -16,7 +16,9 @@ import { cn, repoWebUrl, timeAgo } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tooltip";
-import { DiffRow, parsePatch } from "@/components/diff-shared";
+import { DiffRow, HunkRows, parsePatch } from "@/components/diff-shared";
+import { DiffLayoutToggle } from "@/components/DiffLayoutToggle";
+import { usePrefs } from "@/lib/prefs";
 
 export function CommitDetailsPanel() {
   const details = useStore((s) => s.commitDetails);
@@ -30,6 +32,7 @@ export function CommitDetailsPanel() {
   const remoteUrl = useStore((s) => s.state?.summary.remoteUrl);
   const toast = useStore((s) => s.toast);
   const { t, locale } = useI18n();
+  const layout = usePrefs((s) => s.diffLayout);
 
   const parsed = useMemo(() => (diff ? parsePatch(diff.patch) : null), [diff]);
 
@@ -70,7 +73,8 @@ export function CommitDetailsPanel() {
         <GitCommitHorizontal className="size-3.5 shrink-0 text-muted-foreground" />
         <span className="font-mono text-[11.5px] text-foreground/90">{details.shortOid}</span>
         {details.isMerge ? <Badge>{t("commit.merge")}</Badge> : null}
-        <div className="ms-auto flex items-center gap-0.5">
+        <div className="ms-auto flex items-center gap-1">
+          <DiffLayoutToggle />
           <Tip label={t("commit.copySha")}>
             <Button variant="ghost" size="icon-sm" onClick={copySha}>
               <Copy className="size-3.5" />
@@ -204,9 +208,9 @@ export function CommitDetailsPanel() {
             {parsed.headerRows.map((row, i) => (
               <DiffRow key={`h${i}`} row={row} />
             ))}
-            {parsed.hunks.map((hunk, hi) =>
-              hunk.rows.map((row, ri) => <DiffRow key={`${hi}-${ri}`} row={row} />),
-            )}
+            {parsed.hunks.map((hunk, hi) => (
+              <HunkRows key={hi} hunk={hunk} layout={layout} />
+            ))}
             {diff?.truncated ? (
               <div className="px-4 py-3 text-[11px] italic text-warning">
                 {t("diff.truncated")}
