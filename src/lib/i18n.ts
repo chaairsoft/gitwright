@@ -361,6 +361,7 @@ const en = {
   "settings.desc":
     "Any OpenAI-compatible endpoint works. Requests are made from Rust, so the key never enters the webview.",
   "settings.tab.appearance": "Appearance",
+  "settings.appearanceDesc": "Theme, colours, fonts and language for this device.",
   "settings.tab.model": "Model",
   "settings.tab.audit": "Audit log",
   "settings.theme": "Theme",
@@ -823,6 +824,7 @@ const ar: Record<MessageKey, string> = {
   "settings.desc":
     "أي مزوّد متوافق مع OpenAI يعمل. تُنفَّذ الطلبات من Rust، فلا يدخل المفتاح إلى الواجهة.",
   "settings.tab.appearance": "المظهر",
+  "settings.appearanceDesc": "المظهر والألوان والخطوط واللغة على هذا الجهاز.",
   "settings.tab.model": "النموذج",
   "settings.tab.audit": "سجل التدقيق",
   "settings.theme": "المظهر",
