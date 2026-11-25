@@ -328,3 +328,8 @@ export interface CommitDetails {
   deletions: number;
   isMerge: boolean;
 }
+
+export interface RemoteBranch {
+  name: string;
+  oid: string;
+}

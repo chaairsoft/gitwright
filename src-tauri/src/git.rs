@@ -2039,6 +2039,56 @@ pub async fn clone_repo_stream(
     state(&root).await
 }
 
+
+// ---------------------------------------------------------------------------
+// Remote branches (for the clone dialog)
+// ---------------------------------------------------------------------------
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct RemoteBranch {
+    pub name: String,
+    pub oid: String,
+}
+
+/// Lists heads on a remote without cloning. Uses the user's git credentials.
+pub async fn remote_branches(url: &str) -> GResult<Vec<RemoteBranch>> {
+    validate_remote_url(url)?;
+    let out = run_raw_timeout(
+        ".",
+        &["ls-remote", "--heads", "--", url.trim()],
+        Duration::from_secs(120),
+    )
+    .await?;
+
+    if out.code != 0 {
+        let detail = out.stderr.trim();
+        return Err(GitError::Failed(if detail.is_empty() {
+            "git ls-remote failed".to_string()
+        } else {
+            detail.to_string()
+        }));
+    }
+
+    let mut branches: Vec<RemoteBranch> = out
+        .stdout
+        .lines()
+        .filter_map(|line| {
+            let mut parts = line.splitn(2, '\t');
+            let oid = parts.next()?.trim().to_string();
+            let refname = parts.next()?.trim();
+            let name = refname.strip_prefix("refs/heads/")?.to_string();
+            if oid.is_empty() || name.is_empty() {
+                return None;
+            }
+            Some(RemoteBranch { name, oid })
+        })
+        .take(3000)
+        .collect();
+    branches.sort_by(|a, b| a.name.cmp(&b.name));
+    Ok(branches)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2302,6 +2352,55 @@ mod tests_clone {
             .unwrap_err()
             .to_string();
         assert!(err.contains("not allowed"), "unexpected: {err}");
+    }
+}
+
+#[cfg(test)]
+mod tests_remote_branches {
+    use super::*;
+    use std::fs;
+
+    fn sh(dir: &Path, args: &[&str]) {
+        let out = std::process::Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args(args)
+            .env("GIT_AUTHOR_NAME", "Test")
+            .env("GIT_AUTHOR_EMAIL", "test@example.com")
+            .env("GIT_COMMITTER_NAME", "Test")
+            .env("GIT_COMMITTER_EMAIL", "test@example.com")
+            .output()
+            .expect("run git");
+        assert!(
+            out.status.success(),
+            "git {args:?} failed: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+
+    #[tokio::test]
+    async fn lists_remote_heads() {
+        let dir = tempfile::tempdir().unwrap();
+        sh(dir.path(), &["init", "-b", "main"]);
+        sh(dir.path(), &["config", "user.name", "Test"]);
+        sh(dir.path(), &["config", "user.email", "test@example.com"]);
+        fs::write(dir.path().join("a.txt"), "one
+").unwrap();
+        sh(dir.path(), &["add", "."]);
+        sh(dir.path(), &["commit", "-m", "feat: first"]);
+        sh(dir.path(), &["branch", "dev"]);
+        sh(dir.path(), &["branch", "feat/ui"]);
+
+        let branches = remote_branches(dir.path().to_str().unwrap()).await.unwrap();
+        let names: Vec<&str> = branches.iter().map(|b| b.name.as_str()).collect();
+        assert!(names.contains(&"main"), "got {names:?}");
+        assert!(names.contains(&"dev"), "got {names:?}");
+        assert!(names.contains(&"feat/ui"), "got {names:?}");
+    }
+
+    #[tokio::test]
+    async fn rejects_command_transports() {
+        assert!(remote_branches("ext::sh -c 'echo pwned'").await.is_err());
     }
 }
 

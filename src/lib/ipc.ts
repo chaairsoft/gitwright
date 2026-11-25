@@ -17,6 +17,7 @@ import type {
   PrDetails,
   PrDraft,
   ReflogEntry,
+  RemoteBranch,
   ReviewVerdict,
   RemoteInfo,
   TagInfo,
@@ -43,6 +44,8 @@ export const api = {
     onProgress: Channel<string>,
   ) => call<RepoState>("clone_repo", { url, destination, depth, branch, onProgress }),
   cancelClone: () => call<void>("cancel_clone"),
+  remoteBranches: (url: string) =>
+    call<RemoteBranch[]>("remote_branches", { url }),
   refresh: (repo: string) => call<RepoState>("refresh", { repo }),
   listRecent: () => call<Settings>("get_settings"),
   fileDiff: (repo: string, file: string, staged: boolean) =>

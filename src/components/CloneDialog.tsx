@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { open as openFolder } from "@tauri-apps/plugin-dialog";
 import { Channel } from "@tauri-apps/api/core";
-import { CloudDownload, FolderOpen, Loader2, X } from "lucide-react";
+import { CloudDownload, FolderOpen, Loader2, RefreshCw, X } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { api, errorText } from "@/lib/ipc";
 import { useI18n } from "@/lib/i18n";
+import type { RemoteBranch } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -48,6 +49,10 @@ export function CloneDialog({
   const [busy, setBusy] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [progress, setProgress] = useState<string | null>(null);
+  const [branches, setBranches] = useState<RemoteBranch[]>([]);
+  const [fetched, setFetched] = useState(false);
+  const [fetching, setFetching] = useState(false);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [percent, setPercent] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -64,11 +69,35 @@ export function CloneDialog({
     setCancelling(false);
     setProgress(null);
     setPercent(null);
+    setBranches([]);
+    setFetched(false);
+    setFetching(false);
+    setFetchError(null);
   }, [open]);
 
   const derived = useMemo(() => folderNameFromUrl(url), [url]);
   const folder = nameEdited ? name : derived;
   const destination = parent && folder ? `${parent.replace(/\/+$/, "")}/${folder}` : "";
+
+  const fetchBranches = async () => {
+    if (!url.trim()) {
+      setFetchError(t("clone.fetchNeedsUrl"));
+      return;
+    }
+    setFetching(true);
+    setFetchError(null);
+    try {
+      const list = await api.remoteBranches(url.trim());
+      setBranches(list);
+      setFetched(true);
+    } catch (err) {
+      setBranches([]);
+      setFetched(false);
+      setFetchError(errorText(err));
+    } finally {
+      setFetching(false);
+    }
+  };
 
   const chooseParent = async () => {
     const selected = await openFolder({
@@ -162,7 +191,12 @@ export function CloneDialog({
           <Field label={t("clone.url")}>
             <Input
               value={url}
-              onChange={(e) => setUrl(e.target.value)}
+              onChange={(e) => {
+                setUrl(e.target.value);
+                setBranches([]);
+                setFetched(false);
+                setFetchError(null);
+              }}
               placeholder={t("clone.urlPlaceholder")}
               spellCheck={false}
               autoFocus
@@ -172,14 +206,64 @@ export function CloneDialog({
           </Field>
 
           <Field label={t("clone.branch")} hint={t("clone.branchHint")}>
-            <Input
-              value={branch}
-              onChange={(e) => setBranch(e.target.value)}
-              placeholder={t("clone.branchPlaceholder")}
-              spellCheck={false}
-              disabled={busy}
-              className="font-mono text-[12px]"
-            />
+            <div className="flex items-center gap-1.5">
+              <Input
+                value={branch}
+                onChange={(e) => setBranch(e.target.value)}
+                placeholder={t("clone.branchPlaceholder")}
+                spellCheck={false}
+                disabled={busy}
+                className="flex-1 font-mono text-[12px]"
+              />
+              <Button
+                variant="outline"
+                size="sm"
+                className="shrink-0 gap-1.5"
+                onClick={fetchBranches}
+                disabled={fetching || busy}
+              >
+                {fetching ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : (
+                  <RefreshCw className="size-3.5" />
+                )}
+                {fetching ? t("clone.fetching") : t("clone.fetch")}
+              </Button>
+            </div>
+
+            {branches.length > 0 ? (
+              <select
+                value={branches.some((b) => b.name === branch) ? branch : ""}
+                onChange={(e) => setBranch(e.target.value)}
+                disabled={busy}
+                className="h-8 w-full rounded-md border border-input bg-background/60 px-2 font-mono text-[12px] text-foreground focus:border-ring focus:outline-none"
+              >
+                <option value="">{t("clone.pickBranch")}</option>
+                {branches.map((b) => (
+                  <option key={b.name} value={b.name}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
+            ) : null}
+
+            {fetchError ? (
+              <p className="break-words text-[10px] leading-relaxed text-destructive">
+                {fetchError}
+              </p>
+            ) : null}
+
+            {fetched ? (
+              <p
+                className={
+                  branches.length > 0
+                    ? "text-[10px] text-muted-foreground"
+                    : "text-[10px] text-warning"
+                }
+              >
+                {t("clone.branchesFound", { count: branches.length })}
+              </p>
+            ) : null}
           </Field>
 
           <Field label={t("clone.parent")}>

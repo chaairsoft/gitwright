@@ -105,6 +105,11 @@ fn cancel_clone(control: tauri::State<'_, CloneControl>) {
 }
 
 #[tauri::command]
+async fn remote_branches(url: String) -> Result<Vec<git::RemoteBranch>, String> {
+    git::remote_branches(&url).await.map_err(e)
+}
+
+#[tauri::command]
 async fn refresh(repo: String) -> Result<RepoState, String> {
     git::state(&repo).await.map_err(e)
 }
@@ -745,6 +750,7 @@ pub fn run() {
             open_repo,
             clone_repo,
             cancel_clone,
+            remote_branches,
             refresh,
             file_diff,
             stage,
