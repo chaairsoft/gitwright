@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import {
   Check,
+  ChevronDown,
   Copy,
   ExternalLink,
   FileDiff,
@@ -17,7 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tooltip";
 import { DiffRow, HunkRows, parsePatch } from "@/components/diff-shared";
-import { DiffLayoutToggle } from "@/components/DiffLayoutToggle";
+import { DiffToolbar } from "@/components/DiffToolbar";
 import { usePrefs } from "@/lib/prefs";
 
 export function CommitDetailsPanel() {
@@ -33,6 +34,9 @@ export function CommitDetailsPanel() {
   const toast = useStore((s) => s.toast);
   const { t, locale } = useI18n();
   const layout = usePrefs((s) => s.diffLayout);
+  const wrapCode = usePrefs((s) => s.wrapCode);
+  const filesOpen = usePrefs((s) => s.commitFilesOpen);
+  const updateLayout = usePrefs((s) => s.updateLayout);
 
   const parsed = useMemo(() => (diff ? parsePatch(diff.patch) : null), [diff]);
 
@@ -68,13 +72,13 @@ export function CommitDetailsPanel() {
   };
 
   return (
-    <aside className="flex min-w-0 flex-col bg-panel/40">
+    <aside className="flex h-full min-h-0 min-w-0 flex-col bg-panel/40">
       <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border px-3">
         <GitCommitHorizontal className="size-3.5 shrink-0 text-muted-foreground" />
         <span className="font-mono text-[11.5px] text-foreground/90">{details.shortOid}</span>
         {details.isMerge ? <Badge>{t("commit.merge")}</Badge> : null}
         <div className="ms-auto flex items-center gap-1">
-          <DiffLayoutToggle />
+          <DiffToolbar />
           <Tip label={t("commit.copySha")}>
             <Button variant="ghost" size="icon-sm" onClick={copySha}>
               <Copy className="size-3.5" />
@@ -159,11 +163,23 @@ export function CommitDetailsPanel() {
       </div>
 
       <div className="shrink-0 border-b border-border">
-        <div className="flex items-center px-3 py-1.5">
+        <button
+          onClick={() => updateLayout({ commitFilesOpen: !filesOpen })}
+          aria-expanded={filesOpen}
+          className="flex w-full items-center gap-1 px-3 py-1.5 text-start hover:bg-accent/40"
+        >
+          <ChevronDown
+            className={cn("size-3 text-muted-foreground transition-transform", !filesOpen && "-rotate-90")}
+          />
           <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
             {t("commit.files", { count: details.files.length })}
           </span>
-        </div>
+          <span className="ms-auto font-mono text-[10px]">
+            <span className="text-add">+{details.additions}</span>{" "}
+            <span className="text-del">-{details.deletions}</span>
+          </span>
+        </button>
+        {filesOpen ? (
         <div className="max-h-36 overflow-y-auto px-1.5 pb-1.5">
           {details.files.length === 0 ? (
             <p className="px-2 py-2 text-[10.5px] text-muted-foreground">
@@ -189,6 +205,7 @@ export function CommitDetailsPanel() {
             ))
           )}
         </div>
+        ) : null}
       </div>
 
       <div className="min-h-0 flex-1 overflow-auto">
@@ -206,10 +223,10 @@ export function CommitDetailsPanel() {
         ) : parsed && parsed.hunks.length > 0 ? (
           <div className="py-2 font-mono text-[12.5px]">
             {parsed.headerRows.map((row, i) => (
-              <DiffRow key={`h${i}`} row={row} />
+              <DiffRow key={`h${i}`} row={row} wrap={wrapCode} />
             ))}
             {parsed.hunks.map((hunk, hi) => (
-              <HunkRows key={hi} hunk={hunk} layout={layout} />
+              <HunkRows key={hi} hunk={hunk} layout={layout} wrap={wrapCode} />
             ))}
             {diff?.truncated ? (
               <div className="px-4 py-3 text-[11px] italic text-warning">

@@ -1,6 +1,8 @@
 import { memo } from "react";
+import { useRef } from "react";
 import { GitCommitHorizontal, Loader2, ShieldAlert, Sparkles } from "lucide-react";
 import { useStore } from "@/lib/store";
+import { usePrefs } from "@/lib/prefs";
 import { useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
@@ -16,6 +18,18 @@ function CommitComposerBase() {
   const generate = useStore((s) => s.generateMessage);
   const commit = useStore((s) => s.commit);
   const { t } = useI18n();
+  const composerHeight = usePrefs((s) => s.composerHeight);
+  const updateLayout = usePrefs((s) => s.updateLayout);
+  const drag = useRef<{ y: number; height: number } | null>(null);
+  const clamp = (value: number) => Math.min(320, Math.max(72, Math.round(value)));
+
+  const stopDrag = () => {
+    if (!drag.current) return;
+    drag.current = null;
+    document.body.style.cursor = "";
+    document.body.style.userSelect = "";
+    updateLayout({ composerHeight: usePrefs.getState().composerHeight });
+  };
 
   if (!state) return null;
 
@@ -26,6 +40,41 @@ function CommitComposerBase() {
 
   return (
     <div className="shrink-0 border-t border-border bg-panel/60 p-3">
+      <div
+        role="separator"
+        aria-orientation="horizontal"
+        aria-label={t("layout.resize")}
+        aria-valuenow={composerHeight}
+        tabIndex={0}
+        onPointerDown={(e) => {
+          e.preventDefault();
+          e.currentTarget.setPointerCapture(e.pointerId);
+          drag.current = { y: e.clientY, height: composerHeight };
+          document.body.style.cursor = "row-resize";
+          document.body.style.userSelect = "none";
+        }}
+        onPointerMove={(e) => {
+          const start = drag.current;
+          if (!start) return;
+          updateLayout(
+            { composerHeight: clamp(start.height - (e.clientY - start.y)) },
+            false,
+          );
+        }}
+        onPointerUp={stopDrag}
+        onPointerCancel={stopDrag}
+        onDoubleClick={() => updateLayout({ composerHeight: 96 })}
+        onKeyDown={(e) => {
+          if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+          e.preventDefault();
+          const step = e.key === "ArrowUp" ? 8 : -8;
+          updateLayout({ composerHeight: clamp(composerHeight + step) });
+        }}
+        className="group -mx-3 -mt-3 mb-2 flex h-2.5 cursor-row-resize touch-none items-center justify-center"
+        title={t("layout.resize")}
+      >
+        <span className="h-px w-12 rounded bg-border transition-colors group-hover:bg-primary/60" />
+      </div>
       {state.summary.protectedBranch ? (
         <div className="mb-2 flex items-center gap-1.5 rounded-md border border-warning/25 bg-warning/10 px-2 py-1 text-[10.5px] text-warning">
           <ShieldAlert className="size-3" />
@@ -46,6 +95,7 @@ function CommitComposerBase() {
           }}
           rows={3}
           placeholder={t("composer.placeholder")}
+          style={{ height: composerHeight }}
           className="min-h-[72px] pe-3"
           spellCheck={false}
         />

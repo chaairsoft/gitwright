@@ -13,8 +13,8 @@ const THEME_KEY = "myworkflow.theme";
 const LANG_KEY = "myworkflow.lang";
 const APPEARANCE_KEY = "myworkflow.appearance.v1";
 const LAYOUT_KEY = "myworkflow.difflayout.v1";
-const PANELS_KEY = "myworkflow.panels.v1";
-const DEFAULT_PANEL_WIDTH = 46;
+const LAYOUTS_KEY = "myworkflow.layouts.v1";
+const LEGACY_PANELS_KEY = "myworkflow.panels.v1";
 
 /** Kept in sync with --background in index.css. */
 const BACKGROUND: Record<ResolvedTheme, string> = {
@@ -43,6 +43,35 @@ export const DEFAULT_APPEARANCE: Appearance = {
   numerals: "latin",
   reduceMotion: false,
 };
+
+/** Layout is stored per repository; this is the starting point. */
+export interface LayoutSnapshot {
+  sidebarCollapsed: boolean;
+  sidebarWidth: number;
+  diffPanelVisible: boolean;
+  diffPanelWidth: number;
+  wrapCode: boolean;
+  composerHeight: number;
+  commitFilesOpen: boolean;
+  branchSectionOpen: boolean;
+  stashSectionOpen: boolean;
+}
+
+export const DEFAULT_LAYOUT: LayoutSnapshot = {
+  sidebarCollapsed: false,
+  sidebarWidth: 240,
+  diffPanelVisible: true,
+  diffPanelWidth: 46,
+  wrapCode: false,
+  composerHeight: 96,
+  commitFilesOpen: true,
+  branchSectionOpen: true,
+  stashSectionOpen: true,
+};
+
+function clamp(value: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, Math.round(value)));
+}
 
 function systemPrefersDark() {
   return (
@@ -141,37 +170,77 @@ function sanitizeAppearance(raw: unknown): Appearance {
   };
 }
 
+function sanitizeLayout(raw: unknown): LayoutSnapshot {
+  const value = (raw ?? {}) as Partial<LayoutSnapshot>;
+  return {
+    sidebarCollapsed: value.sidebarCollapsed === true,
+    sidebarWidth: clamp(value.sidebarWidth ?? DEFAULT_LAYOUT.sidebarWidth, 200, 360),
+    diffPanelVisible: value.diffPanelVisible !== false,
+    diffPanelWidth: clamp(value.diffPanelWidth ?? DEFAULT_LAYOUT.diffPanelWidth, 28, 65),
+    wrapCode: value.wrapCode === true,
+    composerHeight: clamp(value.composerHeight ?? DEFAULT_LAYOUT.composerHeight, 72, 320),
+    commitFilesOpen: value.commitFilesOpen !== false,
+    branchSectionOpen: value.branchSectionOpen !== false,
+    stashSectionOpen: value.stashSectionOpen !== false,
+  };
+}
+
+// Per-repository layout map, loaded once at startup.
+let layouts: Record<string, LayoutSnapshot> = {};
+let repoKey = "__default";
+
+function currentLayout(state: PrefsState): LayoutSnapshot {
+  return {
+    sidebarCollapsed: state.sidebarCollapsed,
+    sidebarWidth: state.sidebarWidth,
+    diffPanelVisible: state.diffPanelVisible,
+    diffPanelWidth: state.diffPanelWidth,
+    wrapCode: state.wrapCode,
+    composerHeight: state.composerHeight,
+    commitFilesOpen: state.commitFilesOpen,
+    branchSectionOpen: state.branchSectionOpen,
+    stashSectionOpen: state.stashSectionOpen,
+  };
+}
+
+function saveLayouts(state: PrefsState) {
+  layouts[repoKey] = currentLayout(state);
+  try {
+    localStorage.setItem(LAYOUTS_KEY, JSON.stringify(layouts));
+  } catch {
+    /* private mode */
+  }
+}
+
 interface PrefsState {
   theme: Theme;
   resolved: ResolvedTheme;
   lang: Lang;
   appearance: Appearance;
   diffLayout: DiffLayout;
+
   sidebarCollapsed: boolean;
+  sidebarWidth: number;
   diffPanelVisible: boolean;
   diffPanelWidth: number;
-  setSidebarCollapsed: (collapsed: boolean) => void;
-  setDiffPanelVisible: (visible: boolean) => void;
-  setDiffPanelWidth: (width: number, persist?: boolean) => void;
+  wrapCode: boolean;
+  composerHeight: number;
+  commitFilesOpen: boolean;
+  branchSectionOpen: boolean;
+  stashSectionOpen: boolean;
+  /** Session-only: full-screen diffs should not surprise you on restart. */
+  diffFullscreen: boolean;
+
   setTheme: (theme: Theme) => void;
   setLang: (lang: Lang) => void;
   updateAppearance: (patch: Partial<Appearance>) => void;
   setDiffLayout: (layout: DiffLayout) => void;
-}
-
-function persistPanels(state: Pick<PrefsState, "sidebarCollapsed" | "diffPanelVisible" | "diffPanelWidth">) {
-  try {
-    localStorage.setItem(
-      PANELS_KEY,
-      JSON.stringify({
-        sidebarCollapsed: state.sidebarCollapsed,
-        diffPanelVisible: state.diffPanelVisible,
-        diffPanelWidth: state.diffPanelWidth,
-      }),
-    );
-  } catch {
-    /* private mode */
-  }
+  updateLayout: (patch: Partial<LayoutSnapshot>, persist?: boolean) => void;
+  setSidebarCollapsed: (collapsed: boolean) => void;
+  setDiffPanelVisible: (visible: boolean) => void;
+  setDiffPanelWidth: (width: number, persist?: boolean) => void;
+  setDiffFullscreen: (fullscreen: boolean) => void;
+  applyLayoutForRepo: (root: string | null) => void;
 }
 
 export const usePrefs = create<PrefsState>((set, get) => ({
@@ -180,34 +249,8 @@ export const usePrefs = create<PrefsState>((set, get) => ({
   lang: "en",
   appearance: DEFAULT_APPEARANCE,
   diffLayout: "unified",
-  sidebarCollapsed: false,
-  diffPanelVisible: true,
-  diffPanelWidth: DEFAULT_PANEL_WIDTH,
-
-  setSidebarCollapsed: (sidebarCollapsed) => {
-    persistPanels({ ...get(), sidebarCollapsed });
-    set({ sidebarCollapsed });
-  },
-
-  setDiffPanelVisible: (diffPanelVisible) => {
-    persistPanels({ ...get(), diffPanelVisible });
-    set({ diffPanelVisible });
-  },
-
-  setDiffPanelWidth: (diffPanelWidth, persist = true) => {
-    const width = Math.min(65, Math.max(28, Math.round(diffPanelWidth)));
-    if (persist) persistPanels({ ...get(), diffPanelWidth: width });
-    set({ diffPanelWidth: width });
-  },
-
-  setDiffLayout: (diffLayout) => {
-    try {
-      localStorage.setItem(LAYOUT_KEY, diffLayout);
-    } catch {
-      /* private mode */
-    }
-    set({ diffLayout });
-  },
+  ...DEFAULT_LAYOUT,
+  diffFullscreen: false,
 
   setTheme: (theme) => {
     const resolved = resolveTheme(theme);
@@ -241,6 +284,43 @@ export const usePrefs = create<PrefsState>((set, get) => ({
     applyAll(next, get().lang);
     set({ appearance: next });
   },
+
+  setDiffLayout: (diffLayout) => {
+    try {
+      localStorage.setItem(LAYOUT_KEY, diffLayout);
+    } catch {
+      /* private mode */
+    }
+    set({ diffLayout });
+  },
+
+  updateLayout: (patch, persist = true) => {
+    set(patch);
+    if (persist) saveLayouts(get());
+  },
+
+  setSidebarCollapsed: (sidebarCollapsed) => {
+    set({ sidebarCollapsed });
+    saveLayouts(get());
+  },
+
+  setDiffPanelVisible: (diffPanelVisible) => {
+    set({ diffPanelVisible });
+    saveLayouts(get());
+  },
+
+  setDiffPanelWidth: (diffPanelWidth, persist = true) => {
+    set({ diffPanelWidth: clamp(diffPanelWidth, 28, 65) });
+    if (persist) saveLayouts(get());
+  },
+
+  setDiffFullscreen: (diffFullscreen) => set({ diffFullscreen }),
+
+  applyLayoutForRepo: (root) => {
+    repoKey = root && root.length > 0 ? root : "__default";
+    const layout = layouts[repoKey] ?? DEFAULT_LAYOUT;
+    set({ ...sanitizeLayout(layout), diffFullscreen: false });
+  },
 }));
 
 /** Applies stored preferences before the first render. */
@@ -249,9 +329,7 @@ export function initPrefs() {
   let lang: Lang = "en";
   let appearance = DEFAULT_APPEARANCE;
   let diffLayout: DiffLayout = "unified";
-  let sidebarCollapsed = false;
-  let diffPanelVisible = true;
-  let diffPanelWidth = DEFAULT_PANEL_WIDTH;
+  let layout: LayoutSnapshot = DEFAULT_LAYOUT;
 
   try {
     const storedTheme = localStorage.getItem(THEME_KEY);
@@ -267,19 +345,26 @@ export function initPrefs() {
     const storedLayout = localStorage.getItem(LAYOUT_KEY);
     if (storedLayout === "split" || storedLayout === "unified") diffLayout = storedLayout;
 
-    const storedPanels = localStorage.getItem(PANELS_KEY);
-    if (storedPanels) {
-      const panels = JSON.parse(storedPanels) as {
-        sidebarCollapsed?: boolean;
-        diffPanelVisible?: boolean;
-        diffPanelWidth?: number;
-      };
-      sidebarCollapsed = panels.sidebarCollapsed === true;
-      diffPanelVisible = panels.diffPanelVisible !== false;
-      if (typeof panels.diffPanelWidth === "number") {
-        diffPanelWidth = Math.min(65, Math.max(28, Math.round(panels.diffPanelWidth)));
+    const storedLayouts = localStorage.getItem(LAYOUTS_KEY);
+    if (storedLayouts) {
+      layouts = JSON.parse(storedLayouts) as Record<string, LayoutSnapshot>;
+    } else {
+      // Migrate the previous single-layout key.
+      const legacy = localStorage.getItem(LEGACY_PANELS_KEY);
+      if (legacy) {
+        const parsed = JSON.parse(legacy) as {
+          sidebarCollapsed?: boolean;
+          diffPanelVisible?: boolean;
+          diffPanelWidth?: number;
+        };
+        layouts["__default"] = sanitizeLayout({
+          sidebarCollapsed: parsed.sidebarCollapsed === true,
+          diffPanelVisible: parsed.diffPanelVisible !== false,
+          diffPanelWidth: parsed.diffPanelWidth,
+        });
       }
     }
+    layout = sanitizeLayout(layouts["__default"] ?? DEFAULT_LAYOUT);
   } catch {
     /* first run */
   }
@@ -294,9 +379,7 @@ export function initPrefs() {
     resolved,
     appearance,
     diffLayout,
-    sidebarCollapsed,
-    diffPanelVisible,
-    diffPanelWidth,
+    ...layout,
   });
 
   if (typeof window !== "undefined") {

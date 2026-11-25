@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tooltip";
 import { FileHistoryDialog } from "@/components/FileHistoryDialog";
 import { DiffRow as RowView, HunkRows, parsePatch } from "@/components/diff-shared";
-import { DiffLayoutToggle } from "@/components/DiffLayoutToggle";
+import { DiffToolbar } from "@/components/DiffToolbar";
 import { usePrefs } from "@/lib/prefs";
 import { BlameDialog } from "@/components/BlameDialog";
 
@@ -22,6 +22,7 @@ function DiffViewBase() {
   const busy = useStore((s) => s.busy);
   const { t } = useI18n();
   const layout = usePrefs((s) => s.diffLayout);
+  const wrapCode = usePrefs((s) => s.wrapCode);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [blameOpen, setBlameOpen] = useState(false);
 
@@ -52,7 +53,7 @@ function DiffViewBase() {
   };
 
   return (
-    <aside className="flex min-w-0 flex-col bg-panel/40">
+    <aside className="flex h-full min-h-0 min-w-0 flex-col bg-panel/40">
       <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border px-4">
         <FileDiff className="size-3.5 text-muted-foreground" />
         <span dir="ltr" className="truncate text-start font-mono text-[11.5px] text-foreground/90">
@@ -64,7 +65,7 @@ function DiffViewBase() {
           </span>
         ) : null}
         <span className="ms-auto" />
-        <DiffLayoutToggle />
+        <DiffToolbar />
         {diff && !diff.binary ? (
           <span className="flex shrink-0 items-center gap-2 font-mono text-[11px]">
             <span className="text-add">+{diff.additions}</span>
@@ -130,7 +131,7 @@ function DiffViewBase() {
         ) : parsed ? (
           <div className="py-2 font-mono text-[12.5px]">
             {parsed.headerRows.map((row, i) => (
-              <RowView key={`h${i}`} row={row} />
+              <RowView key={`h${i}`} row={row} wrap={wrapCode} />
             ))}
 
             {visibleHunks.map((hunk, i) => (
@@ -138,6 +139,7 @@ function DiffViewBase() {
                 key={`k${i}`}
                 hunk={hunk}
                 layout={layout}
+                wrap={wrapCode}
                 action={
                   canHunk ? (
                     <Tip label={reverse ? t("diff.unstageHunk") : t("diff.stageHunk")}>

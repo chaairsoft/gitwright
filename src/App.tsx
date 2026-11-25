@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { usePrefs } from "@/lib/prefs";
-import { SplitHandle } from "@/components/SplitHandle";
+import { SidebarHandle, SplitHandle } from "@/components/SplitHandle";
+import { ShortcutsDialog } from "@/components/ShortcutsDialog";
 import {
   GitBranch,
   GitCommitHorizontal,
@@ -63,6 +64,7 @@ export default function App() {
   const [tab, setTab] = useState<TabKey>("changes");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [setupStep, setSetupStep] = useState(0);
   const openSettings = useCallback(() => setSettingsOpen(true), []);
   const restartSetup = useCallback(() => {
@@ -101,6 +103,14 @@ export default function App() {
         const prefs = usePrefs.getState();
         prefs.setSidebarCollapsed(!prefs.sidebarCollapsed);
       }
+      if ((e.metaKey || e.ctrlKey) && e.key === "/") {
+        e.preventDefault();
+        setShortcutsOpen((value) => !value);
+      }
+      if (e.key === "Escape") {
+        const prefs = usePrefs.getState();
+        if (prefs.diffFullscreen) prefs.setDiffFullscreen(false);
+      }
       if ((e.metaKey || e.ctrlKey) && e.key === "\\") {
         e.preventDefault();
         const prefs = usePrefs.getState();
@@ -134,9 +144,26 @@ export default function App() {
   const diffPanelWidth = usePrefs((s) => s.diffPanelWidth);
   const setDiffPanelVisible = usePrefs((s) => s.setDiffPanelVisible);
   const setDiffPanelWidth = usePrefs((s) => s.setDiffPanelWidth);
+  const sidebarWidth = usePrefs((s) => s.sidebarWidth);
+  const updateLayout = usePrefs((s) => s.updateLayout);
+  const diffFullscreen = usePrefs((s) => s.diffFullscreen);
+  const setDiffFullscreen = usePrefs((s) => s.setDiffFullscreen);
+  const applyLayoutForRepo = usePrefs((s) => s.applyLayoutForRepo);
   const splitRef = useRef<HTMLDivElement>(null);
   const panelSupported = tab === "changes" || tab === "history";
-  const showPanel = panelSupported && diffPanelVisible;
+  const fullscreen = panelSupported && diffFullscreen;
+  const showPanel = panelSupported && (diffPanelVisible || fullscreen);
+  const repoRoot = state?.summary.root ?? null;
+
+  // Layout is remembered per repository.
+  useEffect(() => {
+    applyLayoutForRepo(repoRoot);
+  }, [repoRoot, applyLayoutForRepo]);
+
+  // Leaving the tabs that own the panel exits full screen.
+  useEffect(() => {
+    if (!panelSupported && usePrefs.getState().diffFullscreen) setDiffFullscreen(false);
+  }, [panelSupported, setDiffFullscreen]);
 
   if (!booted) {
     return (
@@ -148,7 +175,16 @@ export default function App() {
 
   return (
     <div className="flex h-full overflow-hidden bg-background">
-      {!sidebarCollapsed ? <Sidebar onOpenSettings={openSettings} /> : null}
+      {!sidebarCollapsed && !fullscreen ? (
+        <>
+          <Sidebar onOpenSettings={openSettings} />
+          <SidebarHandle
+            width={sidebarWidth}
+            onChange={(width) => updateLayout({ sidebarWidth: width }, false)}
+            onCommit={() => updateLayout({ sidebarWidth: usePrefs.getState().sidebarWidth })}
+          />
+        </>
+      ) : null}
 
       <main className="flex min-w-0 flex-1 flex-col">
         <Header />
@@ -157,6 +193,7 @@ export default function App() {
           <EmptyState />
         ) : (
           <div className="flex min-h-0 flex-1" ref={splitRef}>
+            {!fullscreen ? (
             <section
               className={
                 "flex min-w-0 flex-1 flex-col" + (showPanel ? "" : " border-e border-border")
@@ -227,18 +264,21 @@ export default function App() {
 
               {tab === "changes" ? <CommitComposer /> : null}
             </section>
+            ) : null}
 
             {showPanel ? (
               <>
-                <SplitHandle
+                {!fullscreen ? <SplitHandle
                   container={splitRef}
                   width={diffPanelWidth}
                   onChange={(width) => setDiffPanelWidth(width, false)}
                   onCommit={() => setDiffPanelWidth(usePrefs.getState().diffPanelWidth, true)}
-                />
+                /> : null}
                 <div
-                  className="hidden min-w-[320px] flex-col md:flex"
-                  style={{ width: `${diffPanelWidth}%` }}
+                  className={
+                    "hidden flex-col md:flex " + (fullscreen ? "min-w-0 flex-1" : "min-w-[320px]")
+                  }
+                  style={{ width: fullscreen ? "100%" : `${diffPanelWidth}%` }}
                 >
                   {tab === "history" && selectedCommit ? <CommitDetailsPanel /> : <DiffView />}
                 </div>
@@ -248,6 +288,7 @@ export default function App() {
         )}
       </main>
 
+      <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
       <SettingsDialog
         open={settingsOpen}
         onOpenChange={setSettingsOpen}

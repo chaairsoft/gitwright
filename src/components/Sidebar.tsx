@@ -4,6 +4,7 @@ import {
   Archive,
   ArrowUp,
   Check,
+  ChevronRight,
   ChevronDown,
   FolderGit2,
   GitBranch,
@@ -15,6 +16,7 @@ import {
 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useI18n } from "@/lib/i18n";
+import { usePrefs } from "@/lib/prefs";
 import { cn } from "@/lib/utils";
 import type { StashEntry } from "@/lib/types";
 import { Button } from "@/components/ui/button";
@@ -64,6 +66,10 @@ function SidebarBase({ onOpenSettings }: { onOpenSettings: () => void }) {
   const stashPop = useStore((s) => s.stashPop);
   const stashDrop = useStore((s) => s.stashDrop);
   const dirtyCount = useStore((s) => s.state?.files.length ?? 0);
+  const sidebarWidth = usePrefs((s) => s.sidebarWidth);
+  const branchOpen = usePrefs((s) => s.branchSectionOpen);
+  const stashOpen = usePrefs((s) => s.stashSectionOpen);
+  const updateLayout = usePrefs((s) => s.updateLayout);
 
   const branches = useMemo(() => {
     const list = state?.branches ?? [];
@@ -77,7 +83,10 @@ function SidebarBase({ onOpenSettings }: { onOpenSettings: () => void }) {
   };
 
   return (
-    <aside className="flex w-60 shrink-0 flex-col border-e border-border bg-panel">
+    <aside
+      className="flex shrink-0 flex-col border-e border-border bg-panel"
+      style={{ width: sidebarWidth }}
+    >
       <div className="flex h-11 items-center gap-2 px-3">
         <div className="grid size-6 place-items-center rounded-md bg-primary/15 ring-1 ring-primary/30">
           <GitBranch className="size-3.5 text-primary" />
@@ -137,6 +146,16 @@ function SidebarBase({ onOpenSettings }: { onOpenSettings: () => void }) {
       </div>
 
       <div className="flex items-center gap-1 px-3 pb-1.5 pt-1">
+        <button
+          onClick={() => updateLayout({ branchSectionOpen: !branchOpen })}
+          aria-expanded={branchOpen}
+          aria-label={t("sidebar.branches")}
+          className="rounded p-0.5 text-muted-foreground hover:text-foreground"
+        >
+          <ChevronRight
+            className={cn("size-3 transition-transform", branchOpen && "rotate-90")}
+          />
+        </button>
         <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
           {t("sidebar.branches")}
         </span>
@@ -156,6 +175,7 @@ function SidebarBase({ onOpenSettings }: { onOpenSettings: () => void }) {
         </Tip>
       </div>
 
+      {branchOpen ? (
       <div className="px-2 pb-1">
         <div className="relative">
           <Search className="pointer-events-none absolute start-2 top-1/2 size-3 -translate-y-1/2 text-muted-foreground/60" />
@@ -168,7 +188,15 @@ function SidebarBase({ onOpenSettings }: { onOpenSettings: () => void }) {
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+      ) : null}
+
+      <div
+        className={cn(
+          "overflow-y-auto px-2 pb-2",
+          branchOpen ? "min-h-0 flex-1" : "min-h-0 flex-1",
+        )}
+        hidden={!branchOpen}
+      >
         {branches.map((branch) => (
           <div
             key={branch.name}
@@ -211,6 +239,16 @@ function SidebarBase({ onOpenSettings }: { onOpenSettings: () => void }) {
 
       <div className="border-t border-border px-2 py-1.5">
         <div className="flex items-center gap-1 px-1 pb-1">
+          <button
+            onClick={() => updateLayout({ stashSectionOpen: !stashOpen })}
+            aria-expanded={stashOpen}
+            aria-label={t("sidebar.stashes")}
+            className="rounded p-0.5 text-muted-foreground hover:text-foreground"
+          >
+            <ChevronRight
+              className={cn("size-3 transition-transform", stashOpen && "rotate-90")}
+            />
+          </button>
           <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
             {t("sidebar.stashes")}
           </span>
@@ -227,7 +265,7 @@ function SidebarBase({ onOpenSettings }: { onOpenSettings: () => void }) {
             </Button>
           </Tip>
         </div>
-        <div className="max-h-32 overflow-y-auto">
+        <div className="max-h-32 overflow-y-auto" hidden={!stashOpen}>
           {stashes.length === 0 ? (
             <p className="px-1 py-1 text-[10.5px] text-muted-foreground/60">
               {t("sidebar.noStashes")}

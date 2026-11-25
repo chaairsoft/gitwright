@@ -88,11 +88,14 @@ export function parsePatch(patch: string): ParsedPatch {
   return { headerRaw: header.join("\n"), headerRows, hunks };
 }
 
-export function DiffRow({ row }: { row: Row }) {
+export function DiffRow({ row, wrap = false }: { row: Row; wrap?: boolean }) {
   return (
     <div
       className={cn(
-        "grid min-w-full w-max grid-cols-[2.75rem_2.75rem_auto] leading-[1.6]",
+        "leading-[1.6]",
+        wrap
+          ? "grid w-full grid-cols-[2.75rem_2.75rem_minmax(0,1fr)]"
+          : "grid min-w-full w-max grid-cols-[2.75rem_2.75rem_auto]",
         row.kind === "add" && "diff-add",
         row.kind === "del" && "diff-del",
         row.kind === "hunk" && "diff-hunk",
@@ -108,7 +111,8 @@ export function DiffRow({ row }: { row: Row }) {
       <span
         dir="ltr"
         className={cn(
-          "whitespace-pre px-3 text-start",
+          "px-3 text-start",
+          wrap ? "whitespace-pre-wrap break-all" : "whitespace-pre",
           row.kind === "add" && "text-add/90",
           row.kind === "del" && "text-del/90",
           (row.kind === "ctx" || row.kind === "meta") && "text-foreground/75",
@@ -188,10 +192,12 @@ function SplitCell({ row, side }: { row: Row | null; side: "left" | "right" }) {
 export function HunkRows({
   hunk,
   layout,
+  wrap = false,
   action,
 }: {
   hunk: HunkBlock;
   layout: DiffLayout;
+  wrap?: boolean;
   action?: ReactNode;
 }) {
   const header = (
@@ -208,7 +214,7 @@ export function HunkRows({
       <div className="group/hunk">
         {header}
         {hunk.rows.slice(1).map((row, i) => (
-          <DiffRow key={i} row={row} />
+          <DiffRow key={i} row={row} wrap={wrap} />
         ))}
       </div>
     );
