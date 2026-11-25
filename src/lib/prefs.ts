@@ -9,12 +9,37 @@ export type Lang = "en" | "ar";
 export type Numerals = "latin" | "arabic";
 export type DiffLayout = "unified" | "split";
 
-const THEME_KEY = "myworkflow.theme";
-const LANG_KEY = "myworkflow.lang";
-const APPEARANCE_KEY = "myworkflow.appearance.v1";
-const LAYOUT_KEY = "myworkflow.difflayout.v1";
-const LAYOUTS_KEY = "myworkflow.layouts.v1";
-const LEGACY_PANELS_KEY = "myworkflow.panels.v1";
+const PREFIX = "gitwright.";
+const LEGACY_PREFIX = "myworkflow.";
+const THEME_KEY = `${PREFIX}theme`;
+const LANG_KEY = `${PREFIX}lang`;
+const APPEARANCE_KEY = `${PREFIX}appearance.v1`;
+const LAYOUT_KEY = `${PREFIX}difflayout.v1`;
+const LAYOUTS_KEY = `${PREFIX}layouts.v1`;
+const LEGACY_PANELS_KEY = `${LEGACY_PREFIX}panels.v1`;
+
+const KEY_MIGRATIONS: [string, string][] = [
+  [`${LEGACY_PREFIX}theme`, THEME_KEY],
+  [`${LEGACY_PREFIX}lang`, LANG_KEY],
+  [`${LEGACY_PREFIX}appearance.v1`, APPEARANCE_KEY],
+  [`${LEGACY_PREFIX}difflayout.v1`, LAYOUT_KEY],
+  [`${LEGACY_PREFIX}layouts.v1`, LAYOUTS_KEY],
+  [`${LEGACY_PREFIX}panels.v1`, LEGACY_PANELS_KEY],
+];
+
+/** Copies preferences from the pre-rename keys once. */
+function migrateLegacyPrefs() {
+  try {
+    for (const [oldKey, newKey] of KEY_MIGRATIONS) {
+      const value = localStorage.getItem(oldKey);
+      if (value !== null && localStorage.getItem(newKey) === null) {
+        localStorage.setItem(newKey, value);
+      }
+    }
+  } catch {
+    /* private mode */
+  }
+}
 
 /** Kept in sync with --background in index.css. */
 const BACKGROUND: Record<ResolvedTheme, string> = {
@@ -325,6 +350,8 @@ export const usePrefs = create<PrefsState>((set, get) => ({
 
 /** Applies stored preferences before the first render. */
 export function initPrefs() {
+  migrateLegacyPrefs();
+
   let theme: Theme = "dark";
   let lang: Lang = "en";
   let appearance = DEFAULT_APPEARANCE;
@@ -392,4 +419,44 @@ export function initPrefs() {
         usePrefs.setState({ resolved: next });
       });
   }
+}
+
+/**
+ * Clears theme/language/palette/font/layout preferences and restores defaults.
+ * The onboarding flag and the Rust-side settings are intentionally kept.
+ */
+export function resetUiPreferences() {
+  try {
+    const doomed: string[] = [];
+    for (let index = 0; index < localStorage.length; index += 1) {
+      const key = localStorage.key(index);
+      if (
+        key &&
+        (key.startsWith(PREFIX) || key.startsWith(LEGACY_PREFIX)) &&
+        !key.includes("onboarding")
+      ) {
+        doomed.push(key);
+      }
+    }
+    for (const key of doomed) localStorage.removeItem(key);
+  } catch {
+    /* private mode */
+  }
+
+  layouts = {};
+  repoKey = "__default";
+
+  const resolved = resolveTheme("dark");
+  paint(resolved);
+  applyLang("en");
+  applyAll(DEFAULT_APPEARANCE, "en");
+  usePrefs.setState({
+    theme: "dark",
+    resolved,
+    lang: "en",
+    appearance: DEFAULT_APPEARANCE,
+    diffLayout: "unified",
+    ...DEFAULT_LAYOUT,
+    diffFullscreen: false,
+  });
 }

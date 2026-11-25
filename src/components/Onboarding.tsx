@@ -126,7 +126,7 @@ export function Onboarding({
           <div className="grid size-7 place-items-center rounded-lg bg-primary/15 ring-1 ring-primary/30">
             <GitBranch className="size-4 text-primary" />
           </div>
-          <span className="text-[13px] font-semibold tracking-tight">myworkflow</span>
+          <span className="text-[13px] font-semibold tracking-tight">Gitwright</span>
           <span className="ms-auto text-[10px] text-muted-foreground">
             {t("onb.step", { current: step + 1, total: TOTAL })}
           </span>

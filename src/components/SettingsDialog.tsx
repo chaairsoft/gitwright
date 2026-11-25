@@ -9,6 +9,7 @@ import {
   Moon,
   Palette,
   PlugZap,
+  RotateCcw,
   ScrollText,
   Sparkles,
   Sun,
@@ -18,7 +19,7 @@ import { useStore } from "@/lib/store";
 import { api, errorText } from "@/lib/ipc";
 import type { AuditEntry, DiagnosticsInfo, Settings } from "@/lib/types";
 import { useI18n, type MessageKey } from "@/lib/i18n";
-import { usePrefs, type Theme } from "@/lib/prefs";
+import { resetUiPreferences, usePrefs, type Theme } from "@/lib/prefs";
 import { ACCENTS, NEUTRALS } from "@/lib/palettes";
 import { ARABIC_FONTS, LATIN_FONTS, MONO_FONTS, type FontOption } from "@/lib/fonts";
 import { contrastRatio, normalizeHex } from "@/lib/color";
@@ -208,6 +209,7 @@ function SettingsDialogBase({
   const [protectMain, setProtectMain] = useState(true);
   const [testing, setTesting] = useState(false);
 
+  const [confirmReset, setConfirmReset] = useState(false);
   const [audits, setAudits] = useState<AuditEntry[]>([]);
   const [auditsLoading, setAuditsLoading] = useState(false);
   const [diagnostics, setDiagnostics] = useState<DiagnosticsInfo | null>(null);
@@ -309,7 +311,7 @@ function SettingsDialogBase({
   const copyDiagnostics = async () => {
     if (!diagnostics) return;
     const text = [
-      `myworkflow ${diagnostics.app}`,
+      `Gitwright ${diagnostics.app}`,
       `git: ${diagnostics.git}`,
       `gh: ${diagnostics.gh}`,
       `system: ${diagnostics.os} (${diagnostics.arch})`,
@@ -346,7 +348,7 @@ function SettingsDialogBase({
               <div className="grid size-6 place-items-center rounded-md bg-primary/15 ring-1 ring-primary/30">
                 <PlugZap className="size-3.5 text-primary" />
               </div>
-              <span className="text-[12.5px] font-semibold tracking-tight">myworkflow</span>
+              <span className="text-[12.5px] font-semibold tracking-tight">Gitwright</span>
             </div>
 
             <NavItem
@@ -589,10 +591,49 @@ function SettingsDialogBase({
                     </Button>
                   ) : null}
 
+                  <div className="col-span-2">
+                    {confirmReset ? (
+                      <div className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2">
+                        <p className="text-[11px] leading-relaxed text-destructive">
+                          {t("settings.resetUiBody")}
+                        </p>
+                        <div className="mt-2 flex justify-end gap-1.5">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setConfirmReset(false)}
+                          >
+                            {t("common.cancel")}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            onClick={() => {
+                              toast("success", t("settings.resetDone"));
+                              resetUiPreferences();
+                              setConfirmReset(false);
+                            }}
+                          >
+                            {t("settings.resetUiConfirm")}
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <Button
+                        variant="outline"
+                        className="w-full justify-start gap-2"
+                        onClick={() => setConfirmReset(true)}
+                      >
+                        <RotateCcw className="size-3.5" />
+                        {t("settings.resetUi")}
+                      </Button>
+                    )}
+                  </div>
+
                   <Section title={t("settings.diagnostics")} className="col-span-2">
                     <div className="grid grid-cols-2 gap-x-6 gap-y-1 rounded-md border border-border bg-background/40 px-3 py-2">
                       {[
-                        ["myworkflow", diagnostics?.app ?? "—"],
+                        ["Gitwright", diagnostics?.app ?? "—"],
                         ["git", diagnostics?.git ?? "—"],
                         ["gh", diagnostics?.gh ?? "—"],
                         [

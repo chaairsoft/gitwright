@@ -29,7 +29,7 @@ function EmptyStateBase() {
       </div>
 
       <div className="max-w-sm text-center">
-        <h1 className="text-lg font-semibold tracking-tight">myworkflow</h1>
+        <h1 className="text-lg font-semibold tracking-tight">Gitwright</h1>
         <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted-foreground">
           {t("empty.tagline")}
         </p>

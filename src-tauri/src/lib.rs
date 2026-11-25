@@ -810,5 +810,5 @@ pub fn run() {
             audit_tail
         ])
         .run(tauri::generate_context!())
-        .expect("error while running myworkflow");
+        .expect("error while running Gitwright");
 }

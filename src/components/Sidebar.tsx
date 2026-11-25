@@ -94,7 +94,7 @@ function SidebarBase({ onOpenSettings }: { onOpenSettings: () => void }) {
         <div className="grid size-6 place-items-center rounded-md bg-primary/15 ring-1 ring-primary/30">
           <GitBranch className="size-3.5 text-primary" />
         </div>
-        <span className="text-[13px] font-semibold tracking-tight">myworkflow</span>
+        <span className="text-[13px] font-semibold tracking-tight">Gitwright</span>
         <Tip label={t("sidebar.settings")}>
           <Button
             variant="ghost"

@@ -956,7 +956,7 @@ pub async fn stash_push(root: &str, message: Option<String>) -> GResult<RepoStat
     }
     let text = message.unwrap_or_default().trim().to_string();
     let text = if text.is_empty() {
-        "myworkflow stash".to_string()
+        "gitwright stash".to_string()
     } else {
         text
     };
@@ -1527,11 +1527,13 @@ pub async fn search_commits(root: &str, query: &str, limit: usize) -> GResult<Ve
 
 /// Project-specific rules the model should follow, e.g. commit conventions.
 pub fn read_repo_rules(root: &str) -> String {
-    let path = Path::new(root).join(".myworkflow").join("rules.md");
-    match std::fs::read_to_string(path) {
-        Ok(text) => text.chars().take(4000).collect(),
-        Err(_) => String::new(),
+    let root = Path::new(root);
+    for dir in [".gitwright", ".myworkflow"] {
+        if let Ok(text) = std::fs::read_to_string(root.join(dir).join("rules.md")) {
+            return text.chars().take(4000).collect();
+        }
     }
+    String::new()
 }
 
 
@@ -1857,6 +1859,8 @@ const CLONE_TIMEOUT: Duration = Duration::from_secs(1800);
 /// Progress callback for long-running commands (clone).
 pub type ProgressSink = Arc<dyn Fn(String) + Send + Sync>;
 
+/// Convenience wrapper used by tests (the command streams progress instead).
+#[allow(dead_code)]
 pub async fn clone_repo(
     url: &str,
     destination: &str,

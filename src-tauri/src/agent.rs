@@ -131,7 +131,7 @@ fn rules_block(root: &str) -> String {
     if rules.trim().is_empty() {
         String::new()
     } else {
-        format!("\n\nProject rules (from .myworkflow/rules.md):\n{rules}")
+        format!("\n\nProject rules (from .gitwright/rules.md):\n{rules}")
     }
 }
 

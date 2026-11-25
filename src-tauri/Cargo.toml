@@ -1,12 +1,12 @@
 [package]
-name = "myworkflow"
+name = "gitwright"
 version = "0.1.0"
 description = "Agent-first git workflow desktop app"
-authors = ["myworkflow"]
+authors = ["gitwright"]
 edition = "2021"
 
 [lib]
-name = "myworkflow_lib"
+name = "gitwright_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
