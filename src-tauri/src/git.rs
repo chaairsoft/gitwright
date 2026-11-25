@@ -9,7 +9,10 @@
 use serde::Serialize;
 use std::path::{Component, Path};
 use std::process::Stdio;
-use std::time::Duration;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+use tokio::io::AsyncReadExt;
 use tokio::process::Command;
 
 const CMD_TIMEOUT: Duration = Duration::from_secs(180);
@@ -1823,10 +1826,37 @@ pub async fn commit_file_diff(root: &str, oid: &str, path: &str) -> GResult<Diff
 
 const CLONE_TIMEOUT: Duration = Duration::from_secs(1800);
 
+/// Progress callback for long-running commands (clone).
+pub type ProgressSink = Arc<dyn Fn(String) + Send + Sync>;
+
 pub async fn clone_repo(
     url: &str,
     destination: &str,
     depth: Option<u32>,
+) -> GResult<RepoState> {
+    clone_repo_stream(
+        url,
+        destination,
+        depth,
+        Arc::new(|_| {}),
+        Arc::new(AtomicBool::new(false)),
+    )
+    .await
+}
+
+fn cleanup_failed_destination(destination: &str, existed: bool) {
+    if !existed {
+        let _ = std::fs::remove_dir_all(destination);
+    }
+}
+
+/// Clones with live stderr progress and cooperative cancellation.
+pub async fn clone_repo_stream(
+    url: &str,
+    destination: &str,
+    depth: Option<u32>,
+    on_progress: ProgressSink,
+    cancel: Arc<AtomicBool>,
 ) -> GResult<RepoState> {
     validate_remote_url(url)?;
 
@@ -1839,7 +1869,8 @@ pub async fn clone_repo(
         return msg("choose an absolute destination path");
     }
 
-    if dest.exists() {
+    let dest_existed = dest.exists();
+    if dest_existed {
         if !dest.is_dir() {
             return msg("the destination already exists and is not a folder");
         }
@@ -1869,18 +1900,101 @@ pub async fn clone_repo(
     args.push(url.trim().to_string());
     args.push(destination.to_string());
 
-    let refs: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
-    let out = run_raw_timeout(&parent, &refs, CLONE_TIMEOUT).await?;
-    if out.code != 0 {
-        let detail = if out.stderr.trim().is_empty() {
-            out.stdout.trim()
-        } else {
-            out.stderr.trim()
-        };
+    let mut cmd = Command::new("git");
+    cmd.arg("-C")
+        .arg(&parent)
+        .args(&args)
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .env("GIT_PROGRESS_DELAY", "0")
+        .env("LC_ALL", "C")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped());
+
+    let mut child = match cmd.spawn() {
+        Ok(child) => child,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            return msg("`git` was not found on PATH. Install Git and restart the app.")
+        }
+        Err(e) => return Err(GitError::Failed(format!("could not spawn git: {e}"))),
+    };
+
+    let stderr = child
+        .stderr
+        .take()
+        .ok_or_else(|| GitError::Failed("could not read git output".into()))?;
+
+    // git writes progress with \r, not \n; split on both and forward as lines.
+    let sink = on_progress.clone();
+    let reader = tokio::spawn(async move {
+        let mut stderr = stderr;
+        let mut buf = [0u8; 4096];
+        let mut pending = String::new();
+        let mut tail: Vec<String> = Vec::new();
+
+        loop {
+            let read = match stderr.read(&mut buf).await {
+                Ok(0) => break,
+                Ok(n) => n,
+                Err(_) => break,
+            };
+            pending.push_str(&String::from_utf8_lossy(&buf[..read]));
+
+            while let Some(index) = pending.find(['\r', '\n']) {
+                let line = pending[..index].trim().to_string();
+                pending.drain(..=index);
+                if line.is_empty() {
+                    continue;
+                }
+                tail.push(line.clone());
+                if tail.len() > 20 {
+                    tail.remove(0);
+                }
+                let _ = sink(line);
+            }
+        }
+
+        let rest = pending.trim().to_string();
+        if !rest.is_empty() {
+            tail.push(rest.clone());
+            let _ = sink(rest);
+        }
+        tail
+    });
+
+    let started = Instant::now();
+    let status = loop {
+        if cancel.load(Ordering::SeqCst) {
+            let _ = child.kill().await;
+            let _ = reader.await;
+            cleanup_failed_destination(destination, dest_existed);
+            return msg("clone cancelled");
+        }
+        if started.elapsed() > CLONE_TIMEOUT {
+            let _ = child.kill().await;
+            let _ = reader.await;
+            cleanup_failed_destination(destination, dest_existed);
+            return msg("clone timed out");
+        }
+        match child.try_wait() {
+            Ok(Some(status)) => break status,
+            Ok(None) => tokio::time::sleep(Duration::from_millis(120)).await,
+            Err(e) => {
+                let _ = reader.await;
+                cleanup_failed_destination(destination, dest_existed);
+                return Err(GitError::Failed(format!("could not wait for git: {e}")));
+            }
+        }
+    };
+
+    let tail = reader.await.unwrap_or_default();
+    if !status.success() {
+        cleanup_failed_destination(destination, dest_existed);
+        let detail = tail.last().cloned().unwrap_or_default();
         return Err(GitError::Failed(if detail.is_empty() {
             "git clone failed".to_string()
         } else {
-            detail.to_string()
+            detail
         }));
     }
 
@@ -2051,6 +2165,57 @@ mod tests_clone {
         assert!(dest.join("a.txt").exists());
         assert_eq!(st.summary.name, "cloned");
         assert_eq!(st.commits.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn streams_clone_progress() {
+        let src = source_repo();
+        let dest_parent = tempfile::tempdir().unwrap();
+        let dest = dest_parent.path().join("streamed");
+        let lines: Arc<std::sync::Mutex<Vec<String>>> =
+            Arc::new(std::sync::Mutex::new(Vec::new()));
+        let sink_lines = lines.clone();
+        let sink: ProgressSink = Arc::new(move |line| {
+            sink_lines.lock().unwrap().push(line);
+        });
+
+        clone_repo_stream(
+            src.path().to_str().unwrap(),
+            dest.to_str().unwrap(),
+            None,
+            sink,
+            Arc::new(AtomicBool::new(false)),
+        )
+        .await
+        .unwrap();
+
+        let captured = lines.lock().unwrap().clone();
+        assert!(
+            captured.iter().any(|l| l.to_lowercase().contains("cloning")),
+            "expected a cloning line, got {:?}",
+            captured
+        );
+    }
+
+    #[tokio::test]
+    async fn cancel_stops_the_clone_and_cleans_up() {
+        let src = source_repo();
+        let dest_parent = tempfile::tempdir().unwrap();
+        let dest = dest_parent.path().join("cancelled");
+
+        let err = clone_repo_stream(
+            src.path().to_str().unwrap(),
+            dest.to_str().unwrap(),
+            None,
+            Arc::new(|_| {}),
+            Arc::new(AtomicBool::new(true)),
+        )
+        .await
+        .unwrap_err()
+        .to_string();
+
+        assert!(err.contains("cancelled"), "unexpected: {err}");
+        assert!(!dest.exists(), "partial clone directory should be removed");
     }
 
     #[tokio::test]

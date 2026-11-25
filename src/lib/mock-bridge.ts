@@ -222,6 +222,7 @@ export function installMockBridge() {
     },
     open_repo: () => buildState(),
     clone_repo: () => buildState(),
+    cancel_clone: () => null,
     refresh: () => buildState(),
     file_diff: (args) => {
       const path = String(args.file);

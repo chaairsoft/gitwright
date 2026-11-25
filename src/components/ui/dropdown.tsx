@@ -14,7 +14,7 @@ const DropdownContent = React.forwardRef<
       ref={ref}
       sideOffset={sideOffset}
       className={cn(
-        "z-50 min-w-56 overflow-hidden rounded-lg border border-border bg-card p-1 shadow-xl shadow-black/40 data-[state=open]:animate-fade-in",
+        "z-50 min-w-56 overflow-hidden rounded-lg border border-border bg-card p-1 shadow-xl shadow-black/40 ",
         className,
       )}
       {...props}

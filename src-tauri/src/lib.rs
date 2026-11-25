@@ -6,6 +6,9 @@ mod remote;
 mod settings;
 
 use serde::Serialize;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager};
 
 use agent::{ChatTurn, Plan, PlanResult, PlannedStep, PrDraft};
@@ -50,26 +53,53 @@ async fn open_repo(app: AppHandle, path: String) -> Result<RepoState, String> {
     Ok(state)
 }
 
+/// Cancellation flag for the clone that is currently running, if any.
+#[derive(Default)]
+struct CloneControl(std::sync::Mutex<Option<Arc<AtomicBool>>>);
+
 #[tauri::command]
 async fn clone_repo(
     app: AppHandle,
+    control: tauri::State<'_, CloneControl>,
     url: String,
     destination: String,
     depth: Option<u32>,
+    on_progress: Channel<String>,
 ) -> Result<RepoState, String> {
+    let cancel = Arc::new(AtomicBool::new(false));
+    if let Ok(mut slot) = control.0.lock() {
+        *slot = Some(cancel.clone());
+    }
+
     let detail = serde_json::json!({
         "url": &url,
         "destination": &destination,
         "depth": depth
     });
-    let result = audit(
-        &app,
-        "clone_repo",
-        detail,
-        git::clone_repo(&url, &destination, depth).await.map_err(e),
-    )?;
+    let sink: git::ProgressSink = Arc::new(move |line| {
+        let _ = on_progress.send(line);
+    });
+
+    let result = git::clone_repo_stream(&url, &destination, depth, sink, cancel)
+        .await
+        .map_err(e);
+
+    if let Ok(mut slot) = control.0.lock() {
+        *slot = None;
+    }
+
+    let result = audit(&app, "clone_repo", detail, result)?;
     let _ = settings::touch_recent(&app, &result.summary.root);
     Ok(result)
+}
+
+#[tauri::command]
+fn cancel_clone(control: tauri::State<'_, CloneControl>) {
+    if let Ok(slot) = control.0.lock() {
+        if let Some(flag) = slot.as_ref() {
+            flag.store(true, Ordering::SeqCst);
+        }
+    }
 }
 
 #[tauri::command]
@@ -692,6 +722,7 @@ async fn search_commits(
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .manage(CloneControl::default())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             // Safety net: if the webview never reports ready (JS error, crash),
@@ -711,6 +742,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             open_repo,
             clone_repo,
+            cancel_clone,
             refresh,
             file_diff,
             stage,
