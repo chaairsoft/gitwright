@@ -10,36 +10,11 @@ export type Numerals = "latin" | "arabic";
 export type DiffLayout = "unified" | "split";
 
 const PREFIX = "gitwright.";
-const LEGACY_PREFIX = "myworkflow.";
 const THEME_KEY = `${PREFIX}theme`;
 const LANG_KEY = `${PREFIX}lang`;
 const APPEARANCE_KEY = `${PREFIX}appearance.v1`;
 const LAYOUT_KEY = `${PREFIX}difflayout.v1`;
 const LAYOUTS_KEY = `${PREFIX}layouts.v1`;
-const LEGACY_PANELS_KEY = `${LEGACY_PREFIX}panels.v1`;
-
-const KEY_MIGRATIONS: [string, string][] = [
-  [`${LEGACY_PREFIX}theme`, THEME_KEY],
-  [`${LEGACY_PREFIX}lang`, LANG_KEY],
-  [`${LEGACY_PREFIX}appearance.v1`, APPEARANCE_KEY],
-  [`${LEGACY_PREFIX}difflayout.v1`, LAYOUT_KEY],
-  [`${LEGACY_PREFIX}layouts.v1`, LAYOUTS_KEY],
-  [`${LEGACY_PREFIX}panels.v1`, LEGACY_PANELS_KEY],
-];
-
-/** Copies preferences from the pre-rename keys once. */
-function migrateLegacyPrefs() {
-  try {
-    for (const [oldKey, newKey] of KEY_MIGRATIONS) {
-      const value = localStorage.getItem(oldKey);
-      if (value !== null && localStorage.getItem(newKey) === null) {
-        localStorage.setItem(newKey, value);
-      }
-    }
-  } catch {
-    /* private mode */
-  }
-}
 
 /** Kept in sync with --background in index.css. */
 const BACKGROUND: Record<ResolvedTheme, string> = {
@@ -350,8 +325,6 @@ export const usePrefs = create<PrefsState>((set, get) => ({
 
 /** Applies stored preferences before the first render. */
 export function initPrefs() {
-  migrateLegacyPrefs();
-
   let theme: Theme = "dark";
   let lang: Lang = "en";
   let appearance = DEFAULT_APPEARANCE;
@@ -375,21 +348,6 @@ export function initPrefs() {
     const storedLayouts = localStorage.getItem(LAYOUTS_KEY);
     if (storedLayouts) {
       layouts = JSON.parse(storedLayouts) as Record<string, LayoutSnapshot>;
-    } else {
-      // Migrate the previous single-layout key.
-      const legacy = localStorage.getItem(LEGACY_PANELS_KEY);
-      if (legacy) {
-        const parsed = JSON.parse(legacy) as {
-          sidebarCollapsed?: boolean;
-          diffPanelVisible?: boolean;
-          diffPanelWidth?: number;
-        };
-        layouts["__default"] = sanitizeLayout({
-          sidebarCollapsed: parsed.sidebarCollapsed === true,
-          diffPanelVisible: parsed.diffPanelVisible !== false,
-          diffPanelWidth: parsed.diffPanelWidth,
-        });
-      }
     }
     layout = sanitizeLayout(layouts["__default"] ?? DEFAULT_LAYOUT);
   } catch {
@@ -432,7 +390,7 @@ export function resetUiPreferences() {
       const key = localStorage.key(index);
       if (
         key &&
-        (key.startsWith(PREFIX) || key.startsWith(LEGACY_PREFIX)) &&
+        key.startsWith(PREFIX) &&
         !key.includes("onboarding")
       ) {
         doomed.push(key);

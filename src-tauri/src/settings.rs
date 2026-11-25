@@ -87,32 +87,7 @@ fn config_dir(app: &AppHandle) -> Result<PathBuf, String> {
         .app_config_dir()
         .map_err(|e| format!("could not resolve config dir: {e}"))?;
     std::fs::create_dir_all(&dir).map_err(|e| format!("could not create config dir: {e}"))?;
-    migrate_legacy_config_dir(&dir);
     Ok(dir)
-}
-
-/// The app was renamed (myworkflow -> Gitwright); carry the previous settings,
-/// credentials and audit log over once, without overwriting anything.
-fn migrate_legacy_config_dir(dir: &std::path::Path) {
-    let Some(parent) = dir.parent() else {
-        return;
-    };
-    let legacy = parent.join("dev.myworkflow.desktop");
-    if !legacy.is_dir() {
-        return;
-    }
-    for name in [
-        "settings.json",
-        "credentials.json",
-        "audit.jsonl",
-        "audit.1.jsonl",
-    ] {
-        let target = dir.join(name);
-        let source = legacy.join(name);
-        if !target.exists() && source.exists() {
-            let _ = std::fs::copy(&source, &target);
-        }
-    }
 }
 
 fn settings_path(app: &AppHandle) -> Result<PathBuf, String> {
@@ -123,9 +98,7 @@ fn key_path(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(config_dir(app)?.join("credentials.json"))
 }
 
-/// Stable credential namespace, kept from the original app id so an already
-/// saved key keeps working after the product rename.
-const KEYRING_SERVICE: &str = "dev.myworkflow.desktop";
+const KEYRING_SERVICE: &str = "dev.gitwright.desktop";
 const KEYRING_USER: &str = "llm-api-key";
 
 fn keyring_entry() -> Option<keyring::Entry> {

@@ -1527,13 +1527,11 @@ pub async fn search_commits(root: &str, query: &str, limit: usize) -> GResult<Ve
 
 /// Project-specific rules the model should follow, e.g. commit conventions.
 pub fn read_repo_rules(root: &str) -> String {
-    let root = Path::new(root);
-    for dir in [".gitwright", ".myworkflow"] {
-        if let Ok(text) = std::fs::read_to_string(root.join(dir).join("rules.md")) {
-            return text.chars().take(4000).collect();
-        }
+    let path = Path::new(root).join(".gitwright").join("rules.md");
+    match std::fs::read_to_string(path) {
+        Ok(text) => text.chars().take(4000).collect(),
+        Err(_) => String::new(),
     }
-    String::new()
 }
 
 
