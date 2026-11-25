@@ -432,6 +432,43 @@ export function installMockBridge() {
       };
     },
     file_history: () => commits.slice(0, 4).map((c) => ({ ...c })),
+    commit_details: (args) => {
+      const c = commits.find((x) => x.id === args.oid) ?? commits[0];
+      const files = [
+        { path: "src/app.ts", additions: 5, deletions: 0 },
+        { path: "docs/setup.md", additions: 2, deletions: 1 },
+        { path: "NOTES.md", additions: 2, deletions: 0 },
+      ];
+      return {
+        oid: c.id,
+        shortOid: c.shortId,
+        author: c.author,
+        authorEmail: "author@example.com",
+        authorTime: c.time,
+        committer: c.author,
+        committerTime: c.time,
+        subject: c.summary,
+        body: "",
+        parents: commits.length > 1 ? [commits[1].id] : [],
+        files,
+        additions: files.reduce((n, f) => n + f.additions, 0),
+        deletions: files.reduce((n, f) => n + f.deletions, 0),
+        isMerge: false,
+      };
+    },
+    commit_file_diff: (args) => {
+      const patch = PATCHES[String(args.path)] ?? "";
+      const additions = patch.split("\n").filter((l) => l.startsWith("+") && !l.startsWith("+++")).length;
+      const deletions = patch.split("\n").filter((l) => l.startsWith("-") && !l.startsWith("---")).length;
+      return {
+        path: String(args.path),
+        patch,
+        binary: false,
+        additions,
+        deletions,
+        truncated: false,
+      };
+    },
     blame: (args) => {
       const path = String(args.path);
       const lines = String(PATCHES[path] ?? "one\ntwo\nthree\n")

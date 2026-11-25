@@ -18,6 +18,7 @@ import { Sidebar } from "@/components/Sidebar";
 import { Header } from "@/components/Header";
 import { ChangesPanel } from "@/components/ChangesPanel";
 import { DiffView } from "@/components/DiffView";
+import { CommitDetailsPanel } from "@/components/CommitDetailsPanel";
 import { CommitComposer } from "@/components/CommitComposer";
 import { HistoryPanel } from "@/components/HistoryPanel";
 import { AgentPanel } from "@/components/AgentPanel";
@@ -113,6 +114,7 @@ export default function App() {
   const staged = files.filter((f) => f.staged).length;
   const changed = files.filter((f) => !f.staged).length;
   const openPulls = useStore((s) => s.pulls.filter((p) => p.state.toLowerCase() === "open").length);
+  const selectedCommit = useStore((s) => s.selectedCommit);
 
   if (!booted) {
     return (
@@ -134,9 +136,9 @@ export default function App() {
         ) : (
           <div className="flex min-h-0 flex-1">
             <section className="flex min-w-0 flex-1 flex-col border-e border-border">
-              <div className="flex h-10 shrink-0 items-center gap-2 overflow-hidden px-3">
+              <div className="flex h-10 shrink-0 items-center gap-2 overflow-x-auto px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 <Tabs value={tab} onValueChange={(v) => setTab(v as TabKey)}>
-                  <TabsList>
+                  <TabsList className="shrink-0">
                     <TabsTrigger value="changes">
                       <GitCommitHorizontal className="size-3" />
                       {t("app.tab.changes")}
@@ -187,8 +189,8 @@ export default function App() {
             </section>
 
             {tab === "changes" || tab === "history" ? (
-              <div className="hidden w-[44%] min-w-[320px] flex-col md:flex">
-                <DiffView />
+              <div className="hidden w-[46%] min-w-[360px] flex-col md:flex">
+                {tab === "history" && selectedCommit ? <CommitDetailsPanel /> : <DiffView />}
               </div>
             ) : null}
           </div>

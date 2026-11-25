@@ -4,7 +4,7 @@ import { useStore } from "@/lib/store";
 import { useI18n } from "@/lib/i18n";
 import { api, errorText } from "@/lib/ipc";
 import type { CommitInfo } from "@/lib/types";
-import { timeAgo } from "@/lib/utils";
+import { cn, timeAgo } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 
@@ -14,6 +14,8 @@ function HistoryPanelBase() {
   const loaded = useStore((s) => s.state?.commits ?? NO_COMMITS);
   const state = useStore((s) => s.state);
   const toast = useStore((s) => s.toast);
+  const selectedCommit = useStore((s) => s.selectedCommit);
+  const selectCommit = useStore((s) => s.selectCommit);
   const { t, locale } = useI18n();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<CommitInfo[] | null>(null);
@@ -95,25 +97,33 @@ function HistoryPanelBase() {
       ) : null}
 
       {commits.map((commit) => (
-        <div
+        <button
           key={commit.id}
-          className="flex items-start gap-2 rounded-md px-2 py-1.5 hover:bg-accent/40"
+          onClick={() => selectCommit(commit.id)}
+          className={cn(
+            "flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-start transition-colors",
+            selectedCommit === commit.id
+              ? "bg-accent text-foreground"
+              : "hover:bg-accent/40",
+          )}
         >
           <div className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-muted text-[9px] font-semibold uppercase text-muted-foreground">
             {commit.author.slice(0, 1)}
           </div>
           <div className="min-w-0 flex-1">
             <p className="truncate text-[12px] text-foreground/90">{commit.summary || "(no message)"}</p>
-            <p className="mt-0.5 flex items-center gap-1.5 text-[10.5px] text-muted-foreground">
-              <span className="truncate">{commit.author}</span>
-              <span className="text-muted-foreground/40">·</span>
-              <span>{timeAgo(commit.time, locale)}</span>
+            <p className="mt-0.5 flex items-center gap-1 text-[10.5px] text-muted-foreground">
+              <span className="min-w-0 truncate">{commit.author}</span>
+              <span className="shrink-0 text-muted-foreground/40">·</span>
+              <span className="shrink-0 whitespace-nowrap">
+                {timeAgo(commit.time, locale)}
+              </span>
             </p>
           </div>
           <span className="shrink-0 rounded border border-border px-1 font-mono text-[10px] text-muted-foreground">
             {commit.shortId}
           </span>
-        </div>
+        </button>
       ))}
     </div>
   );

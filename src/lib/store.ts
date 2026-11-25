@@ -3,6 +3,7 @@ import { api, errorText } from "./ipc";
 import { tr } from "./i18n";
 import type {
   ChatTurn,
+  CommitDetails,
   DiffPayload,
   GhStatus,
   MergeStrategy,
@@ -73,6 +74,12 @@ interface Store {
   pullsLoading: boolean;
   stashes: StashEntry[];
   agentMode: AskMode;
+  selectedCommit: string | null;
+  commitDetails: CommitDetails | null;
+  commitLoading: boolean;
+  commitFile: string | null;
+  commitDiff: DiffPayload | null;
+  commitDiffLoading: boolean;
 
   boot: () => Promise<void>;
   openRepo: (path: string) => Promise<void>;
@@ -107,6 +114,9 @@ interface Store {
   stashApply: (index: number) => Promise<void>;
   stashPop: (index: number) => Promise<void>;
   stashDrop: (index: number) => Promise<void>;
+  selectCommit: (oid: string) => Promise<void>;
+  selectCommitFile: (path: string) => Promise<void>;
+  closeCommit: () => void;
   loadPulls: (filter?: PullsFilter) => Promise<void>;
   createPr: (spec: PrSpec) => Promise<boolean>;
   mergePr: (number: number, strategy: MergeStrategy, deleteBranch: boolean) => Promise<boolean>;
@@ -155,6 +165,12 @@ export const useStore = create<Store>((set, get) => {
     pullsLoading: false,
     stashes: [],
     agentMode: "plan",
+    selectedCommit: null,
+    commitDetails: null,
+    commitLoading: false,
+    commitFile: null,
+    commitDiff: null,
+    commitDiffLoading: false,
 
     boot: async () => {
       try {
@@ -181,6 +197,10 @@ export const useStore = create<Store>((set, get) => {
           amend: false,
           agent: [],
           protectedPrompt: false,
+          selectedCommit: null,
+          commitDetails: null,
+          commitFile: null,
+          commitDiff: null,
         });
         const settings = await api.getSettings();
         set({ settings });
@@ -621,6 +641,53 @@ export const useStore = create<Store>((set, get) => {
         await get().loadStashes();
       });
     },
+
+    selectCommit: async (oid) => {
+      const state = get().state;
+      if (!state) return;
+      set({
+        selectedCommit: oid,
+        commitDetails: null,
+        commitFile: null,
+        commitDiff: null,
+        commitLoading: true,
+      });
+      try {
+        const details = await api.commitDetails(state.summary.root, oid);
+        if (get().selectedCommit !== oid) return;
+        set({ commitDetails: details });
+        const first = details.files[0]?.path;
+        if (first) await get().selectCommitFile(first);
+      } catch (err) {
+        toast("error", errorText(err));
+      } finally {
+        if (get().selectedCommit === oid) set({ commitLoading: false });
+      }
+    },
+
+    selectCommitFile: async (path) => {
+      const { state, selectedCommit } = get();
+      if (!state || !selectedCommit) return;
+      set({ commitFile: path, commitDiff: null, commitDiffLoading: true });
+      try {
+        const diff = await api.commitFileDiff(state.summary.root, selectedCommit, path);
+        if (get().commitFile === path && get().selectedCommit === selectedCommit) {
+          set({ commitDiff: diff });
+        }
+      } catch (err) {
+        toast("error", errorText(err));
+      } finally {
+        if (get().commitFile === path) set({ commitDiffLoading: false });
+      }
+    },
+
+    closeCommit: () =>
+      set({
+        selectedCommit: null,
+        commitDetails: null,
+        commitFile: null,
+        commitDiff: null,
+      }),
 
     // internal helper used by stage/unstage
     refreshDiff: async () => {

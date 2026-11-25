@@ -304,3 +304,26 @@ export interface DiagnosticsInfo {
   os: string;
   arch: string;
 }
+
+export interface CommitFile {
+  path: string;
+  additions: number;
+  deletions: number;
+}
+
+export interface CommitDetails {
+  oid: string;
+  shortOid: string;
+  author: string;
+  authorEmail: string;
+  authorTime: number;
+  committer: string;
+  committerTime: number;
+  subject: string;
+  body: string;
+  parents: string[];
+  files: CommitFile[];
+  additions: number;
+  deletions: number;
+  isMerge: boolean;
+}

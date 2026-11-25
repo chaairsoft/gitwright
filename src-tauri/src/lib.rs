@@ -638,6 +638,20 @@ async fn file_history(
 }
 
 #[tauri::command]
+async fn commit_details(repo: String, oid: String) -> Result<git::CommitDetails, String> {
+    git::commit_details(&repo, &oid).await.map_err(e)
+}
+
+#[tauri::command]
+async fn commit_file_diff(
+    repo: String,
+    oid: String,
+    path: String,
+) -> Result<DiffPayload, String> {
+    git::commit_file_diff(&repo, &oid, &path).await.map_err(e)
+}
+
+#[tauri::command]
 async fn blame(repo: String, path: String, rev: Option<String>) -> Result<BlameResult, String> {
     git::blame(&repo, &path, rev).await.map_err(e)
 }
@@ -712,6 +726,8 @@ pub fn run() {
             file_history,
             search_commits,
             blame,
+            commit_details,
+            commit_file_diff,
             gh_status,
             list_prs,
             create_pr,

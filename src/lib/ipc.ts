@@ -3,6 +3,7 @@ import type {
   AuditEntry,
   BlameResult,
   ChatTurn,
+  CommitDetails,
   CommitInfo,
   DiagnosticsInfo,
   CommitResult,
@@ -141,6 +142,10 @@ export const api = {
     call<CommitInfo[]>("search_commits", { repo, query, limit }),
   blame: (repo: string, path: string, rev: string | null) =>
     call<BlameResult>("blame", { repo, path, rev }),
+  commitDetails: (repo: string, oid: string) =>
+    call<CommitDetails>("commit_details", { repo, oid }),
+  commitFileDiff: (repo: string, oid: string, path: string) =>
+    call<DiffPayload>("commit_file_diff", { repo, oid, path }),
 };
 
 export function errorText(error: unknown): string {
