@@ -41,6 +41,7 @@ export function CloneDialog({
 
   const [url, setUrl] = useState("");
   const [parent, setParent] = useState("");
+  const [branch, setBranch] = useState("");
   const [name, setName] = useState("");
   const [nameEdited, setNameEdited] = useState(false);
   const [shallow, setShallow] = useState(false);
@@ -54,6 +55,7 @@ export function CloneDialog({
     if (!open) return;
     setUrl("");
     setParent("");
+    setBranch("");
     setName("");
     setNameEdited(false);
     setShallow(false);
@@ -96,7 +98,13 @@ export function CloneDialog({
     };
 
     try {
-      await api.cloneRepo(url.trim(), destination, shallow ? 1 : null, channel);
+      await api.cloneRepo(
+        url.trim(),
+        destination,
+        shallow ? 1 : null,
+        branch.trim() || null,
+        channel,
+      );
       toast("success", t("clone.done", { name: folder }));
       onOpenChange(false);
       await openRepo(destination);
@@ -158,6 +166,17 @@ export function CloneDialog({
               placeholder={t("clone.urlPlaceholder")}
               spellCheck={false}
               autoFocus
+              disabled={busy}
+              className="font-mono text-[12px]"
+            />
+          </Field>
+
+          <Field label={t("clone.branch")} hint={t("clone.branchHint")}>
+            <Input
+              value={branch}
+              onChange={(e) => setBranch(e.target.value)}
+              placeholder={t("clone.branchPlaceholder")}
+              spellCheck={false}
               disabled={busy}
               className="font-mono text-[12px]"
             />

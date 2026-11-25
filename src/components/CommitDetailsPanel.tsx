@@ -39,6 +39,11 @@ export function CommitDetailsPanel() {
   const updateLayout = usePrefs((s) => s.updateLayout);
 
   const parsed = useMemo(() => (diff ? parsePatch(diff.patch) : null), [diff]);
+  const splitWidthCh = useMemo(
+    () =>
+      parsed ? Math.min(1200, Math.max(60, parsed.maxLineLength)) * 2 + 16 : 0,
+    [parsed],
+  );
 
   const commitUrl = (() => {
     const base = repoWebUrl(remoteUrl);
@@ -226,7 +231,13 @@ export function CommitDetailsPanel() {
               <DiffRow key={`h${i}`} row={row} wrap={wrapCode} />
             ))}
             {parsed.hunks.map((hunk, hi) => (
-              <HunkRows key={hi} hunk={hunk} layout={layout} wrap={wrapCode} />
+              <HunkRows
+                key={hi}
+                hunk={hunk}
+                layout={layout}
+                wrap={wrapCode}
+                splitMinWidthCh={splitWidthCh}
+              />
             ))}
             {diff?.truncated ? (
               <div className="px-4 py-3 text-[11px] italic text-warning">

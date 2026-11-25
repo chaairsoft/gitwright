@@ -64,6 +64,7 @@ async fn clone_repo(
     url: String,
     destination: String,
     depth: Option<u32>,
+    branch: Option<String>,
     on_progress: Channel<String>,
 ) -> Result<RepoState, String> {
     let cancel = Arc::new(AtomicBool::new(false));
@@ -74,13 +75,14 @@ async fn clone_repo(
     let detail = serde_json::json!({
         "url": &url,
         "destination": &destination,
-        "depth": depth
+        "depth": depth,
+        "branch": &branch
     });
     let sink: git::ProgressSink = Arc::new(move |line| {
         let _ = on_progress.send(line);
     });
 
-    let result = git::clone_repo_stream(&url, &destination, depth, sink, cancel)
+    let result = git::clone_repo_stream(&url, &destination, depth, branch, sink, cancel)
         .await
         .map_err(e);
 

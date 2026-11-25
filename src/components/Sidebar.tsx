@@ -223,6 +223,11 @@ function SidebarBase({ onOpenSettings }: { onOpenSettings: () => void }) {
                 className={cn("size-3 shrink-0", branch.isHead ? "text-primary" : "opacity-60")}
               />
               <span className="truncate">{branch.name}</span>
+              {branch.name === state?.summary.defaultBranch ? (
+                <span className="shrink-0 rounded border border-border px-1 text-[8.5px] uppercase tracking-wide text-muted-foreground/60">
+                  {t("sidebar.defaultBadge")}
+                </span>
+              ) : null}
             </button>
             {!branch.isHead ? (
               <Tip label={t("sidebar.deleteBranch", { name: branch.name })}>

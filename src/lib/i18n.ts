@@ -73,6 +73,9 @@ const en = {
     "Clone from any URL git supports. Authentication uses your existing git credentials or SSH agent.",
   "clone.url": "Repository URL",
   "clone.urlPlaceholder": "https://github.com/owner/repo.git",
+  "clone.branch": "Branch (optional)",
+  "clone.branchHint": "Leave empty to check out the repository default.",
+  "clone.branchPlaceholder": "main",
   "clone.parent": "Destination folder",
   "clone.chooseFolder": "Choose folder",
   "clone.folderName": "Folder name",
@@ -93,6 +96,7 @@ const en = {
   "sidebar.branchDialog.create": "Create branch",
   "sidebar.branchDialog.placeholder": "feat/short-description",
   "sidebar.localOnly": "local only",
+  "sidebar.defaultBadge": "default",
 
   // header
   "header.noRepo": "No repository open",
@@ -604,6 +608,9 @@ const ar: Record<MessageKey, string> = {
     "استنسخ من أي رابط يدعمه git. المصادقة تستخدم بيانات اعتماد git أو SSH agent الحالية.",
   "clone.url": "رابط المستودع",
   "clone.urlPlaceholder": "https://github.com/owner/repo.git",
+  "clone.branch": "الفرع (اختياري)",
+  "clone.branchHint": "اتركه فارغًا لاستخدام الفرع الافتراضي للمستودع.",
+  "clone.branchPlaceholder": "main",
   "clone.parent": "مجلد الوجهة",
   "clone.chooseFolder": "اختيار مجلد",
   "clone.folderName": "اسم المجلد",
@@ -624,6 +631,7 @@ const ar: Record<MessageKey, string> = {
   "sidebar.branchDialog.create": "إنشاء الفرع",
   "sidebar.branchDialog.placeholder": "feat/short-description",
   "sidebar.localOnly": "محلي فقط",
+  "sidebar.defaultBadge": "افتراضي",
 
   "header.noRepo": "لا مستودع مفتوح",
   "header.protected": "محمي",

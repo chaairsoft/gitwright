@@ -50,6 +50,8 @@ pub struct RepoSummary {
     pub remotes: Vec<String>,
     pub remote_url: Option<String>,
     pub default_remote: String,
+    /// Branch the default remote points at (origin/HEAD), or main/master.
+    pub default_branch: String,
     pub protected_branch: bool,
     pub has_commits: bool,
 }
@@ -399,6 +401,31 @@ async fn read_summary(root: &str) -> GResult<RepoSummary> {
         (out.code == 0).then(|| out.stdout.trim().to_string())
     };
 
+    let mut default_branch = String::new();
+    if !remotes.is_empty() {
+        let head_ref = format!("refs/remotes/{default_remote}/HEAD");
+        let out = run_raw(root, &["symbolic-ref", "--short", &head_ref]).await?;
+        if out.code == 0 {
+            let raw = out.stdout.trim();
+            if let Some((_remote, branch)) = raw.split_once('/') {
+                default_branch = branch.to_string();
+            }
+        }
+    }
+    if default_branch.is_empty() {
+        for candidate in ["main", "master"] {
+            let check = run_raw(
+                root,
+                &["rev-parse", "--verify", &format!("refs/heads/{candidate}")],
+            )
+            .await?;
+            if check.code == 0 {
+                default_branch = candidate.to_string();
+                break;
+            }
+        }
+    }
+
     let name = Path::new(root)
         .file_name()
         .map(|s| s.to_string_lossy().to_string())
@@ -418,6 +445,7 @@ async fn read_summary(root: &str) -> GResult<RepoSummary> {
         remotes,
         remote_url,
         default_remote,
+        default_branch,
         protected_branch,
         has_commits,
     })
@@ -1838,6 +1866,7 @@ pub async fn clone_repo(
         url,
         destination,
         depth,
+        None,
         Arc::new(|_| {}),
         Arc::new(AtomicBool::new(false)),
     )
@@ -1855,6 +1884,7 @@ pub async fn clone_repo_stream(
     url: &str,
     destination: &str,
     depth: Option<u32>,
+    branch: Option<String>,
     on_progress: ProgressSink,
     cancel: Arc<AtomicBool>,
 ) -> GResult<RepoState> {
@@ -1894,6 +1924,13 @@ pub async fn clone_repo_stream(
     if let Some(depth) = depth.filter(|d| *d > 0) {
         args.push("--depth".into());
         args.push(depth.min(1000).to_string());
+    }
+    if let Some(branch) = branch.as_deref().map(str::trim).filter(|b| !b.is_empty()) {
+        validate_branch_name(branch).await?;
+        args.push("--branch".into());
+        args.push(branch.to_string());
+        // Check out that branch but still fetch every branch.
+        args.push("--no-single-branch".into());
     }
     // `--` keeps option-like URLs and paths from being parsed as flags.
     args.push("--".into());
@@ -2183,6 +2220,7 @@ mod tests_clone {
             src.path().to_str().unwrap(),
             dest.to_str().unwrap(),
             None,
+            None,
             sink,
             Arc::new(AtomicBool::new(false)),
         )
@@ -2198,6 +2236,27 @@ mod tests_clone {
     }
 
     #[tokio::test]
+    async fn clones_a_specific_branch() {
+        let src = source_repo();
+        sh(src.path(), &["branch", "dev"]);
+        let dest_parent = tempfile::tempdir().unwrap();
+        let dest = dest_parent.path().join("dev-clone");
+
+        let st = clone_repo_stream(
+            src.path().to_str().unwrap(),
+            dest.to_str().unwrap(),
+            None,
+            Some("dev".into()),
+            Arc::new(|_| {}),
+            Arc::new(AtomicBool::new(false)),
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(st.summary.branch, "dev");
+    }
+
+    #[tokio::test]
     async fn cancel_stops_the_clone_and_cleans_up() {
         let src = source_repo();
         let dest_parent = tempfile::tempdir().unwrap();
@@ -2206,6 +2265,7 @@ mod tests_clone {
         let err = clone_repo_stream(
             src.path().to_str().unwrap(),
             dest.to_str().unwrap(),
+            None,
             None,
             Arc::new(|_| {}),
             Arc::new(AtomicBool::new(true)),

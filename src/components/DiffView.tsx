@@ -42,7 +42,12 @@ function DiffViewBase() {
     }
     return { visibleHunks: visible, hiddenHunks: parsed.hunks.length - visible.length };
   }, [parsed]);
-  const file = files?.find((f) => f.path === selected?.path);
+
+  const splitWidthCh = useMemo(
+    () =>
+      parsed ? Math.min(1200, Math.max(60, parsed.maxLineLength)) * 2 + 16 : 0,
+    [parsed],
+  );  const file = files?.find((f) => f.path === selected?.path);
   const canHunk = !!file && !file.untracked && !file.conflicted;
   const reverse = !!selected?.staged;
 
@@ -140,6 +145,7 @@ function DiffViewBase() {
                 hunk={hunk}
                 layout={layout}
                 wrap={wrapCode}
+                splitMinWidthCh={splitWidthCh}
                 action={
                   canHunk ? (
                     <Tip label={reverse ? t("diff.unstageHunk") : t("diff.stageHunk")}>

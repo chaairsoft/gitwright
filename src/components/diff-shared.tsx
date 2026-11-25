@@ -20,6 +20,8 @@ export interface ParsedPatch {
   headerRaw: string;
   headerRows: Row[];
   hunks: HunkBlock[];
+  /** Longest rendered line, used to size the split view when wrapping is off. */
+  maxLineLength: number;
 }
 
 const HUNK = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/;
@@ -39,6 +41,10 @@ export function parsePatch(patch: string): ParsedPatch {
   let oldNo = 0;
   let newNo = 0;
   let current: HunkBlock | null = null;
+  let maxLineLength = 0;
+  const track = (text: string) => {
+    if (text.length > maxLineLength) maxLineLength = text.length;
+  };
 
   for (const line of lines) {
     if (line.startsWith("@@")) {
@@ -73,19 +79,29 @@ export function parsePatch(patch: string): ParsedPatch {
 
     current.raw += "\n" + line;
     if (line.startsWith("\\")) {
-      current.rows.push({ kind: "meta", text: clipLine(line), oldNo: null, newNo: null });
+      const text = clipLine(line);
+      track(text);
+      current.rows.push({ kind: "meta", text, oldNo: null, newNo: null });
     } else if (line.startsWith("+")) {
-      current.rows.push({ kind: "add", text: clipLine(line.slice(1)), oldNo: null, newNo: newNo++ });
+      const text = clipLine(line.slice(1));
+      track(text);
+      current.rows.push({ kind: "add", text, oldNo: null, newNo: newNo++ });
     } else if (line.startsWith("-")) {
-      current.rows.push({ kind: "del", text: clipLine(line.slice(1)), oldNo: oldNo++, newNo: null });
+      const text = clipLine(line.slice(1));
+      track(text);
+      current.rows.push({ kind: "del", text, oldNo: oldNo++, newNo: null });
     } else if (line.startsWith(" ")) {
-      current.rows.push({ kind: "ctx", text: clipLine(line.slice(1)), oldNo: oldNo++, newNo: newNo++ });
+      const text = clipLine(line.slice(1));
+      track(text);
+      current.rows.push({ kind: "ctx", text, oldNo: oldNo++, newNo: newNo++ });
     } else if (line.trim()) {
-      current.rows.push({ kind: "meta", text: clipLine(line), oldNo: null, newNo: null });
+      const text = clipLine(line);
+      track(text);
+      current.rows.push({ kind: "meta", text, oldNo: null, newNo: null });
     }
   }
 
-  return { headerRaw: header.join("\n"), headerRows, hunks };
+  return { headerRaw: header.join("\n"), headerRows, hunks, maxLineLength };
 }
 
 export function DiffRow({ row, wrap = false }: { row: Row; wrap?: boolean }) {
@@ -158,7 +174,15 @@ export function pairHunkRows(rows: Row[]): SplitPair[] {
   return out;
 }
 
-function SplitCell({ row, side }: { row: Row | null; side: "left" | "right" }) {
+function SplitCell({
+  row,
+  side,
+  wrap,
+}: {
+  row: Row | null;
+  side: "left" | "right";
+  wrap: boolean;
+}) {
   const empty = !row;
   return (
     <div
@@ -175,8 +199,10 @@ function SplitCell({ row, side }: { row: Row | null; side: "left" | "right" }) {
       </span>
       <span
         dir="ltr"
+        title={row?.text}
         className={cn(
-          "whitespace-pre-wrap break-all px-2 text-start text-[11.5px]",
+          "px-2 text-start text-[11.5px]",
+          wrap ? "whitespace-pre-wrap break-all" : "overflow-hidden whitespace-pre",
           row?.kind === "del" && "text-del/90",
           row?.kind === "add" && "text-add/90",
           (!row || row.kind === "ctx") && "text-foreground/80",
@@ -193,11 +219,14 @@ export function HunkRows({
   hunk,
   layout,
   wrap = false,
+  splitMinWidthCh,
   action,
 }: {
   hunk: HunkBlock;
   layout: DiffLayout;
   wrap?: boolean;
+  /** Width of one split side in ch, shared by all hunks so they line up. */
+  splitMinWidthCh?: number;
   action?: ReactNode;
 }) {
   const header = (
@@ -221,7 +250,14 @@ export function HunkRows({
   }
 
   return (
-    <div className="group/hunk">
+    <div
+      className="group/hunk"
+      style={
+        wrap || !splitMinWidthCh
+          ? undefined
+          : { minWidth: `${splitMinWidthCh}ch` }
+      }
+    >
       {header}
       {pairHunkRows(hunk.rows.slice(1)).map((pair, i) =>
         pair.type === "meta" ? (
@@ -229,9 +265,9 @@ export function HunkRows({
             {pair.row.text}
           </div>
         ) : (
-          <div key={i} className="grid grid-cols-2">
-            <SplitCell row={pair.left} side="left" />
-            <SplitCell row={pair.right} side="right" />
+          <div key={i} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+            <SplitCell row={pair.left} side="left" wrap={wrap} />
+            <SplitCell row={pair.right} side="right" wrap={wrap} />
           </div>
         ),
       )}

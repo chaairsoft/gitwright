@@ -2,6 +2,7 @@ import { useState, memo } from "react";
 import { History, Loader2, Search, X } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useI18n } from "@/lib/i18n";
+import { usePrefs } from "@/lib/prefs";
 import { api, errorText } from "@/lib/ipc";
 import type { CommitInfo } from "@/lib/types";
 import { cn, timeAgo } from "@/lib/utils";
@@ -16,6 +17,7 @@ function HistoryPanelBase() {
   const toast = useStore((s) => s.toast);
   const selectedCommit = useStore((s) => s.selectedCommit);
   const selectCommit = useStore((s) => s.selectCommit);
+  const setDiffPanelVisible = usePrefs((s) => s.setDiffPanelVisible);
   const { t, locale } = useI18n();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<CommitInfo[] | null>(null);
@@ -99,7 +101,10 @@ function HistoryPanelBase() {
       {commits.map((commit) => (
         <button
           key={commit.id}
-          onClick={() => selectCommit(commit.id)}
+          onClick={() => {
+            setDiffPanelVisible(true);
+            selectCommit(commit.id);
+          }}
           className={cn(
             "flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-start transition-colors",
             selectedCommit === commit.id

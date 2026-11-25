@@ -135,6 +135,7 @@ function buildState(): RepoState {
       remotes: ["origin"],
       remoteUrl: "git@github.com:acme/demo-repo.git",
       defaultRemote: "origin",
+      defaultBranch: "main",
       protectedBranch,
       hasCommits: commits.length > 0,
     },

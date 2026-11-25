@@ -399,6 +399,7 @@ fn empty_state() -> git::RepoState {
             remotes: Vec::new(),
             remote_url: None,
             default_remote: "origin".into(),
+            default_branch: "main".into(),
             protected_branch: false,
             has_commits: false,
         },

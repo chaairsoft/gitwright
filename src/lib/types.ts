@@ -10,6 +10,7 @@ export interface RepoSummary {
   remotes: string[];
   remoteUrl: string | null;
   defaultRemote: string;
+  defaultBranch: string;
   protectedBranch: boolean;
   hasCommits: boolean;
 }

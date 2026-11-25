@@ -160,6 +160,17 @@ export default function App() {
     applyLayoutForRepo(repoRoot);
   }, [repoRoot, applyLayoutForRepo]);
 
+  // History always shows the details panel: reveal it and select the latest
+  // commit when nothing is selected yet.
+  useEffect(() => {
+    if (tab !== "history") return;
+    setDiffPanelVisible(true);
+    const snapshot = useStore.getState();
+    if (!snapshot.selectedCommit && snapshot.state?.commits[0]) {
+      void snapshot.selectCommit(snapshot.state.commits[0].id);
+    }
+  }, [tab, setDiffPanelVisible]);
+
   // Leaving the tabs that own the panel exits full screen.
   useEffect(() => {
     if (!panelSupported && usePrefs.getState().diffFullscreen) setDiffFullscreen(false);
