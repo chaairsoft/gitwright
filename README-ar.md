@@ -40,35 +40,37 @@
 
 ## لقطات الشاشة
 
-<table>
+<p align="center">
+  <img src="docs/screenshots/changes.png" alt="قائمة التغييرات مع الفرق ومحرّر الكوميت" width="920" />
+</p>
 
+<table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/history.png" alt="History tab with commit details" width="440" /></td>
-    <td width="50%"><img src="docs/screenshots/appearance.png" alt="Appearance settings: theme, language, accents, fonts" width="440" /></td>
+    <td width="50%"><img src="docs/screenshots/history.png" alt="تبويب السجل مع تفاصيل الـ commit" width="440" /></td>
+    <td width="50%"><img src="docs/screenshots/appearance.png" alt="إعدادات المظهر: السمة واللغة والألوان والخطوط" width="440" /></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/git-auth.png" alt="Git authentication panel with a connection test" width="440" /></td>
-    <td width="50%"><img src="docs/screenshots/arabic.png" alt="Arabic interface with a right-to-left layout" width="440" /></td>
-  </tr>
-   <tr>
-    <td width="50%">
-    <img src="docs/screenshots/changes.png" alt="Changes list with the diff panel and commit composer" width="440" />
-    </td>
+    <td width="50%"><img src="docs/screenshots/git-status.png" alt="لوحة حالة Git مع اختبار الاتصال" width="440" /></td>
+    <td width="50%"><img src="docs/screenshots/arabic.png" alt="الواجهة العربية بتخطيط من اليمين إلى اليسار" width="440" /></td>
   </tr>
 </table>
 
+<p align="center">
+  <img src="docs/screenshots/about.png" alt="تبويب حول: الإصدار والكاتب والروابط والتشخيص والتحديثات" width="920" />
+</p>
+
+<p align="center"><sub>اللقطات من مستودع تجريبي خيالي باسم <code>acme-dashboard</code>، والواجهة معروضة بالإنجليزية والعربية.</sub></p>
+
 ### الوضع الفاتح
+
+<p align="center">
+  <img src="docs/screenshots/changes-light.png" alt="قائمة التغييرات والفرق في الوضع الفاتح" width="920" />
+</p>
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/history-light.png" alt="History and commit details in light mode" width="440" /></td>
-    <td width="50%"><img src="docs/screenshots/git-auth-light.png" alt="Git authentication panel in light mode" width="440" /></td>
-  </tr>
-
-  <tr>
-    <td width="50%">
-    <img src="docs/screenshots/changes-light.png" alt="Changes list and diff in light mode" width="440" />
-    </td>
+    <td width="50%"><img src="docs/screenshots/history-light.png" alt="السجل وتفاصيل الـ commit في الوضع الفاتح" width="440" /></td>
+    <td width="50%"><img src="docs/screenshots/git-status-light.png" alt="لوحة حالة Git في الوضع الفاتح" width="440" /></td>
   </tr>
 </table>
 
@@ -160,9 +162,8 @@ Gitwright يسلك طريقًا ثالثًا:
 | ✅ ألوان التمييز | 7 جاهزة + hex مخصص مع فحص تباين WCAG AA |
 | ✅ الحياد | 4 سلالم للخلفيات والحدود والبطاقات |
 | ✅ الخطوط | عائلات OFL مضمّنة للاتينية والعربية والكود، مع خيار «النظام» |
-| ✅ الأرقام | لاتينية أو عربية-هندية في التواريخ والأوقات النسبية |
 | ✅ التخطيط | شريط جانبي ولوحة تفاصيل قابلان للطي، عرض بالسحب، وتخطيط محفوظ لكل مستودع |
-| ✅ الحركة | مفتاح تقليل الحركة، وبلا حركة للحوارات (إصلاح وميض WebKitGTK) |
+| ✅ الحركة | تحترم إعداد تقليل الحركة في النظام، وبلا حركة للحوارات (إصلاح وميض WebKitGTK) |
 | ✅ ثنائي اللغة | قواميس إنجليزية وعربية كاملة؛ أي مفتاح عربي ناقص خطأ TypeScript |
 
 ### الإعدادات والسلامة
@@ -171,8 +172,10 @@ Gitwright يسلك طريقًا ثالثًا:
 |---|---|
 | ✅ تخزين مفتاح API | keychain النظام (Secret Service / Keychain / Credential Manager)، وبديل ملف `0600` |
 | ✅ سجل التدقيق | JSONL إضافي فقط لكل عملية كتابة، يُعرض داخل التطبيق، بصلاحيات 0600، ويُدار عند 2MB |
-| ✅ مصادقة Git | يعرض مساعد HTTPS الفعّال ووكيل SSH وحساب gh ونطاقاته، مع اختبار `ls-remote` حقيقي |
-| ✅ التشخيص | نسخ إصدارات التطبيق وgit وgh والنظام بنقرة |
+| ✅ حالة Git | مساعد HTTPS الفعّال ووكيل SSH وحساب gh ونطاقاته، مع اختبار `ls-remote` حقيقي |
+| ✅ تبويب حول | الإصدار والكاتب والرخصة والروابط، ونسخ التشخيص وفحص التحديثات |
+| ✅ المستودعات الأخيرة | إزالة مدخل واحد أو مسح القائمة؛ الملفات على القرص لا تُمسّ |
+| ✅ أخطاء مفهومة | Rust يصنّف الأخطاء إلى رموز ثابتة، والواجهة تعرض جملة مترجمة قابلة للتنفيذ |
 | ✅ تصفير الواجهة | زر بتأكيد داخلي للمظهر واللغة واللوحة والخطوط والتخطيط |
 | ✅ التحديث | تحديثات موقَّعة من GitHub Releases، ويُتحقَّق من التوقيع قبل التثبيت |
 
@@ -260,12 +263,13 @@ Gitwright يسلك طريقًا ثالثًا:
 **المنصّة والجودة**
 
 - ✅ واجهة إنجليزية وعربية مع RTL، 7 ألوان تمييز، 4 حياد، hex مخصص بفحص WCAG
-- ✅ خطوط OFL مضمّنة، أرقام عربية-هندية، ومفتاح تقليل الحركة
+- ✅ خطوط OFL مضمّنة وواجهة تحترم إعداد تقليل الحركة في النظام
 - ✅ معالج إعداد، لوحة اختصارات، ولوحات قابلة للطي والسحب
-- ✅ keychain مع بديل `0600`، ولوحة مصادقة Git باختبار `ls-remote` حيّ
-- ✅ تصدير التشخيص وتصفير تفضيلات الواجهة
+- ✅ keychain مع بديل `0600`، ولوحة حالة Git باختبار `ls-remote` حيّ
+- ✅ تبويب حول مع التشخيص، وتصفير تفضيلات الواجهة
 - ✅ تحديث تلقائي موقَّع من GitHub Releases
 - ✅ مجموعة أيقونات كاملة (`.ico`, `.icns`, أصول المتجر)، ورخصة MIT
+- ✅ رموز أخطاء مصنّفة من Rust تُترجم في الواجهة، فتظهر الأخطاء كخطوات قابلة للتنفيذ
 - ✅ CI: `cargo fmt --check` و`clippy -D warnings` واختبارات Linux وmacOS وفحص ترجمة
   Windows و`tsc` وVite وDependabot
 
@@ -290,9 +294,7 @@ Gitwright يسلك طريقًا ثالثًا:
 | المنصّة | فتح في محرّر خارجي على السطر المحدد، إشعارات سطح المكتب، وأيقونة tray | M |
 | المنصّة | أوضاع وصول (تباين عالٍ، عمى ألوان، `forced-colors`)، وتصدير/استيراد الثيم | M |
 | المنصّة | حجم الخط والكثافة، ومعاينة حيّة في Appearance | S |
-| المنصّة | أرقام عربية-هندية في شارات العدّ وإحصاءات الفروق | S |
 | الجودة | اختبارات واجهة (Vitest + Testing Library) وE2E عبر `tauri-driver` | M |
-| الجودة | أخطاء IPC منظمة برسائل مترجمة بدل نصوص إنجليزية خام | M |
 | الجودة | مستويات للسجلات وحزمة تشخيص قابلة للتصدير | S |
 | الجودة | تنقيح أسرار أقوى (entropy وقائمة ملفات محظورة) | M |
 | الجودة | اختبار تشغيل Windows (CRLF، المسارات الطويلة، `git.exe`) | M |
@@ -434,7 +436,9 @@ React (WebView)  ──invoke──▶  أوامر Rust  ──argv──▶  gi
 | `src-tauri/src/audit.rs` | سجل تدقيق JSONL إضافي فقط |
 | `src/lib/store.ts` | حالة الواجهة وكل العمليات غير المتزامنة |
 | `src/components/` | الشريط الجانبي، الترويسة، التغييرات، الفروق، المحرّر، التاريخ، PR، الوكيل |
-| `src/lib/i18n.ts` | قواميس en/ar مصنّفة (مفتاح عربي ناقص = خطأ ترجمة) |
+| `src-tauri/src/errors.rs` | تصنيف الأخطاء إلى رموز ثابتة للواجهة |
+| `src/lib/i18n.ts` | محمّل الترجمات ومفاتيح مصنّفة من ملفات JSON |
+| `src/locales/{en,ar}.json` | كل نصوص الواجهة، ملف لكل لغة (مفتاح عربي ناقص = خطأ ترجمة) |
 
 لماذا لا libgit2؟ لأنها تتخلف عن Git الحقيقي في hooks وcredential helpers وLFS
 وmerge strategies. Gitwright يقود `git` النظام، فيتصرف إعدادك كما في الطرفية تمامًا.
@@ -485,8 +489,8 @@ React (WebView)  ──invoke──▶  أوامر Rust  ──argv──▶  gi
 ## اللغة والمظهر
 
 تأتي الواجهة بقاموسين كاملين إنجليزي وعربي. العربية تحوّل المستند إلى `dir="rtl"` وتعكس
-التخطيط وتستخدم خطًا عربيًا، ويمكن عرض التواريخ بأرقام عربية-هندية. أي مفتاح ناقص خطأ
-TypeScript، فتبقى اللغتان متزامنتين.
+التخطيط وتستخدم خطًا عربيًا. التواريخ والعدّادات تستخدم الأرقام اللاتينية (1، 2، 3) في
+اللغتين. أي مفتاح ناقص خطأ TypeScript، فتبقى اللغتان متزامنتين.
 
 تُطبَّق إعدادات المظهر قبل أول رسم (بلا وميض)، وتُخزَّن لكل جهاز، ويمكن تصفيرها من
 `Settings ← Appearance`.

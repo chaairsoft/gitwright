@@ -42,7 +42,6 @@ export function Onboarding({
   const [step, setStep] = useState(0);
   const [baseUrl, setBaseUrl] = useState("");
   const [model, setModel] = useState("");
-  const [fastModel, setFastModel] = useState("");
   const [apiKey, setApiKey] = useState("");
   const [testing, setTesting] = useState(false);
   const [tested, setTested] = useState(false);
@@ -56,7 +55,6 @@ export function Onboarding({
     setStep(Math.min(Math.max(startStep, 0), TOTAL - 1));
     setBaseUrl(snapshot?.baseUrl ?? "");
     setModel(snapshot?.model ?? "");
-    setFastModel(snapshot?.fastModel ?? "");
     setApiKey("");
     setTested(false);
   }, [visible, startStep]);
@@ -83,7 +81,6 @@ export function Onboarding({
       ...settings,
       baseUrl: baseUrl.trim(),
       model: model.trim(),
-      fastModel: fastModel.trim(),
       apiKey,
     };
     const ok = await saveSettings(next);
@@ -232,18 +229,6 @@ export function Onboarding({
                     value={model}
                     onChange={(e) => setModel(e.target.value)}
                     placeholder="provider/model-name"
-                    spellCheck={false}
-                    className="h-8 font-mono text-[12px]"
-                  />
-                </Field>
-                <Field
-                  label={t("settings.fastModel")}
-                  hint={settings?.hasApiKey ? t("settings.key.keep") : undefined}
-                >
-                  <Input
-                    value={fastModel}
-                    onChange={(e) => setFastModel(e.target.value)}
-                    placeholder="small/cheap-model"
                     spellCheck={false}
                     className="h-8 font-mono text-[12px]"
                   />

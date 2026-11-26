@@ -1,10 +1,13 @@
 import { memo, useEffect, useState } from "react";
 import { check as checkUpdate, type Update } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   AlertTriangle,
   CheckCircle2,
   Copy,
+  Code2,
+  Info,
   KeyRound,
   Loader2,
   Lock,
@@ -15,6 +18,7 @@ import {
   PlugZap,
   RefreshCw,
   RotateCcw,
+  Scale,
   ScrollText,
   ShieldCheck,
   Sparkles,
@@ -212,7 +216,6 @@ function SettingsDialogBase({
   const [tab, setTab] = useState("appearance");
   const [baseUrl, setBaseUrl] = useState("");
   const [model, setModel] = useState("");
-  const [fastModel, setFastModel] = useState("");
   const [apiKey, setApiKey] = useState("");
   const [protectMain, setProtectMain] = useState(true);
   const [testing, setTesting] = useState(false);
@@ -236,7 +239,6 @@ function SettingsDialogBase({
     if (open && settings) {
       setBaseUrl(settings.baseUrl);
       setModel(settings.model);
-      setFastModel(settings.fastModel);
       setApiKey("");
       setProtectMain(settings.protectMain);
       setTab("appearance");
@@ -320,7 +322,6 @@ function SettingsDialogBase({
       ...settings,
       baseUrl: baseUrl.trim(),
       model: model.trim(),
-      fastModel: fastModel.trim(),
       apiKey,
       protectMain,
     };
@@ -403,6 +404,16 @@ function SettingsDialogBase({
       authWarnings.push(t("settings.auth.noIdentities"));
   }
 
+  /** Plugin errors are plain JS errors, not Rust codes; map the two we know. */
+  const updateErrorMessage = (err: unknown) => {
+    const raw = errorText(err);
+    if (/release json|latest\.json|no release|404/i.test(raw)) {
+      return t("error.updateNoRelease");
+    }
+    if (/signature/i.test(raw)) return t("error.updateSignature");
+    return raw;
+  };
+
   const checkUpdates = async () => {
     setUpdatePhase("checking");
     try {
@@ -417,7 +428,7 @@ function SettingsDialogBase({
       setUpdatePhase("available");
     } catch (err) {
       setUpdatePhase("idle");
-      toast("error", errorText(err));
+      toast("error", updateErrorMessage(err));
     }
   };
 
@@ -441,7 +452,7 @@ function SettingsDialogBase({
       await relaunch();
     } catch (err) {
       setUpdatePhase("available");
-      toast("error", errorText(err));
+      toast("error", updateErrorMessage(err));
     }
   };
 
@@ -469,6 +480,7 @@ function SettingsDialogBase({
     },
     model: { title: t("settings.tab.model"), desc: t("settings.desc") },
     auth: { title: t("settings.tab.auth"), desc: t("settings.authDesc") },
+    about: { title: t("settings.tab.about"), desc: t("settings.aboutDesc") },
     audit: { title: t("settings.tab.audit"), desc: t("settings.auditNote") },
   };
 
@@ -505,65 +517,20 @@ function SettingsDialogBase({
               label={t("settings.tab.auth")}
             />
             <NavItem
+              value="about"
+              icon={<Info className="size-3.5" />}
+              label={t("settings.tab.about")}
+            />
+            <NavItem
               value="audit"
               icon={<ScrollText className="size-3.5" />}
               label={t("settings.tab.audit")}
             />
 
-            <div className="mt-auto space-y-1.5 px-1 pt-3">
+            <div className="mt-auto px-1 pt-3">
               <p className="font-mono text-[10px] text-muted-foreground/50">
                 v{diagnostics?.app ?? "0.1.0"}
               </p>
-
-              {update ? (
-                <div className="rounded-md border border-primary/30 bg-primary/10 px-2 py-1.5">
-                  <p className="text-[10.5px] font-medium text-foreground">
-                    {t("settings.update.available", { version: update.version })}
-                  </p>
-                  {updatePhase === "downloading" ? (
-                    <div className="mt-1.5 space-y-1">
-                      <div className="h-1 overflow-hidden rounded-full bg-primary/20">
-                        <div
-                          className="h-full rounded-full bg-primary transition-[width] duration-200"
-                          style={{ width: `${updateProgress}%` }}
-                        />
-                      </div>
-                      <p className="text-[9.5px] text-muted-foreground">
-                        {t("settings.update.downloading", { percent: updateProgress })}
-                      </p>
-                    </div>
-                  ) : (
-                    <>
-                      <Button
-                        size="sm"
-                        className="mt-1.5 h-6 w-full gap-1 px-1.5 text-[10px]"
-                        onClick={installUpdate}
-                      >
-                        <Download className="size-3" />
-                        {t("settings.update.install")}
-                      </Button>
-                      <p className="mt-1 text-[9px] leading-snug text-muted-foreground/70">
-                        {t("settings.update.note")}
-                      </p>
-                    </>
-                  )}
-                </div>
-              ) : (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-6 w-full justify-start gap-1 px-1 text-[10px] text-muted-foreground"
-                  onClick={checkUpdates}
-                  disabled={updatePhase === "checking"}
-                >
-                  <RefreshCw
-                    className={cn("size-3", updatePhase === "checking" && "animate-spin")}
-                  />
-                  {updatePhase === "checking"
-                    ? t("settings.update.checking")
-                    : t("settings.update.check")}
-                </Button>
-              )}
             </div>
           </TabsList>
 
@@ -736,43 +703,6 @@ function SettingsDialogBase({
                     </div>
                   </Section>
 
-                  <Section title={t("settings.numerals")}>
-                    <div className="flex items-center gap-2">
-                      {(
-                        [
-                          ["latin", t("settings.numerals.latin")],
-                          ["arabic", t("settings.numerals.arabic")],
-                        ] as const
-                      ).map(([value, label]) => (
-                        <button
-                          key={value}
-                          onClick={() => updateAppearance({ numerals: value })}
-                          className={cn(
-                            "flex-1 rounded-md border px-2 py-1.5 text-[10.5px] transition-colors",
-                            appearance.numerals === value
-                              ? "border-primary/40 bg-primary/10 text-foreground"
-                              : "border-border bg-card/40 text-muted-foreground hover:bg-accent/50",
-                          )}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                  </Section>
-
-                  <div className="flex items-center justify-between rounded-md border border-border bg-card/40 px-3 py-2">
-                    <div className="pe-3">
-                      <p className="text-[12px] font-medium">{t("settings.reduceMotion")}</p>
-                      <p className="text-[10.5px] text-muted-foreground">
-                        {t("settings.reduceMotionHint")}
-                      </p>
-                    </div>
-                    <Switch
-                      checked={appearance.reduceMotion}
-                      onCheckedChange={(checked) => updateAppearance({ reduceMotion: checked })}
-                    />
-                  </div>
-
                   {onRunSetup ? (
                     <Button
                       variant="outline"
@@ -823,39 +753,6 @@ function SettingsDialogBase({
                     )}
                   </div>
 
-                  <Section title={t("settings.diagnostics")} className="col-span-2">
-                    <div className="grid grid-cols-2 gap-x-6 gap-y-1 rounded-md border border-border bg-background/40 px-3 py-2">
-                      {[
-                        ["Gitwright", diagnostics?.app ?? "—"],
-                        ["git", diagnostics?.git ?? "—"],
-                        ["gh", diagnostics?.gh ?? "—"],
-                        [
-                          "system",
-                          diagnostics ? `${diagnostics.os} · ${diagnostics.arch}` : "—",
-                        ],
-                      ].map(([label, value]) => (
-                        <div key={label} className="flex items-baseline gap-2 text-[10.5px]">
-                          <span className="w-16 shrink-0 text-muted-foreground">{label}</span>
-                          <span
-                            dir="ltr"
-                            className="truncate text-start font-mono text-foreground/80"
-                          >
-                            {value}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="gap-1.5"
-                      onClick={copyDiagnostics}
-                      disabled={!diagnostics}
-                    >
-                      <Copy className="size-3.5" />
-                      {t("settings.copy")}
-                    </Button>
-                  </Section>
 
                   <p className="col-span-2 text-[10.5px] leading-relaxed text-muted-foreground/70">
                     {t("settings.appearanceNote")}
@@ -875,27 +772,15 @@ function SettingsDialogBase({
                     />
                   </Field>
 
-                  <div className="grid grid-cols-2 gap-3">
-                    <Field label={t("settings.model")} hint={t("settings.modelHint")}>
-                      <Input
-                        value={model}
-                        onChange={(e) => setModel(e.target.value)}
-                        placeholder="provider/model-name"
-                        spellCheck={false}
-                        className="font-mono text-[12px]"
-                      />
-                    </Field>
-
-                    <Field label={t("settings.fastModel")} hint={t("settings.fastModelHint")}>
-                      <Input
-                        value={fastModel}
-                        onChange={(e) => setFastModel(e.target.value)}
-                        placeholder="small/cheap-model"
-                        spellCheck={false}
-                        className="font-mono text-[12px]"
-                      />
-                    </Field>
-                  </div>
+                  <Field label={t("settings.model")} hint={t("settings.modelHint")}>
+                    <Input
+                      value={model}
+                      onChange={(e) => setModel(e.target.value)}
+                      placeholder="provider/model-name"
+                      spellCheck={false}
+                      className="font-mono text-[12px]"
+                    />
+                  </Field>
 
                   <Field
                     label={t("settings.apiKey")}
@@ -1007,43 +892,6 @@ function SettingsDialogBase({
                         </Button>
                       </div>
 
-                      <Section title={t("settings.auth.helpers")}>
-                        {auth.helpers.length === 0 ? (
-                          <p className="text-[10.5px] leading-relaxed text-muted-foreground/80">
-                            {t("settings.auth.noHelpers")}
-                          </p>
-                        ) : (
-                          <div className="max-h-32 space-y-1 overflow-y-auto rounded-md border border-border bg-background/40 px-2 py-1.5">
-                            {auth.helpers.map((helper, index) => (
-                              <div key={index} className="flex items-baseline gap-2 text-[10px]">
-                                <span
-                                  className={cn(
-                                    "shrink-0 rounded px-1 py-0.5 font-mono text-[9px]",
-                                    helper.active
-                                      ? "bg-primary/15 text-primary"
-                                      : "bg-muted text-muted-foreground",
-                                  )}
-                                >
-                                  {helper.kind}
-                                </span>
-                                <span
-                                  dir="ltr"
-                                  title={`${helper.origin} · ${helper.command}`}
-                                  className="truncate font-mono text-foreground/80"
-                                >
-                                  {helper.command || t("settings.auth.helperClears")}
-                                </span>
-                                <span
-                                  dir="ltr"
-                                  className="ms-auto shrink-0 truncate text-[9px] text-muted-foreground/60"
-                                >
-                                  {helper.target ?? t("settings.auth.allHosts")}
-                                </span>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </Section>
 
                       <Section title={t("settings.auth.test")} hint={t("settings.auth.testHint")}>
                         <div className="flex gap-1.5">
@@ -1113,6 +961,139 @@ function SettingsDialogBase({
                       </p>
                     </>
                   )}
+                </div>
+              ) : null}
+
+              {tab === "about" ? (
+                <div className="space-y-5">
+                  <div className="flex items-start gap-3">
+                    <div className="grid size-11 shrink-0 place-items-center rounded-lg bg-primary/15 ring-1 ring-primary/25">
+                      <PlugZap className="size-5 text-primary" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[14px] font-semibold">
+                        Gitwright{" "}
+                        <span className="font-mono text-[11px] font-normal text-muted-foreground">
+                          v{diagnostics?.app ?? "0.1.0"}
+                        </span>
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {t("settings.about.tagline")}
+                      </p>
+                      <p className="mt-1 text-[10.5px] text-muted-foreground/80">
+                        {t("settings.about.author")}: Mouhssine Ech-Chaair (ChaairSoft)
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="gap-1.5"
+                      onClick={() =>
+                        void openUrl("https://github.com/chaairsoft/gitwright")
+                      }
+                    >
+                      <Code2 className="size-3.5" />
+                      {t("settings.about.repository")}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="gap-1.5"
+                      onClick={() =>
+                        void openUrl("https://github.com/chaairsoft/gitwright/blob/main/LICENSE")
+                      }
+                    >
+                      <Scale className="size-3.5" />
+                      {t("settings.about.license")}
+                    </Button>
+                  </div>
+
+                  <Section title={t("settings.diagnostics")}>
+                    <div className="grid grid-cols-2 gap-x-6 gap-y-1 rounded-md border border-border bg-background/40 px-3 py-2">
+                      {[
+                        ["Gitwright", diagnostics?.app ?? "—"],
+                        ["git", diagnostics?.git ?? "—"],
+                        ["gh", diagnostics?.gh ?? "—"],
+                        [
+                          "system",
+                          diagnostics ? `${diagnostics.os} · ${diagnostics.arch}` : "—",
+                        ],
+                      ].map(([label, value]) => (
+                        <div key={label} className="flex items-baseline gap-2 text-[10.5px]">
+                          <span className="w-16 shrink-0 text-muted-foreground">{label}</span>
+                          <span
+                            dir="ltr"
+                            className="truncate text-start font-mono text-foreground/80"
+                          >
+                            {value}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="gap-1.5"
+                      onClick={copyDiagnostics}
+                      disabled={!diagnostics}
+                    >
+                      <Copy className="size-3.5" />
+                      {t("settings.copy")}
+                    </Button>
+                  </Section>
+
+                  <Section title={t("settings.update.title")} hint={t("settings.update.note")}>
+                    {update ? (
+                      <div className="rounded-md border border-primary/30 bg-primary/10 px-3 py-2">
+                        <p className="text-[11px] font-medium text-foreground">
+                          {t("settings.update.available", { version: update.version })}
+                        </p>
+                        {updatePhase === "downloading" ? (
+                          <div className="mt-2 space-y-1">
+                            <div className="h-1 overflow-hidden rounded-full bg-primary/20">
+                              <div
+                                className="h-full rounded-full bg-primary transition-[width] duration-200"
+                                style={{ width: `${updateProgress}%` }}
+                              />
+                            </div>
+                            <p className="text-[10px] text-muted-foreground">
+                              {t("settings.update.downloading", { percent: updateProgress })}
+                            </p>
+                          </div>
+                        ) : (
+                          <Button size="sm" className="mt-2 gap-1.5" onClick={installUpdate}>
+                            <Download className="size-3.5" />
+                            {t("settings.update.install")}
+                          </Button>
+                        )}
+                      </div>
+                    ) : (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="gap-1.5"
+                        onClick={checkUpdates}
+                        disabled={updatePhase === "checking"}
+                      >
+                        <RefreshCw
+                          className={cn(
+                            "size-3.5",
+                            updatePhase === "checking" && "animate-spin",
+                          )}
+                        />
+                        {updatePhase === "checking"
+                          ? t("settings.update.checking")
+                          : t("settings.update.check")}
+                      </Button>
+                    )}
+                  </Section>
+
+                  <p className="text-[10px] leading-relaxed text-muted-foreground/60">
+                    {t("settings.about.stack")}
+                  </p>
                 </div>
               ) : null}
 

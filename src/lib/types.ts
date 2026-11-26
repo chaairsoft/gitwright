@@ -66,7 +66,6 @@ export interface CommitResult {
 export interface Settings {
   baseUrl: string;
   model: string;
-  fastModel: string;
   apiKey: string;
   protectMain: boolean;
   recentRepos: RecentRepo[];

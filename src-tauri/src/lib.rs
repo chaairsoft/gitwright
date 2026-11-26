@@ -1,6 +1,7 @@
 mod agent;
 mod audit;
 mod auth;
+mod errors;
 mod git;
 mod llm;
 mod remote;
@@ -13,14 +14,15 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager};
 
 use agent::{ChatTurn, Plan, PlanResult, PlannedStep, PrDraft};
+use errors::ApiError;
 use git::{
     BlameResult, CommitResult, CompareResult, DiffPayload, ReflogEntry, RemoteInfo, RepoState,
     StashEntry, TagInfo,
 };
 use remote::{GhStatus, MergeStrategy, PrDetails, PrRef, PrSpec, PullRequest, ReleaseSpec};
 
-fn e(err: impl ToString) -> String {
-    err.to_string()
+fn e(err: impl ToString) -> ApiError {
+    ApiError::from_text(err.to_string())
 }
 
 /// Records every write operation, successful or not, in the append-only log.
@@ -28,14 +30,14 @@ fn audit<T>(
     app: &AppHandle,
     action: &str,
     detail: serde_json::Value,
-    result: Result<T, String>,
-) -> Result<T, String> {
+    result: Result<T, ApiError>,
+) -> Result<T, ApiError> {
     audit::record(
         app,
         action,
         &detail.to_string(),
         result.is_ok(),
-        result.as_ref().err().map(|s| s.as_str()),
+        result.as_ref().err().map(|e| e.detail.as_str()),
     );
     result
 }
@@ -45,7 +47,7 @@ fn audit<T>(
 // ---------------------------------------------------------------------------
 
 #[tauri::command]
-async fn open_repo(app: AppHandle, path: String) -> Result<RepoState, String> {
+async fn open_repo(app: AppHandle, path: String) -> Result<RepoState, ApiError> {
     let root = git::resolve_root(&path).await.map_err(e)?;
     let state = git::state(&root).await.map_err(e)?;
     let _ = settings::touch_recent(&app, &root);
@@ -65,7 +67,7 @@ async fn clone_repo(
     depth: Option<u32>,
     branch: Option<String>,
     on_progress: Channel<String>,
-) -> Result<RepoState, String> {
+) -> Result<RepoState, ApiError> {
     let cancel = Arc::new(AtomicBool::new(false));
     if let Ok(mut slot) = control.0.lock() {
         *slot = Some(cancel.clone());
@@ -104,17 +106,17 @@ fn cancel_clone(control: tauri::State<'_, CloneControl>) {
 }
 
 #[tauri::command]
-async fn remote_branches(url: String) -> Result<Vec<git::RemoteBranch>, String> {
+async fn remote_branches(url: String) -> Result<Vec<git::RemoteBranch>, ApiError> {
     git::remote_branches(&url).await.map_err(e)
 }
 
 #[tauri::command]
-async fn refresh(repo: String) -> Result<RepoState, String> {
+async fn refresh(repo: String) -> Result<RepoState, ApiError> {
     git::state(&repo).await.map_err(e)
 }
 
 #[tauri::command]
-async fn file_diff(repo: String, file: String, staged: bool) -> Result<DiffPayload, String> {
+async fn file_diff(repo: String, file: String, staged: bool) -> Result<DiffPayload, ApiError> {
     git::file_diff(&repo, &file, staged).await.map_err(e)
 }
 
@@ -123,14 +125,14 @@ async fn file_diff(repo: String, file: String, staged: bool) -> Result<DiffPaylo
 // ---------------------------------------------------------------------------
 
 #[tauri::command]
-async fn stage(app: AppHandle, repo: String, paths: Vec<String>) -> Result<RepoState, String> {
+async fn stage(app: AppHandle, repo: String, paths: Vec<String>) -> Result<RepoState, ApiError> {
     let detail = serde_json::json!({ "repo": &repo, "paths": &paths });
     let res = git::stage(&repo, &paths).await.map_err(e);
     audit(&app, "stage", detail, res)
 }
 
 #[tauri::command]
-async fn unstage(app: AppHandle, repo: String, paths: Vec<String>) -> Result<RepoState, String> {
+async fn unstage(app: AppHandle, repo: String, paths: Vec<String>) -> Result<RepoState, ApiError> {
     let detail = serde_json::json!({ "repo": &repo, "paths": &paths });
     let res = git::unstage(&repo, &paths).await.map_err(e);
     audit(&app, "unstage", detail, res)
@@ -143,7 +145,7 @@ async fn apply_patch(
     path: String,
     patch: String,
     reverse: bool,
-) -> Result<RepoState, String> {
+) -> Result<RepoState, ApiError> {
     let detail = serde_json::json!({
         "repo": &repo,
         "path": &path,
@@ -157,7 +159,7 @@ async fn apply_patch(
 }
 
 #[tauri::command]
-async fn discard(app: AppHandle, repo: String, paths: Vec<String>) -> Result<RepoState, String> {
+async fn discard(app: AppHandle, repo: String, paths: Vec<String>) -> Result<RepoState, ApiError> {
     let detail = serde_json::json!({ "repo": &repo, "paths": &paths });
     let res = git::discard(&repo, &paths).await.map_err(e);
     audit(&app, "discard", detail, res)
@@ -170,7 +172,7 @@ async fn commit(
     message: String,
     amend: bool,
     override_protected: bool,
-) -> Result<CommitResult, String> {
+) -> Result<CommitResult, ApiError> {
     let detail = serde_json::json!({
         "repo": &repo,
         "message": &message,
@@ -193,21 +195,21 @@ async fn create_branch(
     repo: String,
     name: String,
     checkout: bool,
-) -> Result<RepoState, String> {
+) -> Result<RepoState, ApiError> {
     let detail = serde_json::json!({ "repo": &repo, "name": &name, "checkout": checkout });
     let res = git::create_branch(&repo, &name, checkout).await.map_err(e);
     audit(&app, "create_branch", detail, res)
 }
 
 #[tauri::command]
-async fn switch_branch(app: AppHandle, repo: String, name: String) -> Result<RepoState, String> {
+async fn switch_branch(app: AppHandle, repo: String, name: String) -> Result<RepoState, ApiError> {
     let detail = serde_json::json!({ "repo": &repo, "name": &name });
     let res = git::switch_branch(&repo, &name).await.map_err(e);
     audit(&app, "switch_branch", detail, res)
 }
 
 #[tauri::command]
-async fn delete_branch(app: AppHandle, repo: String, name: String) -> Result<RepoState, String> {
+async fn delete_branch(app: AppHandle, repo: String, name: String) -> Result<RepoState, ApiError> {
     let detail = serde_json::json!({ "repo": &repo, "name": &name });
     let res = git::delete_branch(&repo, &name).await.map_err(e);
     audit(&app, "delete_branch", detail, res)
@@ -220,7 +222,7 @@ async fn push(
     remote: String,
     branch: String,
     set_upstream: bool,
-) -> Result<RepoState, String> {
+) -> Result<RepoState, ApiError> {
     let detail = serde_json::json!({
         "repo": &repo, "remote": &remote, "branch": &branch, "setUpstream": set_upstream
     });
@@ -231,14 +233,14 @@ async fn push(
 }
 
 #[tauri::command]
-async fn pull(app: AppHandle, repo: String) -> Result<RepoState, String> {
+async fn pull(app: AppHandle, repo: String) -> Result<RepoState, ApiError> {
     let detail = serde_json::json!({ "repo": &repo });
     let res = git::pull(&repo).await.map_err(e);
     audit(&app, "pull", detail, res)
 }
 
 #[tauri::command]
-async fn fetch(app: AppHandle, repo: String) -> Result<RepoState, String> {
+async fn fetch(app: AppHandle, repo: String) -> Result<RepoState, ApiError> {
     let detail = serde_json::json!({ "repo": &repo });
     let res = git::fetch(&repo).await.map_err(e);
     audit(&app, "fetch", detail, res)
@@ -249,7 +251,7 @@ async fn fetch(app: AppHandle, repo: String) -> Result<RepoState, String> {
 // ---------------------------------------------------------------------------
 
 #[tauri::command]
-async fn stash_list(repo: String) -> Result<Vec<StashEntry>, String> {
+async fn stash_list(repo: String) -> Result<Vec<StashEntry>, ApiError> {
     git::stash_list(&repo).await.map_err(e)
 }
 
@@ -258,28 +260,28 @@ async fn stash_push(
     app: AppHandle,
     repo: String,
     message: Option<String>,
-) -> Result<RepoState, String> {
+) -> Result<RepoState, ApiError> {
     let detail = serde_json::json!({ "repo": &repo, "message": &message });
     let res = git::stash_push(&repo, message).await.map_err(e);
     audit(&app, "stash_push", detail, res)
 }
 
 #[tauri::command]
-async fn stash_apply(app: AppHandle, repo: String, index: usize) -> Result<RepoState, String> {
+async fn stash_apply(app: AppHandle, repo: String, index: usize) -> Result<RepoState, ApiError> {
     let detail = serde_json::json!({ "repo": &repo, "index": index });
     let res = git::stash_apply(&repo, index).await.map_err(e);
     audit(&app, "stash_apply", detail, res)
 }
 
 #[tauri::command]
-async fn stash_pop(app: AppHandle, repo: String, index: usize) -> Result<RepoState, String> {
+async fn stash_pop(app: AppHandle, repo: String, index: usize) -> Result<RepoState, ApiError> {
     let detail = serde_json::json!({ "repo": &repo, "index": index });
     let res = git::stash_pop(&repo, index).await.map_err(e);
     audit(&app, "stash_pop", detail, res)
 }
 
 #[tauri::command]
-async fn stash_drop(app: AppHandle, repo: String, index: usize) -> Result<RepoState, String> {
+async fn stash_drop(app: AppHandle, repo: String, index: usize) -> Result<RepoState, ApiError> {
     let detail = serde_json::json!({ "repo": &repo, "index": index });
     let res = git::stash_drop(&repo, index).await.map_err(e);
     audit(&app, "stash_drop", detail, res)
@@ -294,9 +296,11 @@ async fn generate_commit_message(
     app: AppHandle,
     repo: String,
     use_staged: bool,
-) -> Result<String, String> {
-    let cfg = settings::llm_config_fast(&app)?;
-    agent::commit_message(&repo, use_staged, &cfg).await
+) -> Result<String, ApiError> {
+    let cfg = settings::llm_config(&app)?;
+    agent::commit_message(&repo, use_staged, &cfg)
+        .await
+        .map_err(e)
 }
 
 #[tauri::command]
@@ -305,9 +309,11 @@ async fn generate_pr_description(
     repo: String,
     base: String,
     head: String,
-) -> Result<PrDraft, String> {
-    let cfg = settings::llm_config_fast(&app)?;
-    agent::pr_description(&repo, &base, &head, &cfg).await
+) -> Result<PrDraft, ApiError> {
+    let cfg = settings::llm_config(&app)?;
+    agent::pr_description(&repo, &base, &head, &cfg)
+        .await
+        .map_err(e)
 }
 
 #[tauri::command]
@@ -315,9 +321,9 @@ async fn generate_release_notes(
     app: AppHandle,
     repo: String,
     from_tag: Option<String>,
-) -> Result<String, String> {
-    let cfg = settings::llm_config_fast(&app)?;
-    agent::release_notes(&repo, from_tag, &cfg).await
+) -> Result<String, ApiError> {
+    let cfg = settings::llm_config(&app)?;
+    agent::release_notes(&repo, from_tag, &cfg).await.map_err(e)
 }
 
 #[tauri::command]
@@ -326,9 +332,11 @@ async fn plan(
     repo: String,
     intent: String,
     history: Option<Vec<ChatTurn>>,
-) -> Result<Plan, String> {
+) -> Result<Plan, ApiError> {
     let cfg = settings::llm_config(&app)?;
-    agent::plan(&repo, &intent, history.unwrap_or_default().as_slice(), &cfg).await
+    agent::plan(&repo, &intent, history.unwrap_or_default().as_slice(), &cfg)
+        .await
+        .map_err(e)
 }
 
 #[tauri::command]
@@ -337,7 +345,7 @@ async fn explain(
     repo: String,
     question: String,
     history: Option<Vec<ChatTurn>>,
-) -> Result<String, String> {
+) -> Result<String, ApiError> {
     let cfg = settings::llm_config(&app)?;
     agent::explain(
         &repo,
@@ -346,6 +354,7 @@ async fn explain(
         &cfg,
     )
     .await
+    .map_err(e)
 }
 
 #[tauri::command]
@@ -354,7 +363,7 @@ async fn execute_plan(
     repo: String,
     steps: Vec<PlannedStep>,
     allow_protected: bool,
-) -> Result<PlanResult, String> {
+) -> Result<PlanResult, ApiError> {
     let result = agent::execute(&repo, &steps, allow_protected).await;
     let detail = serde_json::json!({
         "repo": &repo,
@@ -382,16 +391,16 @@ async fn gh_status(repo: String) -> GhStatus {
 }
 
 #[tauri::command]
-async fn list_prs(repo: String, state: String) -> Result<Vec<PullRequest>, String> {
-    remote::list_prs(&repo, &state).await
+async fn list_prs(repo: String, state: String) -> Result<Vec<PullRequest>, ApiError> {
+    remote::list_prs(&repo, &state).await.map_err(e)
 }
 
 #[tauri::command]
-async fn create_pr(app: AppHandle, repo: String, spec: PrSpec) -> Result<PrRef, String> {
+async fn create_pr(app: AppHandle, repo: String, spec: PrSpec) -> Result<PrRef, ApiError> {
     let detail = serde_json::json!({
         "repo": &repo, "title": &spec.title, "base": &spec.base, "head": &spec.head
     });
-    let res = remote::create_pr(&repo, spec).await;
+    let res = remote::create_pr(&repo, spec).await.map_err(e);
     audit(&app, "create_pr", detail, res)
 }
 
@@ -402,24 +411,30 @@ async fn merge_pr(
     number: u64,
     strategy: MergeStrategy,
     delete_branch: bool,
-) -> Result<(), String> {
+) -> Result<(), ApiError> {
     let detail = serde_json::json!({
         "repo": &repo, "number": number, "strategy": format!("{strategy:?}"), "deleteBranch": delete_branch
     });
-    let res = remote::merge_pr(&repo, number, strategy, delete_branch).await;
+    let res = remote::merge_pr(&repo, number, strategy, delete_branch)
+        .await
+        .map_err(e);
     audit(&app, "merge_pr", detail, res)
 }
 
 #[tauri::command]
-async fn create_release(app: AppHandle, repo: String, spec: ReleaseSpec) -> Result<PrRef, String> {
+async fn create_release(
+    app: AppHandle,
+    repo: String,
+    spec: ReleaseSpec,
+) -> Result<PrRef, ApiError> {
     let detail = serde_json::json!({ "repo": &repo, "tag": &spec.tag });
-    let res = remote::create_release(&repo, spec).await;
+    let res = remote::create_release(&repo, spec).await.map_err(e);
     audit(&app, "create_release", detail, res)
 }
 
 #[tauri::command]
-async fn pr_details(repo: String, number: u64) -> Result<PrDetails, String> {
-    remote::pr_details(&repo, number).await
+async fn pr_details(repo: String, number: u64) -> Result<PrDetails, ApiError> {
+    remote::pr_details(&repo, number).await.map_err(e)
 }
 
 #[tauri::command]
@@ -429,11 +444,13 @@ async fn review_pr(
     number: u64,
     verdict: String,
     body: String,
-) -> Result<(), String> {
+) -> Result<(), ApiError> {
     let detail = serde_json::json!({
         "repo": &repo, "number": number, "verdict": &verdict, "bodyBytes": body.len()
     });
-    let res = remote::review_pr(&repo, number, &verdict, &body).await;
+    let res = remote::review_pr(&repo, number, &verdict, &body)
+        .await
+        .map_err(e);
     audit(&app, "review_pr", detail, res)
 }
 
@@ -443,9 +460,9 @@ async fn set_pr_draft(
     repo: String,
     number: u64,
     draft: bool,
-) -> Result<(), String> {
+) -> Result<(), ApiError> {
     let detail = serde_json::json!({ "repo": &repo, "number": number, "draft": draft });
-    let res = remote::set_pr_draft(&repo, number, draft).await;
+    let res = remote::set_pr_draft(&repo, number, draft).await.map_err(e);
     audit(&app, "set_pr_draft", detail, res)
 }
 
@@ -455,9 +472,11 @@ async fn set_pr_state(
     repo: String,
     number: u64,
     action: String,
-) -> Result<(), String> {
+) -> Result<(), ApiError> {
     let detail = serde_json::json!({ "repo": &repo, "number": number, "action": &action });
-    let res = remote::set_pr_state(&repo, number, &action).await;
+    let res = remote::set_pr_state(&repo, number, &action)
+        .await
+        .map_err(e);
     audit(&app, "set_pr_state", detail, res)
 }
 
@@ -468,9 +487,9 @@ async fn edit_pr(
     number: u64,
     title: Option<String>,
     body: Option<String>,
-) -> Result<(), String> {
+) -> Result<(), ApiError> {
     let detail = serde_json::json!({ "repo": &repo, "number": number });
-    let res = remote::edit_pr(&repo, number, title, body).await;
+    let res = remote::edit_pr(&repo, number, title, body).await.map_err(e);
     audit(&app, "edit_pr", detail, res)
 }
 
@@ -481,11 +500,13 @@ async fn set_auto_merge(
     number: u64,
     strategy: MergeStrategy,
     enabled: bool,
-) -> Result<(), String> {
+) -> Result<(), ApiError> {
     let detail = serde_json::json!({
         "repo": &repo, "number": number, "strategy": format!("{strategy:?}"), "enabled": enabled
     });
-    let res = remote::set_auto_merge(&repo, number, strategy, enabled).await;
+    let res = remote::set_auto_merge(&repo, number, strategy, enabled)
+        .await
+        .map_err(e);
     audit(&app, "set_auto_merge", detail, res)
 }
 
@@ -530,8 +551,8 @@ async fn git_auth_info() -> auth::GitAuthInfo {
 
 /// Runs `git ls-remote` against a URL with the user's own credentials.
 #[tauri::command]
-async fn git_auth_test(url: String) -> Result<auth::AuthTest, String> {
-    auth::test(&url).await
+async fn git_auth_test(url: String) -> Result<auth::AuthTest, ApiError> {
+    auth::test(&url).await.map_err(e)
 }
 
 #[tauri::command]
@@ -559,19 +580,32 @@ fn get_settings(app: AppHandle) -> settings::SettingsDto {
     settings::get(&app)
 }
 
+/// Removes a single repository from the recent list (no files are deleted).
+#[tauri::command]
+fn remove_recent_repo(app: AppHandle, path: String) -> Result<settings::SettingsDto, ApiError> {
+    settings::remove_recent(&app, &path).map_err(e)
+}
+
+/// Clears the recent list (no files are deleted).
+#[tauri::command]
+fn clear_recent_repos(app: AppHandle) -> Result<settings::SettingsDto, ApiError> {
+    settings::clear_recent(&app).map_err(e)
+}
+
 #[tauri::command]
 async fn save_settings(
     app: AppHandle,
     settings: settings::SettingsDto,
-) -> Result<settings::SettingsDto, String> {
+) -> Result<settings::SettingsDto, ApiError> {
     // Keychain prompts are blocking: keep them off the main thread.
-    tauri::async_runtime::spawn_blocking(move || settings::save(&app, settings))
+    let saved = tauri::async_runtime::spawn_blocking(move || settings::save(&app, settings))
         .await
-        .map_err(|e| format!("could not save settings: {e}"))?
+        .map_err(|err| ApiError::from_text(format!("could not save settings: {err}")))?;
+    saved.map_err(e)
 }
 
 #[tauri::command]
-async fn test_llm(base_url: String, model: String, api_key: String) -> Result<String, String> {
+async fn test_llm(base_url: String, model: String, api_key: String) -> Result<String, ApiError> {
     let cfg = llm::LlmCfg {
         base_url,
         model,
@@ -596,7 +630,7 @@ fn audit_tail(app: AppHandle, limit: Option<usize>) -> Vec<audit::AuditEntry> {
 // ---------------------------------------------------------------------------
 
 #[tauri::command]
-async fn reflog(repo: String, limit: Option<usize>) -> Result<Vec<ReflogEntry>, String> {
+async fn reflog(repo: String, limit: Option<usize>) -> Result<Vec<ReflogEntry>, ApiError> {
     git::reflog(&repo, limit.unwrap_or(60)).await.map_err(e)
 }
 
@@ -605,7 +639,7 @@ async fn undo_last_commit(
     app: AppHandle,
     repo: String,
     confirm: bool,
-) -> Result<RepoState, String> {
+) -> Result<RepoState, ApiError> {
     let detail = serde_json::json!({ "repo": &repo, "confirm": confirm });
     let res = git::undo_last_commit(&repo, confirm).await.map_err(e);
     audit(&app, "undo_last_commit", detail, res)
@@ -617,14 +651,14 @@ async fn branch_from(
     repo: String,
     name: String,
     oid: String,
-) -> Result<RepoState, String> {
+) -> Result<RepoState, ApiError> {
     let detail = serde_json::json!({ "repo": &repo, "name": &name, "oid": &oid });
     let res = git::branch_from(&repo, &name, &oid).await.map_err(e);
     audit(&app, "branch_from", detail, res)
 }
 
 #[tauri::command]
-async fn list_tags(repo: String) -> Result<Vec<TagInfo>, String> {
+async fn list_tags(repo: String) -> Result<Vec<TagInfo>, ApiError> {
     git::tags(&repo).await.map_err(e)
 }
 
@@ -635,7 +669,7 @@ async fn create_tag(
     name: String,
     message: Option<String>,
     target: Option<String>,
-) -> Result<RepoState, String> {
+) -> Result<RepoState, ApiError> {
     let detail = serde_json::json!({ "repo": &repo, "name": &name, "target": &target });
     let res = git::create_tag(&repo, &name, message, target)
         .await
@@ -649,14 +683,14 @@ async fn delete_tag(
     repo: String,
     name: String,
     confirm: bool,
-) -> Result<RepoState, String> {
+) -> Result<RepoState, ApiError> {
     let detail = serde_json::json!({ "repo": &repo, "name": &name, "confirm": confirm });
     let res = git::delete_tag(&repo, &name, confirm).await.map_err(e);
     audit(&app, "delete_tag", detail, res)
 }
 
 #[tauri::command]
-async fn list_remotes(repo: String) -> Result<Vec<RemoteInfo>, String> {
+async fn list_remotes(repo: String) -> Result<Vec<RemoteInfo>, ApiError> {
     git::remotes(&repo).await.map_err(e)
 }
 
@@ -666,7 +700,7 @@ async fn remote_add(
     repo: String,
     name: String,
     url: String,
-) -> Result<RepoState, String> {
+) -> Result<RepoState, ApiError> {
     let detail = serde_json::json!({ "repo": &repo, "name": &name });
     let res = git::remote_add(&repo, &name, &url).await.map_err(e);
     audit(&app, "remote_add", detail, res)
@@ -678,14 +712,14 @@ async fn remote_set_url(
     repo: String,
     name: String,
     url: String,
-) -> Result<RepoState, String> {
+) -> Result<RepoState, ApiError> {
     let detail = serde_json::json!({ "repo": &repo, "name": &name });
     let res = git::remote_set_url(&repo, &name, &url).await.map_err(e);
     audit(&app, "remote_set_url", detail, res)
 }
 
 #[tauri::command]
-async fn remote_remove(app: AppHandle, repo: String, name: String) -> Result<RepoState, String> {
+async fn remote_remove(app: AppHandle, repo: String, name: String) -> Result<RepoState, ApiError> {
     let detail = serde_json::json!({ "repo": &repo, "name": &name });
     let res = git::remote_remove(&repo, &name).await.map_err(e);
     audit(&app, "remote_remove", detail, res)
@@ -696,7 +730,7 @@ async fn compare_branches(
     repo: String,
     base: String,
     head: String,
-) -> Result<CompareResult, String> {
+) -> Result<CompareResult, ApiError> {
     git::compare(&repo, &base, &head).await.map_err(e)
 }
 
@@ -705,24 +739,28 @@ async fn file_history(
     repo: String,
     path: String,
     limit: Option<usize>,
-) -> Result<Vec<git::CommitInfo>, String> {
+) -> Result<Vec<git::CommitInfo>, ApiError> {
     git::file_history(&repo, &path, limit.unwrap_or(50))
         .await
         .map_err(e)
 }
 
 #[tauri::command]
-async fn commit_details(repo: String, oid: String) -> Result<git::CommitDetails, String> {
+async fn commit_details(repo: String, oid: String) -> Result<git::CommitDetails, ApiError> {
     git::commit_details(&repo, &oid).await.map_err(e)
 }
 
 #[tauri::command]
-async fn commit_file_diff(repo: String, oid: String, path: String) -> Result<DiffPayload, String> {
+async fn commit_file_diff(
+    repo: String,
+    oid: String,
+    path: String,
+) -> Result<DiffPayload, ApiError> {
     git::commit_file_diff(&repo, &oid, &path).await.map_err(e)
 }
 
 #[tauri::command]
-async fn blame(repo: String, path: String, rev: Option<String>) -> Result<BlameResult, String> {
+async fn blame(repo: String, path: String, rev: Option<String>) -> Result<BlameResult, ApiError> {
     git::blame(&repo, &path, rev).await.map_err(e)
 }
 
@@ -731,7 +769,7 @@ async fn search_commits(
     repo: String,
     query: String,
     limit: Option<usize>,
-) -> Result<Vec<git::CommitInfo>, String> {
+) -> Result<Vec<git::CommitInfo>, ApiError> {
     git::search_commits(&repo, &query, limit.unwrap_or(50))
         .await
         .map_err(e)
@@ -821,6 +859,8 @@ pub fn run() {
             git_auth_test,
             get_settings,
             save_settings,
+            remove_recent_repo,
+            clear_recent_repos,
             test_llm,
             audit_tail
         ])

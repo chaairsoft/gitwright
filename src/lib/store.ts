@@ -98,6 +98,8 @@ interface Store {
   switchBranch: (name: string) => Promise<void>;
   deleteBranch: (name: string) => Promise<void>;
   saveSettings: (next: Settings) => Promise<boolean>;
+  removeRecent: (path: string) => Promise<void>;
+  clearRecents: () => Promise<void>;
   toast: (kind: Toast["kind"], text: string) => void;
   removeToast: (id: string) => void;
   askAgent: (intent: string) => Promise<void>;
@@ -370,6 +372,24 @@ export const useStore = create<Store>((set, get) => {
         applyState(await api.deleteBranch(state.summary.root, name));
         toast("success", tr("toast.branchDeleted", { name }));
       });
+    },
+
+    removeRecent: async (path) => {
+      try {
+        const settings = await api.removeRecentRepo(path);
+        set({ settings });
+      } catch (err) {
+        toast("error", errorText(err));
+      }
+    },
+
+    clearRecents: async () => {
+      try {
+        const settings = await api.clearRecentRepos();
+        set({ settings });
+      } catch (err) {
+        toast("error", errorText(err));
+      }
     },
 
     saveSettings: async (next) => {

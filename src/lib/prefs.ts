@@ -6,7 +6,6 @@ import { ACCENTS, NEUTRALS, type AccentId, type NeutralId } from "./palettes";
 export type Theme = "light" | "dark" | "system";
 export type ResolvedTheme = "light" | "dark";
 export type Lang = "en" | "ar";
-export type Numerals = "latin" | "arabic";
 export type DiffLayout = "unified" | "split";
 
 const PREFIX = "gitwright.";
@@ -29,8 +28,6 @@ export interface Appearance {
   fontLatin: string;
   fontArabic: string;
   fontMono: string;
-  numerals: Numerals;
-  reduceMotion: boolean;
 }
 
 export const DEFAULT_APPEARANCE: Appearance = {
@@ -40,8 +37,6 @@ export const DEFAULT_APPEARANCE: Appearance = {
   fontLatin: "inter",
   fontArabic: "noto",
   fontMono: "jetbrains",
-  numerals: "latin",
-  reduceMotion: false,
 };
 
 /** Layout is stored per repository; this is the starting point. */
@@ -136,8 +131,6 @@ function applyFonts(appearance: Appearance, lang: Lang) {
 
 function applyMotion(appearance: Appearance) {
   const root = document.documentElement;
-  if (appearance.reduceMotion) root.setAttribute("data-reduce-motion", "");
-  else root.removeAttribute("data-reduce-motion");
 }
 
 function applyAll(appearance: Appearance, lang: Lang) {
@@ -165,8 +158,6 @@ function sanitizeAppearance(raw: unknown): Appearance {
     fontLatin: value.fontLatin ?? DEFAULT_APPEARANCE.fontLatin,
     fontArabic: value.fontArabic ?? DEFAULT_APPEARANCE.fontArabic,
     fontMono: value.fontMono ?? DEFAULT_APPEARANCE.fontMono,
-    numerals: value.numerals === "arabic" ? "arabic" : "latin",
-    reduceMotion: value.reduceMotion === true,
   };
 }
 

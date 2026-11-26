@@ -296,15 +296,6 @@
     @apply inline-flex h-5 min-w-5 items-center justify-center rounded border border-border bg-muted px-1 text-[10px] font-medium text-muted-foreground;
   }
 
-  /* Explicit preference wins over the OS setting. */
-  [data-reduce-motion] *,
-  [data-reduce-motion] *::before,
-  [data-reduce-motion] *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
-
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,

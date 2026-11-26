@@ -40,38 +40,39 @@ plan, then run it against real `git`.
 
 ## Screenshots
 
-<table>
+<p align="center">
+  <img src="docs/screenshots/changes.png" alt="Changes list with the diff panel and commit composer" width="920" />
+</p>
 
+<table>
   <tr>
     <td width="50%"><img src="docs/screenshots/history.png" alt="History tab with commit details" width="440" /></td>
     <td width="50%"><img src="docs/screenshots/appearance.png" alt="Appearance settings: theme, language, accents, fonts" width="440" /></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/git-auth.png" alt="Git authentication panel with a connection test" width="440" /></td>
+    <td width="50%"><img src="docs/screenshots/git-status.png" alt="Git status panel with a connection test" width="440" /></td>
     <td width="50%"><img src="docs/screenshots/arabic.png" alt="Arabic interface with a right-to-left layout" width="440" /></td>
-  </tr>
-   <tr>
-    <td width="50%">
-    <img src="docs/screenshots/changes.png" alt="Changes list with the diff panel and commit composer" width="440" />
-    </td>
   </tr>
 </table>
 
+<p align="center">
+  <img src="docs/screenshots/about.png" alt="About tab: version, author, links, diagnostics and updates" width="920" />
+</p>
+
+<p align="center"><sub>Screenshots use a fictional <code>acme-dashboard</code> repository. The UI is shown in both English and Arabic.</sub></p>
+
 ### Light mode
+
+<p align="center">
+  <img src="docs/screenshots/changes-light.png" alt="Changes list and diff in light mode" width="920" />
+</p>
 
 <table>
   <tr>
     <td width="50%"><img src="docs/screenshots/history-light.png" alt="History and commit details in light mode" width="440" /></td>
-    <td width="50%"><img src="docs/screenshots/git-auth-light.png" alt="Git authentication panel in light mode" width="440" /></td>
-  </tr>
-
-  <tr>
-    <td width="50%">
-    <img src="docs/screenshots/changes-light.png" alt="Changes list and diff in light mode" width="440" />
-    </td>
+    <td width="50%"><img src="docs/screenshots/git-status-light.png" alt="Git status panel in light mode" width="440" /></td>
   </tr>
 </table>
-
 
 ## Why
 
@@ -162,9 +163,8 @@ fully bilingual (English/Arabic with true RTL).
 | ✅ Accents | 7 presets plus a custom hex, with a WCAG AA contrast check |
 | ✅ Neutrals | 4 neutral scales for backgrounds, borders and cards |
 | ✅ Fonts | Bundled OFL families for Latin, Arabic and code, plus a System option |
-| ✅ Numerals | Latin or Arabic-Indic digits in dates and relative times |
 | ✅ Layout | Collapsible sidebar and detail panel, draggable widths, per-repository layout memory |
-| ✅ Motion | Reduce-motion switch, no dialog animation (WebKitGTK flicker fix) |
+| ✅ Motion | Follows the OS reduced-motion setting; no dialog animation (WebKitGTK flicker fix) |
 | ✅ Bilingual UI | Full English and Arabic dictionaries; a missing Arabic key is a TypeScript error |
 
 ### Settings and safety
@@ -173,8 +173,10 @@ fully bilingual (English/Arabic with true RTL).
 |---|---|
 | ✅ API key storage | OS keychain (Secret Service / Keychain / Credential Manager), `0600` file fallback |
 | ✅ Audit log | Append-only JSONL for every write operation, viewable in-app, 0600, rotated at 2 MB |
-| ✅ Git auth panel | Shows the effective HTTPS helper, SSH agent, gh account/scopes; live `ls-remote` test |
-| ✅ Diagnostics | One-click copy of app/git/gh/OS versions |
+| ✅ Git status | Effective HTTPS helper, SSH agent, gh account/scopes and a live `ls-remote` test |
+| ✅ About tab | Version, author, license, links, one-click diagnostics and the update check |
+| ✅ Recent repositories | Remove one entry or clear the list; repositories on disk are untouched |
+| ✅ Friendly errors | Rust classifies failures into stable codes; the UI shows a translated, actionable sentence |
 | ✅ Reset UI prefs | Inline-confirmed reset of theme/language/palette/fonts/layout |
 | ✅ Updater | Signed updates from GitHub Releases, verified before install |
 
@@ -243,7 +245,7 @@ Legend: ✅ shipped · 🚧 in progress · ⬜ planned · effort: S (days), M (1
 **Agent**
 
 - ✅ Plan and execute with a closed action schema and explicit approval
-- ✅ Explain/diagnose mode, multi-turn context, model routing (cheap model for text)
+- ✅ Explain/diagnose mode and multi-turn context
 - ✅ AI commit messages, PR descriptions and release notes
 - ✅ Repository conventions from `.gitwright/rules.md`
 - ✅ Append-only audit log for every write operation
@@ -266,12 +268,13 @@ Legend: ✅ shipped · 🚧 in progress · ⬜ planned · effort: S (days), M (1
 **Platform and quality**
 
 - ✅ English and Arabic UI with RTL, 7 accents, 4 neutrals, custom hex with WCAG check
-- ✅ Bundled OFL fonts, Arabic-Indic numerals, reduce-motion switch
+- ✅ Bundled OFL fonts, reduce-motion switch
 - ✅ Onboarding, shortcuts dialog, collapsible/resizable panels
-- ✅ Keychain storage with `0600` fallback, Git authentication panel with a live `ls-remote` test
-- ✅ Diagnostics export, UI preferences reset
+- ✅ Keychain storage with `0600` fallback, Git status panel with a live `ls-remote` test
+- ✅ About tab with diagnostics, UI preferences reset
 - ✅ Signed auto-update from GitHub Releases
 - ✅ Full icon set (`.ico`, `.icns`, store assets), MIT license
+- ✅ Typed Rust error codes translated in the UI, so failures read as actions
 - ✅ CI: `cargo fmt --check`, `clippy -D warnings`, tests on Linux and macOS, Windows compile
   check, `tsc` + Vite build, Dependabot
 
@@ -296,9 +299,7 @@ Legend: ✅ shipped · 🚧 in progress · ⬜ planned · effort: S (days), M (1
 | Platform | Open in external editor at the selected line; desktop notifications; tray icon | M |
 | Platform | Accessibility modes (high contrast, colour-blind, `forced-colors`), theme import/export | M |
 | Platform | Font size/density and a live preview in Appearance | S |
-| Platform | Arabic-Indic numerals in counters and diff stats | S |
 | Quality | Frontend tests (Vitest + Testing Library) and E2E via `tauri-driver` | M |
-| Quality | Structured IPC errors with translated messages instead of raw English | M |
 | Quality | Log levels and an exportable diagnostics bundle | S |
 | Quality | Stronger secret redaction (entropy detection, file denylist) | M |
 | Quality | Windows runtime testing (CRLF, long paths, `git.exe`) | M |
@@ -441,7 +442,9 @@ React (WebView)  ──invoke──▶  Rust commands  ──argv──▶  git 
 | `src-tauri/src/audit.rs` | Append-only JSONL audit trail |
 | `src/lib/store.ts` | UI state and every async operation |
 | `src/components/` | Sidebar, header, changes, diff, composer, history, pulls, agent |
-| `src/lib/i18n.ts` | Typed en/ar dictionaries (missing Arabic key = compile error) |
+| `src-tauri/src/errors.rs` | Classifies failures into stable error codes for the UI |
+| `src/lib/i18n.ts` | Translation loader; typed keys from the JSON files |
+| `src/locales/{en,ar}.json` | All UI text, one file per language (a missing Arabic key is a compile error) |
 
 Why not libgit2? It lags behind real Git for hooks, credential helpers, LFS and merge
 strategies. Gitwright drives the system `git`, so your configuration behaves exactly as it
@@ -495,9 +498,9 @@ at 2 MB. The webview storage holds no secrets.
 ## Languages and appearance
 
 The UI ships with complete English and Arabic dictionaries. Arabic switches the document to
-`dir="rtl"`, mirrors the layout, uses an Arabic font family, and can render dates with
-Arabic-Indic digits. A missing Arabic key fails the type check, so the two languages stay in
-sync.
+`dir="rtl"`, mirrors the layout and uses an Arabic font family. Dates and counts always use
+Latin digits (1, 2, 3) in both languages. A missing Arabic key fails the type check, so the
+two languages stay in sync.
 
 Appearance settings apply before the first paint (no flash), are stored per device, and can be
 reset from `Settings → Appearance`.

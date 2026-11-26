@@ -1,4 +1,6 @@
 import { invoke, type Channel } from "@tauri-apps/api/core";
+import { translate, type MessageKey } from "./i18n";
+import { usePrefs } from "./prefs";
 import type {
   AuditEntry,
   BlameResult,
@@ -78,6 +80,9 @@ export const api = {
   getSettings: () => call<Settings>("get_settings"),
   saveSettings: (settings: Settings) =>
     call<Settings>("save_settings", { settings }),
+  removeRecentRepo: (path: string) =>
+    call<Settings>("remove_recent_repo", { path }),
+  clearRecentRepos: () => call<Settings>("clear_recent_repos"),
   testLlm: (baseUrl: string, model: string, apiKey: string) =>
     call<string>("test_llm", { baseUrl, model, apiKey }),
   ghStatus: (repo: string) => call<GhStatus>("gh_status", { repo }),
@@ -163,11 +168,33 @@ export const api = {
   gitAuthTest: (url: string) => call<GitAuthTest>("git_auth_test", { url }),
 };
 
+
+/**
+ * Turns a rejected command into text the user can act on.
+ *
+ * Rust commands reject with `{ code, detail }`; `code` maps to an
+ * `error.<code>` translation, and `detail` is kept as the fallback. Errors from
+ * JS plugins (for example the updater) arrive as plain Error objects.
+ */
 export function errorText(error: unknown): string {
-  if (typeof error === "string") return error;
-  if (error instanceof Error) return error.message;
-  if (error && typeof error === "object" && "message" in error) {
-    return String((error as { message: unknown }).message);
+  const lang = usePrefs.getState().lang;
+
+  if (error && typeof error === "object") {
+    const data = error as { code?: unknown; detail?: unknown; message?: unknown };
+
+    if (typeof data.code === "string") {
+      if (data.code !== "unknown" && data.code !== "message") {
+        const key = `error.${data.code}` as MessageKey;
+        const text = translate(lang, key);
+        if (text !== key) return text;
+      }
+      if (typeof data.detail === "string" && data.detail.trim()) return data.detail;
+      return translate(lang, "error.unknown");
+    }
+
+    if (typeof data.message === "string") return data.message;
   }
+
+  if (typeof error === "string") return error;
   return String(error);
 }

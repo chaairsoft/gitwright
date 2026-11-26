@@ -14,6 +14,7 @@ import {
   Search,
   Settings,
   Trash2,
+  X,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useI18n } from "@/lib/i18n";
@@ -54,6 +55,8 @@ function SidebarBase({ onOpenSettings }: { onOpenSettings: () => void }) {
   const deleteBranch = useStore((s) => s.deleteBranch);
   const createBranch = useStore((s) => s.createBranch);
   const busy = useStore((s) => s.busy);
+  const removeRecent = useStore((s) => s.removeRecent);
+  const clearRecents = useStore((s) => s.clearRecents);
 
   const { t } = useI18n();
 
@@ -131,15 +134,39 @@ function SidebarBase({ onOpenSettings }: { onOpenSettings: () => void }) {
               </div>
             ) : (
               settings?.recentRepos.map((repo) => (
-                <DropdownItem key={repo.path} onSelect={() => openRepo(repo.path)}>
-                  <FolderGit2 className="size-3.5 text-muted-foreground" />
-                  <span className="truncate">{repo.name}</span>
-                  {state?.summary.root === repo.path ? (
-                    <Check className="ms-auto size-3 text-primary" />
-                  ) : null}
-                </DropdownItem>
+                <div key={repo.path} className="group/recent relative">
+                  <DropdownItem onSelect={() => openRepo(repo.path)} className="pe-7">
+                    <FolderGit2 className="size-3.5 text-muted-foreground" />
+                    <span className="truncate">{repo.name}</span>
+                    {state?.summary.root === repo.path ? (
+                      <Check className="ms-auto size-3 text-primary" />
+                    ) : null}
+                  </DropdownItem>
+                  <button
+                    type="button"
+                    aria-label={t("sidebar.removeRecent")}
+                    title={t("sidebar.removeRecent")}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      void removeRecent(repo.path);
+                    }}
+                    className="absolute end-1.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground/50 opacity-0 transition-opacity hover:text-destructive focus-visible:opacity-100 group-hover/recent:opacity-100"
+                  >
+                    <X className="size-3" />
+                  </button>
+                </div>
               ))
             )}
+            {(settings?.recentRepos ?? []).length > 0 ? (
+              <DropdownItem
+                onSelect={() => void clearRecents()}
+                className="text-muted-foreground"
+              >
+                <Trash2 className="size-3.5" /> {t("sidebar.clearRecent")}
+              </DropdownItem>
+            ) : null}
             <DropdownSeparator />
             <DropdownItem onSelect={chooseFolder}>
               <Plus className="size-3.5" /> {t("sidebar.openFolder")}
