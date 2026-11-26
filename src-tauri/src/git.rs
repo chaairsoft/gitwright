@@ -1319,7 +1319,7 @@ fn validate_remote_name(name: &str) -> GResult<()> {
 }
 
 /// Git's `ext::` transport executes a command locally. Never accept it.
-fn validate_remote_url(url: &str) -> GResult<()> {
+pub(crate) fn validate_remote_url(url: &str) -> GResult<()> {
     let url = url.trim();
     if url.is_empty() || url.len() > 2000 || url.starts_with('-') {
         return msg("invalid remote URL");

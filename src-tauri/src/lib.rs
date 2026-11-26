@@ -1,5 +1,6 @@
 mod agent;
 mod audit;
+mod auth;
 mod git;
 mod llm;
 mod remote;
@@ -519,6 +520,19 @@ fn tool_version(command: &str) -> String {
 }
 
 /// Versions used by the diagnostics block in Settings.
+/// Reports how git would authenticate on this machine. Read-only: no token is
+/// read, and helper commands are masked before they reach the UI.
+#[tauri::command]
+async fn git_auth_info() -> auth::GitAuthInfo {
+    auth::info().await
+}
+
+/// Runs `git ls-remote` against a URL with the user's own credentials.
+#[tauri::command]
+async fn git_auth_test(url: String) -> Result<auth::AuthTest, String> {
+    auth::test(&url).await
+}
+
 #[tauri::command]
 fn diagnostics() -> DiagnosticsInfo {
     DiagnosticsInfo {
@@ -804,6 +818,8 @@ pub fn run() {
             set_auto_merge,
             show_main_window,
             diagnostics,
+            git_auth_info,
+            git_auth_test,
             get_settings,
             save_settings,
             test_llm,

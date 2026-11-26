@@ -99,6 +99,25 @@ Authorization: Bearer <key>
 
 > **نصيحة تكلفة:** استخدم نموذجًا صغيرًا لرسائل الكوميت، وأقوى قليلًا للتخطيط.
 
+### مصادقة Git (Settings ← Git authentication)
+
+التطبيق لا يطلب بيانات GitHub ولا يخزّنها: `git` هو من يصادق عبر
+`credential.helper` (HTTPS) أو وكيل SSH الموجود على جهازك. هذا التبويب يوضّح
+أي طريقة سيستخدمها Git فعليًا، ويعطي اختبار اتصال حقيقي:
+
+| ما يُعرض | من أين |
+|---|---|
+| إصدار Git | `git --version` |
+| مساعد HTTPS الفعّال | `git config --get-urlmatch credential.helper https://github.com` |
+| المساعدون المُعرَّفون | `git config --show-origin --get-regexp '^credential\.'` |
+| وكيل SSH وعدد المفاتيح | `SSH_AUTH_SOCK` + `ssh-add -l` |
+| حساب GitHub والنطاقات | `gh auth status` |
+| ملف الاعتماد | وجود `~/.git-credentials` فقط — لا يُقرأ محتواه |
+| **اختبار الاتصال** | `git ls-remote --heads -- <url>` باعتمادك |
+
+الأوامر تُنقَّح قبل العرض، ولا يُعاد أي توكن إلى الواجهة. الاختبار لا يحفظ شيئًا،
+ولا يُسجَّل في سجل التدقيق (عملية قراءة فقط).
+
 ---
 
 ## المعمارية
@@ -116,6 +135,7 @@ React (WebView)  ──invoke──▶  Rust commands  ──argv──▶  git
 | `src-tauri/src/agent.rs` | مخطّط الخطوات `PlannedStep`، الـ planner، المنفّذ، رسائل الكوميت |
 | `src-tauri/src/llm.rs` | عميل OpenAI-compatible + تنظيف مخرجات النموذج |
 | `src-tauri/src/remote.rs` | أوامر `gh`: PR، merge، release، حالة المصادقة |
+| `src-tauri/src/auth.rs` | كشف طريقة مصادقة Git على الجهاز + اختبار `ls-remote` (قراءة فقط) |
 | `src-tauri/src/settings.rs` | الإعدادات، keychain مع بديل `0600` |
 | `src-tauri/src/audit.rs` | سجل JSONL إضافي فقط لكل عملية كتابة |
 | `src/lib/store.ts` | حالة الواجهة وكل العمليات غير المتزامنة |
@@ -143,6 +163,8 @@ React (WebView)  ──invoke──▶  Rust commands  ──argv──▶  git
 10. **بلا `--no-verify`.** خطافات Git تعمل كما هي.
 11. **`gh` بلا توكن عندنا.** يستخدم التطبيق جلسة `gh` المخزّنة في keychain النظام؛ لا نطلب
     توكن GitHub ولا نخزّنه.
+    وبنفس المبدأ: عمليات Git تستخدم اعتماد جهازك (credential helper أو SSH agent) كما هو،
+    والتطبيق يعرض حالة ذلك في Settings دون قراءة التوكن.
 12. **قيم لا تُقرأ كأعلام.** النصوص الحرّة تُمرَّر بصيغة `--title=…` / `--body=…`، وحالة PR
     من allowlist، والـ tag يُتحقق منه بـ `check-ref-format`.
 
@@ -172,7 +194,8 @@ release، تنفيذ خطة) تُسجَّل في `audit.jsonl` داخل مجلد
 - لا حل تعارضات، لا rebase، لا reset، لا force-push من الواجهة.
 - GitHub فقط عبر `gh`؛ لا GitLab أو Bitbucket بعد.
 - لا عرض لفروق PR أو مراجعة داخل التطبيق — تُفتح على GitHub.
-- Push يعتمد على إعدادات Git لديك (SSH agent أو credential helper)؛ لا يدير التطبيق المصادقة.
+- Push/clone يعتمدان على إعدادات Git لديك (SSH agent أو credential helper)؛ لا يدير التطبيق
+  المصادقة، لكنه يعرض حالتها ويختبرها من Settings ← Git authentication.
 - المسارات في Windows غير مختبرة بعد.
 
 ---

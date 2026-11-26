@@ -6,6 +6,8 @@ import type {
   CommitDetails,
   CommitInfo,
   DiagnosticsInfo,
+  GitAuthInfo,
+  GitAuthTest,
   CommitResult,
   CompareResult,
   DiffPayload,
@@ -157,6 +159,8 @@ export const api = {
     call<CommitDetails>("commit_details", { repo, oid }),
   commitFileDiff: (repo: string, oid: string, path: string) =>
     call<DiffPayload>("commit_file_diff", { repo, oid, path }),
+  gitAuthInfo: () => call<GitAuthInfo>("git_auth_info"),
+  gitAuthTest: (url: string) => call<GitAuthTest>("git_auth_test", { url }),
 };
 
 export function errorText(error: unknown): string {

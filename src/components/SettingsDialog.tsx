@@ -1,5 +1,6 @@
 import { memo, useEffect, useState } from "react";
 import {
+  AlertTriangle,
   CheckCircle2,
   Copy,
   KeyRound,
@@ -9,15 +10,18 @@ import {
   Moon,
   Palette,
   PlugZap,
+  RefreshCw,
   RotateCcw,
   ScrollText,
+  ShieldCheck,
   Sparkles,
   Sun,
+  Wifi,
   XCircle,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { api, errorText } from "@/lib/ipc";
-import type { AuditEntry, DiagnosticsInfo, Settings } from "@/lib/types";
+import type { AuditEntry, DiagnosticsInfo, GitAuthInfo, GitAuthTest, Settings } from "@/lib/types";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { resetUiPreferences, usePrefs, type Theme } from "@/lib/prefs";
 import { ACCENTS, NEUTRALS } from "@/lib/palettes";
@@ -192,6 +196,7 @@ function SettingsDialogBase({
   const settings = useStore((s) => s.settings);
   const saveSettings = useStore((s) => s.saveSettings);
   const toast = useStore((s) => s.toast);
+  const repoRemote = useStore((s) => s.state?.summary.remoteUrl ?? "");
   const { t } = useI18n();
   const theme = usePrefs((s) => s.theme);
   const lang = usePrefs((s) => s.lang);
@@ -213,6 +218,11 @@ function SettingsDialogBase({
   const [audits, setAudits] = useState<AuditEntry[]>([]);
   const [auditsLoading, setAuditsLoading] = useState(false);
   const [diagnostics, setDiagnostics] = useState<DiagnosticsInfo | null>(null);
+  const [auth, setAuth] = useState<GitAuthInfo | null>(null);
+  const [authLoading, setAuthLoading] = useState(false);
+  const [testUrl, setTestUrl] = useState("");
+  const [authTesting, setAuthTesting] = useState(false);
+  const [testResult, setTestResult] = useState<GitAuthTest | null>(null);
 
   useEffect(() => {
     if (open && settings) {
@@ -222,6 +232,8 @@ function SettingsDialogBase({
       setApiKey("");
       setProtectMain(settings.protectMain);
       setTab("appearance");
+      setTestResult(null);
+      setAuth(null);
     }
   }, [open, settings]);
 
@@ -257,6 +269,42 @@ function SettingsDialogBase({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, tab]);
+
+  const loadAuth = () => {
+    setAuthLoading(true);
+    api
+      .gitAuthInfo()
+      .then(setAuth)
+      .catch((err) => toast("error", errorText(err)))
+      .finally(() => setAuthLoading(false));
+  };
+
+  useEffect(() => {
+    if (open && tab === "auth") loadAuth();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, tab]);
+
+  useEffect(() => {
+    if (tab !== "auth" || testUrl || !repoRemote) return;
+    setTestUrl(repoRemote);
+  }, [tab, repoRemote, testUrl]);
+
+  const runAuthTest = async () => {
+    const url = testUrl.trim();
+    if (!url) {
+      toast("info", t("settings.auth.testNeedUrl"));
+      return;
+    }
+    setAuthTesting(true);
+    setTestResult(null);
+    try {
+      setTestResult(await api.gitAuthTest(url));
+    } catch (err) {
+      setTestResult({ ok: false, target: url, branchCount: 0, detail: errorText(err) });
+    } finally {
+      setAuthTesting(false);
+    }
+  };
 
   const save = async () => {
     if (!settings) return;
@@ -308,6 +356,45 @@ function SettingsDialogBase({
     ? contrastRatio(appearance.customAccent, resolved === "dark" ? "#09090b" : "#ffffff")
     : 0;
 
+  const authRows: [string, string][] = auth
+    ? [
+        [t("settings.auth.git"), auth.gitVersion ?? "—"],
+        [t("settings.auth.https"), auth.githubHelper ?? t("settings.auth.missing")],
+        [
+          t("settings.auth.ssh"),
+          auth.ssh.reachable
+            ? t("settings.auth.identities", { count: auth.ssh.identities })
+            : t("settings.auth.missing"),
+        ],
+        [
+          t("settings.auth.gh"),
+          auth.gh.authenticated
+            ? (auth.gh.account ?? t("settings.auth.ready"))
+            : t("settings.auth.missing"),
+        ],
+        [t("settings.auth.protocol"), auth.gh.protocol ?? "—"],
+        [
+          t("settings.auth.scopes"),
+          auth.gh.scopes.length ? auth.gh.scopes.join(", ") : "—",
+        ],
+        [t("settings.auth.askpass"), auth.askpass ? t("settings.auth.ready") : t("common.none")],
+        [
+          t("settings.auth.credFile"),
+          auth.credentialFile ? t("settings.auth.ready") : t("common.none"),
+        ],
+      ]
+    : [];
+
+  const authWarnings: string[] = auth ? [] : [];
+  if (auth) {
+    if (!auth.gh.installed) authWarnings.push(t("settings.auth.ghMissing"));
+    else if (auth.gh.authenticated && !auth.gh.scopes.includes("repo"))
+      authWarnings.push(t("settings.auth.scopesMissing"));
+    if (!auth.ssh.reachable && !auth.httpsReady) authWarnings.push(t("settings.auth.noSocket"));
+    if (auth.ssh.reachable && auth.ssh.identities === 0 && auth.recommended !== "https")
+      authWarnings.push(t("settings.auth.noIdentities"));
+  }
+
   const copyDiagnostics = async () => {
     if (!diagnostics) return;
     const text = [
@@ -331,6 +418,7 @@ function SettingsDialogBase({
       desc: t("settings.appearanceDesc"),
     },
     model: { title: t("settings.tab.model"), desc: t("settings.desc") },
+    auth: { title: t("settings.tab.auth"), desc: t("settings.authDesc") },
     audit: { title: t("settings.tab.audit"), desc: t("settings.auditNote") },
   };
 
@@ -360,6 +448,11 @@ function SettingsDialogBase({
               value="model"
               icon={<PlugZap className="size-3.5" />}
               label={t("settings.tab.model")}
+            />
+            <NavItem
+              value="auth"
+              icon={<ShieldCheck className="size-3.5" />}
+              label={t("settings.tab.auth")}
             />
             <NavItem
               value="audit"
@@ -735,6 +828,191 @@ function SettingsDialogBase({
                     <Lock className="mt-0.5 size-3 shrink-0" />
                     {t("settings.privacy")}
                   </div>
+                </div>
+              ) : null}
+
+              {tab === "auth" ? (
+                <div className="space-y-4">
+                  {authLoading && !auth ? (
+                    <div className="flex h-40 items-center justify-center">
+                      <Loader2 className="size-4 animate-spin text-muted-foreground" />
+                    </div>
+                  ) : !auth ? (
+                    <p className="text-[11px] text-muted-foreground">{t("common.loading")}</p>
+                  ) : (
+                    <>
+                      <div
+                        className={cn(
+                          "flex items-start gap-2 rounded-md border px-3 py-2",
+                          auth.recommended === "none"
+                            ? "border-warning/40 bg-warning/10"
+                            : "border-success/40 bg-success/10",
+                        )}
+                      >
+                        {auth.recommended === "none" ? (
+                          <XCircle className="mt-0.5 size-3.5 shrink-0 text-warning" />
+                        ) : (
+                          <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-success" />
+                        )}
+                        <p className="text-[11.5px] leading-relaxed text-foreground/90">
+                          {auth.recommended === "https"
+                            ? t("settings.auth.okHttps", { helper: auth.githubHelper ?? "git" })
+                            : auth.recommended === "ssh"
+                              ? t("settings.auth.okSsh", { count: auth.ssh.identities })
+                              : t("settings.auth.noAuth")}
+                        </p>
+                      </div>
+
+                      {authWarnings.length > 0 ? (
+                        <ul className="space-y-1 rounded-md border border-border/70 bg-background/40 px-3 py-2">
+                          {authWarnings.map((warning) => (
+                            <li
+                              key={warning}
+                              className="flex items-start gap-1.5 text-[10.5px] leading-relaxed text-warning"
+                            >
+                              <AlertTriangle className="mt-0.5 size-3 shrink-0" />
+                              <span>{warning}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
+
+                      <div className="grid grid-cols-2 gap-x-6 gap-y-1 rounded-md border border-border bg-background/40 px-3 py-2">
+                        {authRows.map(([label, value]) => (
+                          <div key={label} className="flex items-baseline gap-2 text-[10.5px]">
+                            <span className="w-24 shrink-0 text-muted-foreground">{label}</span>
+                            <span
+                              dir="auto"
+                              title={value}
+                              className="truncate text-start font-mono text-foreground/80"
+                            >
+                              {value}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="flex justify-end">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="gap-1.5"
+                          onClick={loadAuth}
+                          disabled={authLoading}
+                        >
+                          <RefreshCw
+                            className={cn("size-3.5", authLoading && "animate-spin")}
+                          />
+                          {t("common.refresh")}
+                        </Button>
+                      </div>
+
+                      <Section title={t("settings.auth.helpers")}>
+                        {auth.helpers.length === 0 ? (
+                          <p className="text-[10.5px] leading-relaxed text-muted-foreground/80">
+                            {t("settings.auth.noHelpers")}
+                          </p>
+                        ) : (
+                          <div className="max-h-32 space-y-1 overflow-y-auto rounded-md border border-border bg-background/40 px-2 py-1.5">
+                            {auth.helpers.map((helper, index) => (
+                              <div key={index} className="flex items-baseline gap-2 text-[10px]">
+                                <span
+                                  className={cn(
+                                    "shrink-0 rounded px-1 py-0.5 font-mono text-[9px]",
+                                    helper.active
+                                      ? "bg-primary/15 text-primary"
+                                      : "bg-muted text-muted-foreground",
+                                  )}
+                                >
+                                  {helper.kind}
+                                </span>
+                                <span
+                                  dir="ltr"
+                                  title={`${helper.origin} · ${helper.command}`}
+                                  className="truncate font-mono text-foreground/80"
+                                >
+                                  {helper.command || t("settings.auth.helperClears")}
+                                </span>
+                                <span
+                                  dir="ltr"
+                                  className="ms-auto shrink-0 truncate text-[9px] text-muted-foreground/60"
+                                >
+                                  {helper.target ?? t("settings.auth.allHosts")}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </Section>
+
+                      <Section title={t("settings.auth.test")} hint={t("settings.auth.testHint")}>
+                        <div className="flex gap-1.5">
+                          <Input
+                            value={testUrl}
+                            onChange={(e) => setTestUrl(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") void runAuthTest();
+                            }}
+                            dir="ltr"
+                            spellCheck={false}
+                            placeholder="https://github.com/owner/repo.git"
+                            className="h-8 flex-1 font-mono text-[11px]"
+                          />
+                          <Button
+                            size="sm"
+                            onClick={runAuthTest}
+                            disabled={authTesting}
+                            className="gap-1.5"
+                          >
+                            {authTesting ? (
+                              <Loader2 className="size-3.5 animate-spin" />
+                            ) : (
+                              <Wifi className="size-3.5" />
+                            )}
+                            {authTesting ? t("settings.auth.testing") : t("settings.auth.test")}
+                          </Button>
+                        </div>
+                        {testResult ? (
+                          <div
+                            className={cn(
+                              "mt-1 rounded-md border px-2.5 py-1.5",
+                              testResult.ok
+                                ? "border-success/30 bg-success/10"
+                                : "border-destructive/30 bg-destructive/10",
+                            )}
+                          >
+                            <p
+                              className={cn(
+                                "flex items-center gap-1.5 text-[10.5px] font-medium",
+                                testResult.ok ? "text-success" : "text-destructive",
+                              )}
+                            >
+                              {testResult.ok ? (
+                                <CheckCircle2 className="size-3" />
+                              ) : (
+                                <XCircle className="size-3" />
+                              )}
+                              {testResult.ok
+                                ? t("settings.auth.testOk", { count: testResult.branchCount })
+                                : t("settings.auth.testFailed")}
+                            </p>
+                            {testResult.detail ? (
+                              <p
+                                dir="ltr"
+                                className="mt-0.5 max-h-24 overflow-y-auto whitespace-pre-wrap break-words font-mono text-[9.5px] leading-relaxed text-muted-foreground"
+                              >
+                                {testResult.detail}
+                              </p>
+                            ) : null}
+                          </div>
+                        ) : null}
+                      </Section>
+
+                      <p className="text-[10px] leading-relaxed text-muted-foreground/60">
+                        {t("settings.auth.note")}
+                      </p>
+                    </>
+                  )}
                 </div>
               ) : null}
 

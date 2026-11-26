@@ -306,6 +306,49 @@ export interface DiagnosticsInfo {
   arch: string;
 }
 
+export interface GitHelperInfo {
+  origin: string;
+  target: string | null;
+  command: string;
+  /** gh | store | cache | manager | osxkeychain | libsecret | custom | reset | other */
+  kind: string;
+  active: boolean;
+}
+
+export interface GitSshAgent {
+  socket: boolean;
+  identities: number;
+  reachable: boolean;
+}
+
+export interface GitGhAuth {
+  installed: boolean;
+  authenticated: boolean;
+  account: string | null;
+  scopes: string[];
+  protocol: string | null;
+}
+
+export interface GitAuthInfo {
+  gitVersion: string | null;
+  helpers: GitHelperInfo[];
+  githubHelper: string | null;
+  httpsReady: boolean;
+  credentialFile: boolean;
+  askpass: boolean;
+  ssh: GitSshAgent;
+  gh: GitGhAuth;
+  /** https | ssh | none */
+  recommended: string;
+}
+
+export interface GitAuthTest {
+  ok: boolean;
+  target: string;
+  branchCount: number;
+  detail: string;
+}
+
 export interface CommitFile {
   path: string;
   additions: number;
