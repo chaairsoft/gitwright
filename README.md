@@ -57,6 +57,19 @@ plan, then run it against real `git`.
 
 <p align="center"><sub>Screenshots use a fictional <code>acme-dashboard</code> repository. The UI is shown in both English and Arabic.</sub></p>
 
+### Light mode
+
+<p align="center">
+  <img src="docs/screenshots/changes-light.png" alt="Changes list and diff in light mode" width="920" />
+</p>
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/history-light.png" alt="History and commit details in light mode" width="440" /></td>
+    <td width="50%"><img src="docs/screenshots/git-auth-light.png" alt="Git authentication panel in light mode" width="440" /></td>
+  </tr>
+</table>
+
 ## Why
 
 Git's power sits behind a wall of commands, flags and edge cases. GUI clients hide the

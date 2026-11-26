@@ -57,6 +57,19 @@
 
 <p align="center"><sub>اللقطات من مستودع تجريبي خيالي باسم <code>acme-dashboard</code>، والواجهة معروضة بالإنجليزية والعربية.</sub></p>
 
+### الوضع الفاتح
+
+<p align="center">
+  <img src="docs/screenshots/changes-light.png" alt="قائمة التغييرات والفرق في الوضع الفاتح" width="920" />
+</p>
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/history-light.png" alt="السجل وتفاصيل الـ commit في الوضع الفاتح" width="440" /></td>
+    <td width="50%"><img src="docs/screenshots/git-auth-light.png" alt="لوحة مصادقة Git في الوضع الفاتح" width="440" /></td>
+  </tr>
+</table>
+
 ## لماذا
 
 قوة Git خلف جدار من الأوامر والأعلام والحالات الحدّية. واجهات Git الرسومية تخفي القوة،
