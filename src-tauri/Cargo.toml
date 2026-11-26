@@ -2,7 +2,7 @@
 name = "gitwright"
 version = "0.1.0"
 description = "Agent-first Git desktop app: review a generated plan, then run it on real git."
-authors = ["Gitwright contributors"]
+authors = ["Mouhssine Ech-Chaair"]
 edition = "2021"
 license = "MIT"
 repository = "https://github.com/chaairsoft/gitwright"

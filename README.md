@@ -13,9 +13,9 @@ plan, then run it against real `git`.
 
 </div>
 
-> **The core idea:** the model never writes shell commands. It emits JSON that matches a
-> closed action schema, so prompt injection cannot turn into command execution. You see the
-> plan step by step and approve it before anything touches your repository.
+> **The core idea:** the model does not write shell commands. It emits JSON that matches a
+> closed action schema with no field for a command. Injected instructions can at most produce a
+> wrong step, which you review and reject before anything touches your repository.
 
 ---
 
@@ -202,56 +202,102 @@ These are deliberate or known gaps — not marketing omissions.
 
 ## Task list and roadmap
 
-Legend: ✅ done · 🚧 in progress · ⬜ planned
+Legend: ✅ shipped · 🚧 in progress · ⬜ planned · effort: S (days), M (1–2 weeks), L (a month), XL (project).
 
 ### Shipped
 
-- ✅ Agent plan/execute with a closed schema and human approval
-- ✅ Explain mode, multi-turn context, model routing
-- ✅ File and hunk staging, commit/amend, protected branches
+**Agent**
+
+- ✅ Plan and execute with a closed action schema and explicit approval
+- ✅ Explain/diagnose mode, multi-turn context, model routing (cheap model for text)
+- ✅ AI commit messages, PR descriptions and release notes
+- ✅ Repository conventions from `.gitwright/rules.md`
+- ✅ Append-only audit log for every write operation
+
+**Git**
+
+- ✅ File and hunk staging, commit/amend, protected-branch guard
 - ✅ Branches, tags, stash, remotes, fetch/pull/push, discard, undo via reflog
-- ✅ Diffs (unified/split/wrap/fullscreen), commit details, blame, file history, search
-- ✅ GitHub PRs: list, details, review, edit, merge, auto-merge, releases
+- ✅ Unified and split diffs, wrap, full screen, per-repository layout memory
+- ✅ Commit details, blame, file history, history search, reflog viewer
 - ✅ Clone with branch discovery, shallow depth, live progress and cancel
-- ✅ Repo rules from `.gitwright/rules.md`
-- ✅ Audit log, keychain storage with `0600` fallback, diagnostics
-- ✅ Appearance: 7 accents, 4 neutrals, custom hex with WCAG check, bundled fonts, RTL, numerals
-- ✅ Resizable/collapsible layout with per-repository memory, shortcuts dialog
-- ✅ Git authentication panel with a real connection test
+
+**GitHub**
+
+- ✅ PR list, details, checks and review state
+- ✅ Approve / request changes / comment, edit, close/reopen, draft toggle
+- ✅ Merge (merge/squash/rebase), auto-merge, releases
+- ✅ Account, protocol and scope detection
+
+**Platform and quality**
+
+- ✅ English and Arabic UI with RTL, 7 accents, 4 neutrals, custom hex with WCAG check
+- ✅ Bundled OFL fonts, Arabic-Indic numerals, reduce-motion switch
+- ✅ Onboarding, shortcuts dialog, collapsible/resizable panels
+- ✅ Keychain storage with `0600` fallback, Git authentication panel with a live `ls-remote` test
+- ✅ Diagnostics export, UI preferences reset
 - ✅ Signed auto-update from GitHub Releases
-- ✅ CI: fmt, clippy (`-D warnings`), Rust tests on Linux + macOS, Windows compile check, frontend build
-- ✅ English and Arabic READMEs, MIT license, full icon set (`.ico`, `.icns`)
+- ✅ Full icon set (`.ico`, `.icns`, store assets), MIT license
+- ✅ CI: `cargo fmt --check`, `clippy -D warnings`, tests on Linux and macOS, Windows compile
+  check, `tsc` + Vite build, Dependabot
 
 ### Next
 
-- ⬜ Frontend tests (Vitest + Testing Library) for prefs, i18n and diff formatting
-- ⬜ Structured IPC errors (codes + translated messages) instead of raw English strings
-- ⬜ Per-repository mutex and cancellation for every long operation
-- ⬜ `gh` retry/backoff, and a minimum Git version check at startup
-- ⬜ Streaming model responses with a cancel button
-- ⬜ File tree and read-only file viewer connected to blame/history
-- ⬜ Remote branch checkout and local branch rename
-- ⬜ Syntax highlighting, word-level diff, image diff, ignore-whitespace toggle
-- ⬜ Window state persistence, file watcher, command palette (`⌘K`)
-- ⬜ PR diffs and inline comments, CI re-run, check logs
-- ⬜ E2E tests via `tauri-driver`
+| Area | Task | Effort |
+|---|---|---|
+| Agent | Stream model output with a cancel button | M |
+| Agent | Optional "run approved checks after the plan" step | M |
+| Agent | Prompt templates per task, and an in-app `.gitwright/rules.md` editor | S |
+| Git | Per-repository mutex; cancel any long operation, not just clone | M |
+| Git | Minimum Git version check at startup with a clear message | S |
+| Git | Remote branch checkout and local branch rename | S |
+| Git | Selective stash (chosen files, or stash into a new branch) | S |
+| Git | Command history with one-click undo of the last write | M |
+| Review | PR diffs, inline comments, threads and resolve | L |
+| Review | Re-run CI checks and show the full logs | S |
+| Review | File tree with a read-only viewer wired to blame and history | M |
+| Diff | Syntax highlighting, word-level diff, image diff | M |
+| Diff | Line-level staging, ignore-whitespace toggle | M |
+| Platform | Window state persistence, file watcher, command palette (`⌘K`) | S |
+| Platform | Open in external editor at the selected line; desktop notifications; tray icon | M |
+| Platform | Accessibility modes (high contrast, colour-blind, `forced-colors`), theme import/export | M |
+| Platform | Font size/density and a live preview in Appearance | S |
+| Platform | Arabic-Indic numerals in counters and diff stats | S |
+| Quality | Frontend tests (Vitest + Testing Library) and E2E via `tauri-driver` | M |
+| Quality | Structured IPC errors with translated messages instead of raw English | M |
+| Quality | Log levels and an exportable diagnostics bundle | S |
+| Quality | Stronger secret redaction (entropy detection, file denylist) | M |
+| Quality | Windows runtime testing (CRLF, long paths, `git.exe`) | M |
+| Quality | `gh` retry/backoff and one network timeout policy | S |
+| Quality | Single-instance guard so two windows cannot share a repository | S |
 
 ### Later
 
-- ⬜ Conflict resolution with a three-way merge editor (XL)
-- ⬜ Interactive rebase (squash / fixup / reorder)
-- ⬜ Worktrees, submodule and LFS status
-- ⬜ Commit signing (GPG/SSH) and verification badges
-- ⬜ GitLab / Bitbucket / Gitea provider
-- ⬜ Multi-repository tabs, tray icon, desktop notifications
-- ⬜ Typed actions for reset/revert (behind explicit confirmation)
-- ⬜ Local model presets (Ollama / LM Studio), provider profiles, proxy support
-- ⬜ High-contrast and colour-blind modes, theme import/export
-- ⬜ Code signing and notarization for macOS/Windows
+| Task | Effort |
+|---|---|
+| Conflict resolution with a three-way merge editor | XL |
+| Interactive rebase (squash / fixup / reorder) | L |
+| Worktrees, plus submodule and LFS status | L |
+| Commit signing (GPG/SSH) and verification badges | M |
+| Second provider: GitLab / Bitbucket / Gitea | L |
+| Commit graph (DAG) and comparing any two commits or tags | L |
+| Global search across files, branches and tags | M |
+| Multi-repository tabs and detached diff windows | L |
+| Local model presets (Ollama / LM Studio), provider profiles, proxy support | M |
+| Cost and rate limits with usage display | M |
+| Code signing and notarization (Authenticode, Apple) | M |
 
-The detailed, maintained list lives in [ROADMAP.md](ROADMAP.md) (Arabic).
+### Out of scope
 
----
+- Force-push from the UI; use the terminal when you need it.
+- Managing LFS or submodules (status display is planned, management is not).
+- A complete in-app code review experience; GitHub does that better.
+- Splash screens, a theme marketplace or a plugin system.
+- Loading fonts from the internet (breaks CSP and offline use).
+- A full code editor; "open in your editor" is the intended path.
+
+Effort estimates are rough. Every item above must keep the security invariants: argv only, a
+closed action schema, explicit approval, and an audit line for each write.
 
 ## Requirements
 
@@ -378,7 +424,7 @@ does in the terminal.
 5. **Branch protection.** Direct commits to `main`/`master` need an explicit override.
 6. **Path rejection.** `..` and absolute paths are refused before reaching Git.
 7. **Content injection.** File names and diffs are labelled "data, not instructions", and the
-   closed schema stops any effect even if the model is persuaded.
+   closed schema limits any effect to the listed actions, which you still approve.
 8. **Secret redaction.** Lines that look like keys/passwords are removed before context is
    sent to the model.
 9. **The key never returns to the webview.** `apiKey` is always sent empty; the UI only shows
@@ -390,10 +436,11 @@ does in the terminal.
     are validated with `check-ref-format`.
 13. **Least privilege.** The Tauri capability set allows only `core`, `dialog`, `opener`,
     `updater` and `process`; no shell plugin, no arbitrary FS access from the webview.
-14. **CSP.** `default-src 'self'`; the webview cannot reach the network, so the API key and the
-    Git token never travel through JavaScript.
+14. **CSP.** `default-src 'self'` plus the Tauri IPC; the API key and the Git token are handled
+    only in Rust and never enter the webview.
 
-See [ROADMAP.md](ROADMAP.md) for known weak spots (redaction is heuristic, no per-repo mutex).
+Known weak spots (heuristic redaction, no per-repository mutex) are listed under
+[Limitations](#limitations).
 
 ---
 
@@ -415,8 +462,8 @@ at 2 MB. The webview storage holds no secrets.
 
 The UI ships with complete English and Arabic dictionaries. Arabic switches the document to
 `dir="rtl"`, mirrors the layout, uses an Arabic font family, and can render dates with
-Arabic-Indic digits. A missing key is a TypeScript error, so the two languages cannot drift
-silently.
+Arabic-Indic digits. A missing Arabic key fails the type check, so the two languages stay in
+sync.
 
 Appearance settings apply before the first paint (no flash), are stored per device, and can be
 reset from `Settings → Appearance`.
@@ -454,6 +501,8 @@ Open an issue before large features so the design can be discussed first.
 
 ## License
 
-[MIT](LICENSE) © 2026 Gitwright contributors.
+[MIT](LICENSE) © 2026 Mouhssine Ech-Chaair.
+
+Built by [Mouhssine Ech-Chaair](https://github.com/chaairsoft).
 
 Gitwright drives your existing `git` and `gh`; it is not affiliated with GitHub.
