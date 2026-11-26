@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/icon.png" width="96" height="96" alt="أيقونة Gitwright" />
+
 # Gitwright
 
 **تطبيق سطح مكتب لـ Git بفكرة «الوكيل أولًا».** صِف سير العمل الذي تريده، راجع الخطة
@@ -17,6 +19,7 @@
 
 ## المحتويات
 
+- [لقطات الشاشة](#لقطات-الشاشة)
 - [لماذا](#لماذا)
 - [المميزات](#المميزات)
 - [الحدود](#الحدود)
@@ -34,6 +37,25 @@
 - [الرخصة](#الرخصة)
 
 ---
+
+## لقطات الشاشة
+
+<p align="center">
+  <img src="docs/screenshots/changes.png" alt="قائمة التغييرات مع الفرق ومحرّر الكوميت" width="920" />
+</p>
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/history.png" alt="تبويب السجل مع تفاصيل الـ commit" width="440" /></td>
+    <td width="50%"><img src="docs/screenshots/appearance.png" alt="إعدادات المظهر: السمة واللغة والألوان والخطوط" width="440" /></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/git-auth.png" alt="لوحة مصادقة Git مع اختبار الاتصال" width="440" /></td>
+    <td width="50%"><img src="docs/screenshots/arabic.png" alt="الواجهة العربية بتخطيط من اليمين إلى اليسار" width="440" /></td>
+  </tr>
+</table>
+
+<p align="center"><sub>اللقطات من مستودع تجريبي خيالي باسم <code>acme-dashboard</code>، والواجهة معروضة بالإنجليزية والعربية.</sub></p>
 
 ## لماذا
 

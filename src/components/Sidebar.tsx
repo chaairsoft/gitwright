@@ -327,7 +327,7 @@ function SidebarBase({ onOpenSettings }: { onOpenSettings: () => void }) {
 
       <div className="border-t border-border px-3 py-2">
         <p dir="ltr" className="truncate text-start font-mono text-[10px] text-muted-foreground/60">
-          {state?.summary.remoteUrl ?? "local only"}
+          {state?.summary.remoteUrl ?? t("sidebar.localOnly")}
         </p>
       </div>
 

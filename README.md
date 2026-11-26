@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/icon.png" width="96" height="96" alt="Gitwright icon" />
+
 # Gitwright
 
 **An agent-first Git desktop app.** Describe the workflow you want, review the generated
@@ -17,6 +19,7 @@ plan, then run it against real `git`.
 
 ## Contents
 
+- [Screenshots](#screenshots)
 - [Why](#why)
 - [Features](#features)
 - [Limitations](#limitations)
@@ -34,6 +37,25 @@ plan, then run it against real `git`.
 - [License](#license)
 
 ---
+
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/changes.png" alt="Changes list with the diff panel and commit composer" width="920" />
+</p>
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/history.png" alt="History tab with commit details" width="440" /></td>
+    <td width="50%"><img src="docs/screenshots/appearance.png" alt="Appearance settings: theme, language, accents, fonts" width="440" /></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/git-auth.png" alt="Git authentication panel with a connection test" width="440" /></td>
+    <td width="50%"><img src="docs/screenshots/arabic.png" alt="Arabic interface with a right-to-left layout" width="440" /></td>
+  </tr>
+</table>
+
+<p align="center"><sub>Screenshots use a fictional <code>acme-dashboard</code> repository. The UI is shown in both English and Arabic.</sub></p>
 
 ## Why
 
