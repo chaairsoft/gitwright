@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { api, errorText } from "./ipc";
+import { api, errorCode, errorText, textChannel } from "./ipc";
 import { tr } from "./i18n";
 import type {
   ChatTurn,
@@ -103,6 +103,8 @@ interface Store {
   toast: (kind: Toast["kind"], text: string) => void;
   removeToast: (id: string) => void;
   askAgent: (intent: string) => Promise<void>;
+  cancelAgent: () => Promise<void>;
+  cancelGit: () => Promise<void>;
   setAgentMode: (mode: AskMode) => void;
   undoLastCommit: () => Promise<boolean>;
   runPlan: (id: string, allowProtected: boolean) => Promise<void>;
@@ -164,7 +166,7 @@ export const useStore = create<Store>((set, get) => {
     try {
       await fn();
     } catch (err) {
-      toast("error", errorText(err));
+      if (errorCode(err) !== "cancelled") toast("error", errorText(err));
     } finally {
       set({ busy: null });
     }
@@ -299,11 +301,22 @@ export const useStore = create<Store>((set, get) => {
       const state = get().state;
       if (!state) return;
       await guard(tr("busy.model"), async () => {
-        const message = await api.generateCommitMessage(
-          state.summary.root,
-          useStaged,
-        );
-        set({ message });
+        let buffer = "";
+        const channel = textChannel((delta) => {
+          buffer += delta;
+          set({ message: buffer });
+        });
+        try {
+          const message = await api.generateCommitMessage(
+            state.summary.root,
+            useStaged,
+            channel,
+          );
+          set({ message });
+        } catch (err) {
+          if (errorCode(err) === "cancelled") return;
+          throw err;
+        }
       });
     },
 
@@ -455,31 +468,94 @@ export const useStore = create<Store>((set, get) => {
       const history = buildTurns(get().agent);
       const mode = get().agentMode;
       const userMsg: AgentMessage = { id: uid(), role: "user", text: intent.trim() };
-      set((s) => ({ agent: [...s.agent, userMsg], agentBusy: true }));
+      // A temporary bubble shows the answer as it is written. Plans are JSON,
+      // so they keep the spinner and appear as a plan card when validated.
+      const streamId = uid();
+      let buffer = "";
+      let streamed = false;
+
+      const updateStream = (text: string) => {
+        streamed = true;
+        set((s) => ({
+          agent: s.agent.map((m) =>
+            m.id === streamId && m.role === "assistant" ? { ...m, text } : m,
+          ),
+        }));
+      };
+
+      set((s) => ({
+        agent:
+          mode === "explain"
+            ? [...s.agent, userMsg, { id: streamId, role: "assistant", text: "" }]
+            : [...s.agent, userMsg],
+        agentBusy: true,
+      }));
+
+      const channel = textChannel((delta) => {
+        buffer += delta;
+        updateStream(buffer);
+      });
+
       try {
         if (mode === "explain") {
-          const answer = await api.explain(state.summary.root, intent.trim(), history);
-          set((s) => ({
-            agent: [...s.agent, { id: uid(), role: "assistant", text: answer }],
-          }));
+          const answer = await api.explain(
+            state.summary.root,
+            intent.trim(),
+            history,
+            channel,
+          );
+          updateStream(answer);
         } else {
-          const plan = await api.plan(state.summary.root, intent.trim(), history);
+          const plan = await api.plan(
+            state.summary.root,
+            intent.trim(),
+            history,
+            channel,
+          );
           set((s) => ({
             agent: [
-              ...s.agent,
+              ...s.agent.filter((m) => m.id !== streamId),
               { id: uid(), role: "plan", plan, status: "pending", log: [] },
             ],
           }));
         }
       } catch (err) {
-        set((s) => ({
-          agent: [
-            ...s.agent,
-            { id: uid(), role: "assistant", text: errorText(err), error: true },
-          ],
-        }));
+        if (errorCode(err) === "cancelled") {
+          // Keep whatever the model already produced; a plan without a parsed
+          // result is dropped so no half-valid plan is shown.
+          set((s) => ({
+            agent:
+              mode === "explain" && streamed
+                ? s.agent
+                : s.agent.filter((m) => m.id !== streamId),
+          }));
+        } else {
+          set((s) => ({
+            agent: s.agent.map((m) =>
+              m.id === streamId && m.role === "assistant"
+                ? { ...m, text: errorText(err), error: true }
+                : m,
+            ),
+          }));
+        }
       } finally {
         set({ agentBusy: false });
+      }
+    },
+
+    cancelAgent: async () => {
+      try {
+        await api.cancelLlm();
+      } catch (err) {
+        toast("error", errorText(err));
+      }
+    },
+
+    cancelGit: async () => {
+      try {
+        await api.cancelGit();
+      } catch (err) {
+        toast("error", errorText(err));
       }
     },
 

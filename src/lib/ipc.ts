@@ -1,4 +1,4 @@
-import { invoke, type Channel } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
 import { translate, type MessageKey } from "./i18n";
 import { usePrefs } from "./prefs";
 import type {
@@ -69,12 +69,20 @@ export const api = {
   push: (repo: string, remote: string, branch: string, setUpstream: boolean) =>
     call<RepoState>("push", { repo, remote, branch, setUpstream }),
   pull: (repo: string) => call<RepoState>("pull", { repo }),
-  generateCommitMessage: (repo: string, useStaged: boolean) =>
-    call<string>("generate_commit_message", { repo, useStaged }),
-  plan: (repo: string, intent: string, history: ChatTurn[] = []) =>
-    call<Plan>("plan", { repo, intent, history }),
-  explain: (repo: string, question: string, history: ChatTurn[] = []) =>
-    call<string>("explain", { repo, question, history }),
+  generateCommitMessage: (repo: string, useStaged: boolean, onDelta: Channel<string>) =>
+    call<string>("generate_commit_message", { repo, useStaged, onDelta }),
+  plan: (
+    repo: string,
+    intent: string,
+    history: ChatTurn[] = [],
+    onDelta?: Channel<string>,
+  ) => call<Plan>("plan", { repo, intent, history, onDelta }),
+  explain: (
+    repo: string,
+    question: string,
+    history: ChatTurn[] = [],
+    onDelta?: Channel<string>,
+  ) => call<string>("explain", { repo, question, history, onDelta }),
   executePlan: (repo: string, steps: PlannedStep[], allowProtected: boolean) =>
     call<PlanResult>("execute_plan", { repo, steps, allowProtected }),
   getSettings: () => call<Settings>("get_settings"),
@@ -112,10 +120,19 @@ export const api = {
     call<RepoState>("stash_pop", { repo, index }),
   stashDrop: (repo: string, index: number) =>
     call<RepoState>("stash_drop", { repo, index }),
-  generatePrDescription: (repo: string, base: string, head: string) =>
-    call<PrDraft>("generate_pr_description", { repo, base, head }),
-  generateReleaseNotes: (repo: string, fromTag: string | null) =>
-    call<string>("generate_release_notes", { repo, fromTag }),
+  generatePrDescription: (
+    repo: string,
+    base: string,
+    head: string,
+    onDelta: Channel<string>,
+  ) => call<PrDraft>("generate_pr_description", { repo, base, head, onDelta }),
+  generateReleaseNotes: (
+    repo: string,
+    fromTag: string | null,
+    onDelta: Channel<string>,
+  ) => call<string>("generate_release_notes", { repo, fromTag, onDelta }),
+  cancelLlm: () => call<void>("cancel_llm"),
+  cancelGit: () => call<void>("cancel_git"),
   auditTail: (limit = 100) => call<AuditEntry[]>("audit_tail", { limit }),
   diagnostics: () => call<DiagnosticsInfo>("diagnostics"),
   prDetails: (repo: string, number: number) =>
@@ -197,4 +214,27 @@ export function errorText(error: unknown): string {
 
   if (typeof error === "string") return error;
   return String(error);
+}
+
+/** Builds a Tauri channel that forwards streamed text to the UI. */
+export function textChannel(onText: (delta: string) => void) {
+  const channel = new Channel<string>();
+  channel.onmessage = onText;
+  return channel;
+}
+
+/** A channel that discards deltas, for calls where streaming is not displayed. */
+export function silentChannel() {
+  const channel = new Channel<string>();
+  channel.onmessage = () => undefined;
+  return channel;
+}
+
+/** The stable error code from Rust, or null for plain JS errors. */
+export function errorCode(error: unknown): string | null {
+  if (error && typeof error === "object" && "code" in error) {
+    const code = (error as { code: unknown }).code;
+    return typeof code === "string" ? code : null;
+  }
+  return null;
 }

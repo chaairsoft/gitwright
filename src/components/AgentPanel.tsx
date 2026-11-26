@@ -9,6 +9,7 @@ import {
   Loader2,
   Play,
   Send,
+  Square,
   ShieldAlert,
   Sparkles,
   Tag,
@@ -205,6 +206,7 @@ function PlanCard({ msg }: { msg: Extract<AgentMessage, { role: "plan" }> }) {
 function AgentPanelBase() {
   const agent = useStore((s) => s.agent);
   const busy = useStore((s) => s.agentBusy);
+  const cancelAgent = useStore((s) => s.cancelAgent);
   const ask = useStore((s) => s.askAgent);
   const clear = useStore((s) => s.clearAgent);
   const state = useStore((s) => s.state);
@@ -339,14 +341,27 @@ function AgentPanelBase() {
             disabled={!state}
             className="min-h-[52px] pe-10"
           />
-          <Button
-            size="icon-sm"
-            className="absolute bottom-2 end-2"
-            onClick={submit}
-            disabled={!intent.trim() || busy || !state}
-          >
-            {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Send className="size-3.5" />}
-          </Button>
+          {busy ? (
+            <Button
+              size="icon-sm"
+              variant="outline"
+              className="absolute bottom-2 end-2"
+              onClick={() => void cancelAgent()}
+              aria-label={t("agent.stop")}
+              title={t("agent.stop")}
+            >
+              <Square className="size-3 fill-current" />
+            </Button>
+          ) : (
+            <Button
+              size="icon-sm"
+              className="absolute bottom-2 end-2"
+              onClick={submit}
+              disabled={!intent.trim() || !state}
+            >
+              <Send className="size-3.5" />
+            </Button>
+          )}
         </div>
       </div>
     </div>

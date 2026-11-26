@@ -7,10 +7,12 @@
 //!  * Ref names are validated with `git check-ref-format`.
 //!  * Hooks are never skipped (`--no-verify` is not used).
 use serde::Serialize;
+use std::collections::HashMap;
 use std::path::{Component, Path};
 use std::process::Stdio;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
+use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 use tokio::io::AsyncReadExt;
 use tokio::process::Command;
@@ -130,6 +132,14 @@ async fn run_raw(dir: &str, args: &[&str]) -> GResult<RawOut> {
     run_raw_timeout(dir, args, CMD_TIMEOUT).await
 }
 
+/// Bumped by `cancel_sync`; a running command notices the change and stops.
+static SYNC_CANCEL: AtomicU64 = AtomicU64::new(0);
+
+/// Stops the git process that is running right now, if any.
+pub fn cancel_sync() {
+    SYNC_CANCEL.fetch_add(1, Ordering::SeqCst);
+}
+
 async fn run_raw_timeout(dir: &str, args: &[&str], limit: Duration) -> GResult<RawOut> {
     let mut cmd = Command::new("git");
     cmd.arg("-C")
@@ -143,19 +153,69 @@ async fn run_raw_timeout(dir: &str, args: &[&str], limit: Duration) -> GResult<R
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
 
-    let output = match tokio::time::timeout(limit, cmd.output()).await {
-        Err(_) => return msg(format!("git command timed out after {}s", limit.as_secs())),
-        Ok(Err(e)) if e.kind() == std::io::ErrorKind::NotFound => {
+    let mut child = match cmd.spawn() {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             return msg("`git` was not found on PATH. Install Git and restart the app.")
         }
-        Ok(Err(e)) => return Err(GitError::Failed(format!("could not spawn git: {e}"))),
-        Ok(Ok(o)) => o,
+        Err(e) => return Err(GitError::Failed(format!("could not spawn git: {e}"))),
+        Ok(child) => child,
     };
 
+    // Read both pipes concurrently: waiting first would deadlock on large output.
+    let mut stdout_pipe = child
+        .stdout
+        .take()
+        .ok_or_else(|| GitError::Failed("could not read git output".into()))?;
+    let mut stderr_pipe = child
+        .stderr
+        .take()
+        .ok_or_else(|| GitError::Failed("could not read git output".into()))?;
+    let out_task = tokio::spawn(async move {
+        let mut buf = Vec::new();
+        let _ = stdout_pipe.read_to_end(&mut buf).await;
+        buf
+    });
+    let err_task = tokio::spawn(async move {
+        let mut buf = Vec::new();
+        let _ = stderr_pipe.read_to_end(&mut buf).await;
+        buf
+    });
+
+    let generation = SYNC_CANCEL.load(Ordering::SeqCst);
+    let started = Instant::now();
+    let status = loop {
+        if SYNC_CANCEL.load(Ordering::SeqCst) != generation {
+            let _ = child.kill().await;
+            let _ = child.wait().await;
+            let _ = out_task.await;
+            let _ = err_task.await;
+            return msg("cancelled");
+        }
+        if started.elapsed() > limit {
+            let _ = child.kill().await;
+            let _ = child.wait().await;
+            let _ = out_task.await;
+            let _ = err_task.await;
+            return msg(format!("git command timed out after {}s", limit.as_secs()));
+        }
+        match child.try_wait() {
+            Ok(Some(status)) => break status,
+            Ok(None) => tokio::time::sleep(Duration::from_millis(40)).await,
+            Err(e) => {
+                let _ = out_task.await;
+                let _ = err_task.await;
+                return Err(GitError::Failed(format!("could not wait for git: {e}")));
+            }
+        }
+    };
+
+    let stdout = out_task.await.unwrap_or_default();
+    let stderr = err_task.await.unwrap_or_default();
+
     Ok(RawOut {
-        code: output.status.code().unwrap_or(-1),
-        stdout: String::from_utf8_lossy(&output.stdout).to_string(),
-        stderr: String::from_utf8_lossy(&output.stderr).to_string(),
+        code: status.code().unwrap_or(-1),
+        stdout: String::from_utf8_lossy(&stdout).to_string(),
+        stderr: String::from_utf8_lossy(&stderr).to_string(),
     })
 }
 
@@ -749,10 +809,35 @@ pub fn redact_secrets(text: &str) -> String {
 }
 
 // ---------------------------------------------------------------------------
+// Per-repository serialisation
+// ---------------------------------------------------------------------------
+
+/// One async mutex per repository, so two writes cannot interleave while
+/// different repositories still run in parallel.
+static REPO_LOCKS: OnceLock<tokio::sync::Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>> =
+    OnceLock::new();
+
+async fn lock_repo(root: &str) -> tokio::sync::OwnedMutexGuard<()> {
+    let key = std::fs::canonicalize(root)
+        .map(|p| p.to_string_lossy().to_string())
+        .unwrap_or_else(|_| root.to_string());
+    let map = REPO_LOCKS.get_or_init(|| tokio::sync::Mutex::new(HashMap::new()));
+    let lock = {
+        let mut slots = map.lock().await;
+        slots
+            .entry(key)
+            .or_insert_with(|| Arc::new(tokio::sync::Mutex::new(())))
+            .clone()
+    };
+    lock.lock_owned().await
+}
+
+// ---------------------------------------------------------------------------
 // Write operations
 // ---------------------------------------------------------------------------
 
 pub async fn stage(root: &str, paths: &[String]) -> GResult<RepoState> {
+    let _guard = lock_repo(root).await;
     if paths.is_empty() {
         return msg("no files were selected");
     }
@@ -766,6 +851,7 @@ pub async fn stage(root: &str, paths: &[String]) -> GResult<RepoState> {
 }
 
 pub async fn unstage(root: &str, paths: &[String]) -> GResult<RepoState> {
+    let _guard = lock_repo(root).await;
     if paths.is_empty() {
         return msg("no files were selected");
     }
@@ -794,6 +880,7 @@ pub async fn commit(
     amend: bool,
     override_protected: bool,
 ) -> GResult<CommitResult> {
+    let _guard = lock_repo(root).await;
     let message = message.trim();
     if message.is_empty() {
         return msg("commit message is empty");
@@ -827,6 +914,7 @@ pub async fn commit(
 }
 
 pub async fn create_branch(root: &str, name: &str, checkout: bool) -> GResult<RepoState> {
+    let _guard = lock_repo(root).await;
     validate_branch_name(name).await?;
     if checkout {
         run_ok(root, &["switch", "-c", name]).await?;
@@ -837,12 +925,14 @@ pub async fn create_branch(root: &str, name: &str, checkout: bool) -> GResult<Re
 }
 
 pub async fn switch_branch(root: &str, name: &str) -> GResult<RepoState> {
+    let _guard = lock_repo(root).await;
     validate_branch_name(name).await?;
     run_ok(root, &["switch", name]).await?;
     state(root).await
 }
 
 pub async fn delete_branch(root: &str, name: &str) -> GResult<RepoState> {
+    let _guard = lock_repo(root).await;
     validate_branch_name(name).await?;
     let summary = read_summary(root).await?;
     if summary.branch == name {
@@ -858,6 +948,7 @@ pub async fn push(
     branch: &str,
     set_upstream: bool,
 ) -> GResult<RepoState> {
+    let _guard = lock_repo(root).await;
     let summary = read_summary(root).await?;
     if !summary.remotes.iter().any(|r| r == remote) {
         return msg(format!("unknown remote: {remote}"));
@@ -874,6 +965,7 @@ pub async fn push(
 }
 
 pub async fn pull(root: &str) -> GResult<RepoState> {
+    let _guard = lock_repo(root).await;
     run_ok(root, &["pull", "--ff-only"]).await?;
     state(root).await
 }
@@ -883,6 +975,7 @@ pub async fn pull(root: &str) -> GResult<RepoState> {
 // ---------------------------------------------------------------------------
 
 pub async fn fetch(root: &str) -> GResult<RepoState> {
+    let _guard = lock_repo(root).await;
     run_ok(root, &["fetch", "--all", "--prune"]).await?;
     state(root).await
 }
@@ -890,6 +983,7 @@ pub async fn fetch(root: &str) -> GResult<RepoState> {
 /// Discards worktree changes. Tracked files are restored from the index;
 /// untracked files are deleted from disk, which is why the caller must confirm.
 pub async fn discard(root: &str, paths: &[String]) -> GResult<RepoState> {
+    let _guard = lock_repo(root).await;
     if paths.is_empty() {
         return msg("no files selected");
     }
@@ -967,6 +1061,7 @@ pub async fn stash_list(root: &str) -> GResult<Vec<StashEntry>> {
 }
 
 pub async fn stash_push(root: &str, message: Option<String>) -> GResult<RepoState> {
+    let _guard = lock_repo(root).await;
     let files = read_files(root).await?;
     if files.is_empty() {
         return msg("nothing to stash");
@@ -985,18 +1080,21 @@ pub async fn stash_push(root: &str, message: Option<String>) -> GResult<RepoStat
 }
 
 pub async fn stash_apply(root: &str, index: usize) -> GResult<RepoState> {
+    let _guard = lock_repo(root).await;
     let r = stash_ref(index);
     run_ok(root, &["stash", "apply", &r]).await?;
     state(root).await
 }
 
 pub async fn stash_pop(root: &str, index: usize) -> GResult<RepoState> {
+    let _guard = lock_repo(root).await;
     let r = stash_ref(index);
     run_ok(root, &["stash", "pop", &r]).await?;
     state(root).await
 }
 
 pub async fn stash_drop(root: &str, index: usize) -> GResult<RepoState> {
+    let _guard = lock_repo(root).await;
     let r = stash_ref(index);
     run_ok(root, &["stash", "drop", &r]).await?;
     state(root).await
@@ -1052,6 +1150,7 @@ async fn run_ok_stdin(dir: &str, args: &[&str], input: &str) -> GResult<String> 
 /// Validates that a patch describes exactly one file, then applies it to the
 /// index (or reverses it to unstage). Used for hunk-level staging.
 pub async fn apply_patch(root: &str, path: &str, patch: &str, reverse: bool) -> GResult<RepoState> {
+    let _guard = lock_repo(root).await;
     let rel = safe_rel_path(path)?;
     if patch.len() > 2_000_000 {
         return msg("the patch is too large");
@@ -1167,6 +1266,7 @@ pub async fn reflog(root: &str, limit: usize) -> GResult<Vec<ReflogEntry>> {
 
 /// Soft-undoes the last commit: the changes return to the index.
 pub async fn undo_last_commit(root: &str, confirm: bool) -> GResult<RepoState> {
+    let _guard = lock_repo(root).await;
     if !confirm {
         return msg("undoing a commit requires explicit confirmation");
     }
@@ -1198,6 +1298,7 @@ fn validate_oid(oid: &str) -> GResult<()> {
 }
 
 pub async fn branch_from(root: &str, name: &str, oid: &str) -> GResult<RepoState> {
+    let _guard = lock_repo(root).await;
     validate_branch_name(name).await?;
     validate_oid(oid)?;
     run_ok(root, &["switch", "-c", name, oid]).await?;
@@ -1259,6 +1360,7 @@ pub async fn create_tag(
     message: Option<String>,
     target: Option<String>,
 ) -> GResult<RepoState> {
+    let _guard = lock_repo(root).await;
     validate_tag_name(name).await?;
     let has_message = message
         .as_deref()
@@ -1282,6 +1384,7 @@ pub async fn create_tag(
 }
 
 pub async fn delete_tag(root: &str, name: &str, confirm: bool) -> GResult<RepoState> {
+    let _guard = lock_repo(root).await;
     if !confirm {
         return msg("deleting a tag requires explicit confirmation");
     }
@@ -1348,6 +1451,7 @@ pub(crate) fn validate_remote_url(url: &str) -> GResult<()> {
 }
 
 pub async fn remote_add(root: &str, name: &str, url: &str) -> GResult<RepoState> {
+    let _guard = lock_repo(root).await;
     validate_remote_name(name)?;
     validate_remote_url(url)?;
     run_ok(root, &["remote", "add", name, url.trim()]).await?;
@@ -1355,6 +1459,7 @@ pub async fn remote_add(root: &str, name: &str, url: &str) -> GResult<RepoState>
 }
 
 pub async fn remote_set_url(root: &str, name: &str, url: &str) -> GResult<RepoState> {
+    let _guard = lock_repo(root).await;
     validate_remote_name(name)?;
     validate_remote_url(url)?;
     run_ok(root, &["remote", "set-url", name, url.trim()]).await?;
@@ -1362,6 +1467,7 @@ pub async fn remote_set_url(root: &str, name: &str, url: &str) -> GResult<RepoSt
 }
 
 pub async fn remote_remove(root: &str, name: &str) -> GResult<RepoState> {
+    let _guard = lock_repo(root).await;
     validate_remote_name(name)?;
     run_ok(root, &["remote", "remove", name]).await?;
     state(root).await

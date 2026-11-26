@@ -9,6 +9,7 @@ import {
   Moon,
   PanelLeft,
   RefreshCw,
+  Square,
   Sun,
   Upload,
 } from "lucide-react";
@@ -28,8 +29,13 @@ function HeaderBase() {
   const push = useStore((s) => s.push);
   const pull = useStore((s) => s.pull);
   const fetchRemote = useStore((s) => s.fetchRemote);
+  const cancelGit = useStore((s) => s.cancelGit);
   const toast = useStore((s) => s.toast);
   const { t } = useI18n();
+  const cancelable =
+    busy === t("busy.fetching") ||
+    busy === t("busy.pulling") ||
+    busy === t("busy.pushing");
   const resolved = usePrefs((s) => s.resolved);
   const sidebarCollapsed = usePrefs((s) => s.sidebarCollapsed);
   const setSidebarCollapsed = usePrefs((s) => s.setSidebarCollapsed);
@@ -112,6 +118,17 @@ function HeaderBase() {
           <span className="me-1 flex items-center gap-1.5 text-[11px] text-muted-foreground">
             <Loader2 className="size-3 animate-spin" />
             {busy}
+            {cancelable ? (
+              <button
+                type="button"
+                onClick={() => void cancelGit()}
+                title={t("header.cancel")}
+                aria-label={t("header.cancel")}
+                className="rounded p-0.5 hover:text-foreground"
+              >
+                <Square className="size-3 fill-current" />
+              </button>
+            ) : null}
           </span>
         ) : null}
         {webUrl ? (

@@ -540,5 +540,8 @@
   "busy.deletingTag": "Deleting tag…",
   "busy.remote": "Updating remote…",
   "sidebar.noRecent": "No repositories yet. Open a folder or clone one below.",
-  "settings.pickColor": "Pick a color"
+  "settings.pickColor": "Pick a color",
+  "agent.stop": "Stop generating",
+  "error.cancelled": "Cancelled.",
+  "header.cancel": "Stop"
 }

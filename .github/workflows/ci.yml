@@ -68,6 +68,7 @@ jobs:
       # `npm run build` runs `tsc --noEmit` first, so a type error fails the job.
       - run: npm ci
       - run: npm run build
+      - run: npm test
 
   test:
     name: Tests (${{ matrix.os }})

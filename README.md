@@ -104,7 +104,6 @@ fully bilingual (English/Arabic with true RTL).
 | ✅ Multi-turn chat | Previous turns are passed to the planner as context |
 | ✅ Explain / diagnose mode | "Why did the push fail?", "What changed here?" — read-only answers |
 | ✅ Repository rules | `.gitwright/rules.md` injects team conventions into commit/PR prompts |
-| ✅ Model routing | A cheap model for commit messages, a stronger one for planning |
 | ✅ AI text generation | Commit messages, PR descriptions, release notes from the real diff/commits |
 
 ### Daily Git
@@ -228,7 +227,7 @@ These are deliberate or known gaps — not marketing omissions.
 
 ### Testing and security limits
 
-- **45 Rust tests, zero frontend tests, no E2E.** This is the largest regression risk.
+- **49 Rust tests and 15 frontend tests, but no E2E yet.** End-to-end coverage is still missing.
 - Secret redaction before sending context to the model is **heuristic** (markers and
   patterns). Very short or unlabelled secrets can slip through.
 - The app inherits your Git identity: it can reach anything your credentials can. There are
@@ -245,7 +244,7 @@ Legend: ✅ shipped · 🚧 in progress · ⬜ planned · effort: S (days), M (1
 **Agent**
 
 - ✅ Plan and execute with a closed action schema and explicit approval
-- ✅ Explain/diagnose mode and multi-turn context
+- ✅ Explain/diagnose mode and multi-turn context, with streamed answers and a stop button
 - ✅ AI commit messages, PR descriptions and release notes
 - ✅ Repository conventions from `.gitwright/rules.md`
 - ✅ Append-only audit log for every write operation
@@ -271,10 +270,12 @@ Legend: ✅ shipped · 🚧 in progress · ⬜ planned · effort: S (days), M (1
 - ✅ Bundled OFL fonts, reduce-motion switch
 - ✅ Onboarding, shortcuts dialog, collapsible/resizable panels
 - ✅ Keychain storage with `0600` fallback, Git status panel with a live `ls-remote` test
+- ✅ Per-repository write mutex; fetch, pull, push and the model call can be stopped
 - ✅ About tab with diagnostics, UI preferences reset
 - ✅ Signed auto-update from GitHub Releases
 - ✅ Full icon set (`.ico`, `.icns`, store assets), MIT license
 - ✅ Typed Rust error codes translated in the UI, so failures read as actions
+- ✅ Frontend tests (Vitest) for translations, error mapping and preferences
 - ✅ CI: `cargo fmt --check`, `clippy -D warnings`, tests on Linux and macOS, Windows compile
   check, `tsc` + Vite build, Dependabot
 
@@ -282,10 +283,8 @@ Legend: ✅ shipped · 🚧 in progress · ⬜ planned · effort: S (days), M (1
 
 | Area | Task | Effort |
 |---|---|---|
-| Agent | Stream model output with a cancel button | M |
 | Agent | Optional "run approved checks after the plan" step | M |
 | Agent | Prompt templates per task, and an in-app `.gitwright/rules.md` editor | S |
-| Git | Per-repository mutex; cancel any long operation, not just clone | M |
 | Git | Minimum Git version check at startup with a clear message | S |
 | Git | Remote branch checkout and local branch rename | S |
 | Git | Selective stash (chosen files, or stash into a new branch) | S |
@@ -299,7 +298,7 @@ Legend: ✅ shipped · 🚧 in progress · ⬜ planned · effort: S (days), M (1
 | Platform | Open in external editor at the selected line; desktop notifications; tray icon | M |
 | Platform | Accessibility modes (high contrast, colour-blind, `forced-colors`), theme import/export | M |
 | Platform | Font size/density and a live preview in Appearance | S |
-| Quality | Frontend tests (Vitest + Testing Library) and E2E via `tauri-driver` | M |
+| Quality | E2E tests via `tauri-driver` (unit-level frontend tests exist) | M |
 | Quality | Log levels and an exportable diagnostics bundle | S |
 | Quality | Stronger secret redaction (entropy detection, file denylist) | M |
 | Quality | Windows runtime testing (CRLF, long paths, `git.exe`) | M |
@@ -340,7 +339,7 @@ closed action schema, explicit approval, and an audit line for each write.
 |---|---|
 | Git | 2.23 or newer (2.30+ recommended) |
 | `gh` | Optional; required for PRs and releases |
-| Node.js | 20.19+ (22 recommended) |
+| Node.js | 22.22+ |
 | Rust | 1.82+ (stable toolchain) |
 | Linux libs | `libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `patchelf` |
 | macOS | 10.15+ |
@@ -476,7 +475,7 @@ does in the terminal.
 14. **CSP.** `default-src 'self'` plus the Tauri IPC; the API key and the Git token are handled
     only in Rust and never enter the webview.
 
-Known weak spots (heuristic redaction, no per-repository mutex) are listed under
+Known weak spots (heuristic redaction, string-based error classification) are listed under
 [Limitations](#limitations).
 
 ---
@@ -510,14 +509,17 @@ reset from `Settings → Appearance`.
 ## Tests and CI
 
 ```bash
-cargo test --manifest-path src-tauri/Cargo.toml     # 45 tests
+cargo test --manifest-path src-tauri/Cargo.toml     # 49 tests
+npm test                                            # 15 frontend tests
 npm run build                                       # typecheck + bundle
+npm test                                            # Vitest
 ```
 
 Continuous integration runs on every push and pull request:
 
 - `cargo fmt --check` and `cargo clippy -D warnings`
 - `cargo test` on Ubuntu and macOS
+- `npm test` (Vitest) on the frontend job
 - Windows compile check
 - `tsc --noEmit` + Vite production build
 - Dependabot for Cargo, npm and GitHub Actions

@@ -64,6 +64,11 @@ fn classify(text: &str) -> &'static str {
     let t = text.to_ascii_lowercase();
     let has = |needle: &str| t.contains(needle);
 
+    // User pressed stop
+    if has("cancelled") || has("canceled") {
+        return "cancelled";
+    }
+
     // Configuration
     if has("no api key") {
         return "noApiKey";

@@ -58,6 +58,40 @@ async fn open_repo(app: AppHandle, path: String) -> Result<RepoState, ApiError> 
 #[derive(Default)]
 struct CloneControl(std::sync::Mutex<Option<Arc<AtomicBool>>>);
 
+/// Cancellation flag for the model call that is currently running, if any.
+#[derive(Default)]
+struct LlmControl(std::sync::Mutex<Option<Arc<AtomicBool>>>);
+
+fn begin_llm(control: &LlmControl) -> Arc<AtomicBool> {
+    let flag = Arc::new(AtomicBool::new(false));
+    if let Ok(mut slot) = control.0.lock() {
+        *slot = Some(flag.clone());
+    }
+    flag
+}
+
+fn end_llm(control: &LlmControl) {
+    if let Ok(mut slot) = control.0.lock() {
+        *slot = None;
+    }
+}
+
+/// Stops the git process that is running right now, if any.
+#[tauri::command]
+fn cancel_git() {
+    git::cancel_sync();
+}
+
+/// Stops the model call that is streaming right now, if any.
+#[tauri::command]
+fn cancel_llm(control: tauri::State<'_, LlmControl>) {
+    if let Ok(slot) = control.0.lock() {
+        if let Some(flag) = slot.as_ref() {
+            flag.store(true, Ordering::SeqCst);
+        }
+    }
+}
+
 #[tauri::command]
 async fn clone_repo(
     app: AppHandle,
@@ -294,67 +328,127 @@ async fn stash_drop(app: AppHandle, repo: String, index: usize) -> Result<RepoSt
 #[tauri::command]
 async fn generate_commit_message(
     app: AppHandle,
+    control: tauri::State<'_, LlmControl>,
     repo: String,
     use_staged: bool,
+    on_delta: Channel<String>,
 ) -> Result<String, ApiError> {
     let cfg = settings::llm_config(&app)?;
-    agent::commit_message(&repo, use_staged, &cfg)
-        .await
-        .map_err(e)
+    let cancel = begin_llm(&control);
+    let result = agent::commit_message(
+        &repo,
+        use_staged,
+        &cfg,
+        move |chunk| {
+            let _ = on_delta.send(chunk.to_string());
+        },
+        &cancel,
+    )
+    .await;
+    end_llm(&control);
+    result.map_err(e)
 }
 
 #[tauri::command]
 async fn generate_pr_description(
     app: AppHandle,
+    control: tauri::State<'_, LlmControl>,
     repo: String,
     base: String,
     head: String,
+    on_delta: Channel<String>,
 ) -> Result<PrDraft, ApiError> {
     let cfg = settings::llm_config(&app)?;
-    agent::pr_description(&repo, &base, &head, &cfg)
-        .await
-        .map_err(e)
+    let cancel = begin_llm(&control);
+    let result = agent::pr_description(
+        &repo,
+        &base,
+        &head,
+        &cfg,
+        move |chunk| {
+            let _ = on_delta.send(chunk.to_string());
+        },
+        &cancel,
+    )
+    .await;
+    end_llm(&control);
+    result.map_err(e)
 }
 
 #[tauri::command]
 async fn generate_release_notes(
     app: AppHandle,
+    control: tauri::State<'_, LlmControl>,
     repo: String,
     from_tag: Option<String>,
+    on_delta: Channel<String>,
 ) -> Result<String, ApiError> {
     let cfg = settings::llm_config(&app)?;
-    agent::release_notes(&repo, from_tag, &cfg).await.map_err(e)
+    let cancel = begin_llm(&control);
+    let result = agent::release_notes(
+        &repo,
+        from_tag,
+        &cfg,
+        move |chunk| {
+            let _ = on_delta.send(chunk.to_string());
+        },
+        &cancel,
+    )
+    .await;
+    end_llm(&control);
+    result.map_err(e)
 }
 
 #[tauri::command]
 async fn plan(
     app: AppHandle,
+    control: tauri::State<'_, LlmControl>,
     repo: String,
     intent: String,
     history: Option<Vec<ChatTurn>>,
+    on_delta: Channel<String>,
 ) -> Result<Plan, ApiError> {
     let cfg = settings::llm_config(&app)?;
-    agent::plan(&repo, &intent, history.unwrap_or_default().as_slice(), &cfg)
-        .await
-        .map_err(e)
+    let cancel = begin_llm(&control);
+    let result = agent::plan(
+        &repo,
+        &intent,
+        history.unwrap_or_default().as_slice(),
+        &cfg,
+        move |chunk| {
+            let _ = on_delta.send(chunk.to_string());
+        },
+        &cancel,
+    )
+    .await;
+    end_llm(&control);
+    result.map_err(e)
 }
 
 #[tauri::command]
 async fn explain(
     app: AppHandle,
+    control: tauri::State<'_, LlmControl>,
     repo: String,
     question: String,
     history: Option<Vec<ChatTurn>>,
+    on_delta: Channel<String>,
 ) -> Result<String, ApiError> {
     let cfg = settings::llm_config(&app)?;
-    agent::explain(
+    let cancel = begin_llm(&control);
+    let result = agent::explain(
         &repo,
         &question,
         history.unwrap_or_default().as_slice(),
         &cfg,
+        move |chunk| {
+            let _ = on_delta.send(chunk.to_string());
+        },
+        &cancel,
     )
-    .await
-    .map_err(e)
+    .await;
+    end_llm(&control);
+    result.map_err(e)
 }
 
 #[tauri::command]
@@ -611,10 +705,13 @@ async fn test_llm(base_url: String, model: String, api_key: String) -> Result<St
         model,
         api_key,
     };
+    let no_cancel = AtomicBool::new(false);
     let reply = llm::complete(
         &cfg,
         "You are a connectivity check.",
         "Reply with the single word: ready",
+        |_| {},
+        &no_cancel,
     )
     .await?;
     Ok(reply.chars().take(120).collect())
@@ -779,6 +876,7 @@ async fn search_commits(
 pub fn run() {
     tauri::Builder::default()
         .manage(CloneControl::default())
+        .manage(LlmControl::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
@@ -822,6 +920,8 @@ pub fn run() {
             stash_drop,
             generate_commit_message,
             generate_pr_description,
+            cancel_llm,
+            cancel_git,
             generate_release_notes,
             plan,
             explain,

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Loader2, Rocket, Sparkles } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useI18n } from "@/lib/i18n";
-import { api, errorText } from "@/lib/ipc";
+import { api, errorText, textChannel } from "@/lib/ipc";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -55,9 +55,15 @@ export function ReleaseDialog({
     setGenerating(true);
     setError(null);
     try {
+      let buffer = "";
+      const channel = textChannel((delta) => {
+        buffer += delta;
+        setNotes(buffer);
+      });
       const notes = await api.generateReleaseNotes(
         state.summary.root,
         tag.trim() || null,
+        channel,
       );
       setNotes(notes);
       if (!title.trim() && tag.trim()) setTitle(tag.trim());

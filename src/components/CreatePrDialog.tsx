@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { GitPullRequest, Loader2, Sparkles, Upload } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useI18n } from "@/lib/i18n";
-import { api, errorText } from "@/lib/ipc";
+import { api, errorText, silentChannel } from "@/lib/ipc";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -75,7 +75,12 @@ export function CreatePrDialog({
     setGenerating(true);
     setError(null);
     try {
-      const draft = await api.generatePrDescription(state.summary.root, base, head);
+      const draft = await api.generatePrDescription(
+        state.summary.root,
+        base,
+        head,
+        silentChannel(),
+      );
       setTitle(draft.title);
       setBody(draft.body);
     } catch (err) {

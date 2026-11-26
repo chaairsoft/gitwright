@@ -540,5 +540,8 @@
   "busy.deletingTag": "جارٍ حذف الـ tag…",
   "busy.remote": "جارٍ تحديث الريموت…",
   "sidebar.noRecent": "لا توجد مستودعات بعد. افتح مجلدًا أو استنسخ واحدًا أدناه.",
-  "settings.pickColor": "اختر لونًا"
+  "settings.pickColor": "اختر لونًا",
+  "agent.stop": "إيقاف التوليد",
+  "error.cancelled": "أُلغي.",
+  "header.cancel": "إيقاف"
 }

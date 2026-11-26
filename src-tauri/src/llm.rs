@@ -1,9 +1,12 @@
-//! Minimal OpenAI-compatible chat client.
+//! Minimal OpenAI-compatible chat client with streaming.
 //!
 //! Only Rust talks to the network: the webview never sees the key and the CSP
-//! does not have to allow any external origin.
+//! does not have to allow any external origin. Tokens are forwarded through a
+//! callback so the UI can render the answer while it is being generated, and a
+//! shared flag stops the request between chunks.
 use serde_json::{json, Value};
-use std::time::Duration;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
 
 pub struct LlmCfg {
     pub base_url: String,
@@ -23,7 +26,7 @@ fn endpoint(base: &str) -> String {
     }
 }
 
-pub async fn complete(cfg: &LlmCfg, system: &str, user: &str) -> Result<String, String> {
+fn validate(cfg: &LlmCfg) -> Result<(), String> {
     if cfg.api_key.trim().is_empty() {
         return Err("No API key configured. Open Settings and add one.".into());
     }
@@ -33,11 +36,41 @@ pub async fn complete(cfg: &LlmCfg, system: &str, user: &str) -> Result<String, 
     if cfg.model.trim().is_empty() {
         return Err("No model configured. Open Settings and add a model id.".into());
     }
+    Ok(())
+}
+
+fn http_error(status: reqwest::StatusCode, text: &str) -> String {
+    let snippet: String = text.trim().chars().take(600).collect();
+    format!("LLM request failed ({}): {}", status.as_u16(), snippet)
+}
+
+fn content_of(value: &Value) -> Option<&str> {
+    value
+        .pointer("/choices/0/message/content")
+        .and_then(|v| v.as_str())
+        .or_else(|| value.pointer("/choices/0/text").and_then(|v| v.as_str()))
+}
+
+/// Sends one chat completion, calling `on_delta` for every streamed token.
+///
+/// Providers that ignore `stream: true` are handled too: when the response is
+/// plain JSON the content is emitted in one piece.
+pub async fn complete<F>(
+    cfg: &LlmCfg,
+    system: &str,
+    user: &str,
+    mut on_delta: F,
+    cancel: &AtomicBool,
+) -> Result<String, String>
+where
+    F: FnMut(&str) + Send,
+{
+    validate(cfg)?;
 
     let body = json!({
         "model": cfg.model,
         "temperature": 0.2,
-        "stream": false,
+        "stream": true,
         "messages": [
             { "role": "system", "content": system },
             { "role": "user", "content": user }
@@ -45,7 +78,7 @@ pub async fn complete(cfg: &LlmCfg, system: &str, user: &str) -> Result<String, 
     });
 
     let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(120))
+        .connect_timeout(Duration::from_secs(20))
         .build()
         .map_err(|e| format!("could not create http client: {e}"))?;
 
@@ -55,32 +88,110 @@ pub async fn complete(cfg: &LlmCfg, system: &str, user: &str) -> Result<String, 
         .json(&body)
         .send()
         .await
-        .map_err(|e| format!("request failed: {e}"))?;
+        .map_err(|e| {
+            if cancel.load(Ordering::SeqCst) {
+                "cancelled".to_string()
+            } else {
+                format!("request failed: {e}")
+            }
+        })?;
 
     let status = resp.status();
-    let text = resp
-        .text()
-        .await
-        .map_err(|e| format!("could not read response: {e}"))?;
-
     if !status.is_success() {
-        let snippet: String = text.chars().take(600).collect();
-        return Err(format!(
-            "LLM request failed ({}): {}",
-            status.as_u16(),
-            snippet
-        ));
+        let text = resp.text().await.unwrap_or_default();
+        return Err(http_error(status, &text));
     }
 
-    let value: Value =
-        serde_json::from_str(&text).map_err(|_| "LLM returned a non-JSON response".to_string())?;
+    let is_stream = resp
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .map(|v| v.contains("text/event-stream"))
+        .unwrap_or(false);
 
-    let content = value
-        .pointer("/choices/0/message/content")
+    if !is_stream {
+        let text = resp
+            .text()
+            .await
+            .map_err(|e| format!("could not read response: {e}"))?;
+        let value: Value = serde_json::from_str(&text)
+            .map_err(|_| "LLM returned a non-JSON response".to_string())?;
+        let content = content_of(&value)
+            .ok_or_else(|| "LLM response did not contain choices[0].message.content".to_string())?;
+        let content = content.trim().to_string();
+        on_delta(&content);
+        return Ok(content);
+    }
+
+    let mut resp = resp;
+    let mut pending = String::new();
+    let mut full = String::new();
+    let mut last_data = Instant::now();
+
+    loop {
+        if cancel.load(Ordering::SeqCst) {
+            return Err("cancelled".into());
+        }
+
+        // Poll in short slices so a cancel is noticed even while the model is
+        // quiet, and fail if the stream stalls for two minutes.
+        let chunk = match tokio::time::timeout(Duration::from_millis(500), resp.chunk()).await {
+            Err(_) => {
+                if last_data.elapsed() > Duration::from_secs(120) {
+                    return Err("LLM stream timed out".into());
+                }
+                continue;
+            }
+            Ok(Err(e)) => return Err(format!("could not read response: {e}")),
+            Ok(Ok(None)) => break,
+            Ok(Ok(Some(bytes))) => bytes,
+        };
+        last_data = Instant::now();
+        pending.push_str(&String::from_utf8_lossy(&chunk));
+
+        while let Some(pos) = pending.find('\n') {
+            let line = pending[..pos].trim_end_matches('\r').to_string();
+            pending.drain(..=pos);
+            handle_line(&line, &mut full, &mut on_delta);
+        }
+    }
+
+    let tail = pending.trim();
+    if !tail.is_empty() {
+        handle_line(tail, &mut full, &mut on_delta);
+    }
+
+    let text = full.trim().to_string();
+    if text.is_empty() {
+        return Err("the model returned an empty answer".into());
+    }
+    Ok(text)
+}
+
+fn handle_line<F>(line: &str, full: &mut String, on_delta: &mut F)
+where
+    F: FnMut(&str) + Send,
+{
+    let Some(data) = line.strip_prefix("data:") else {
+        return;
+    };
+    let data = data.trim();
+    if data.is_empty() || data == "[DONE]" {
+        return;
+    }
+    let Ok(value) = serde_json::from_str::<Value>(data) else {
+        return;
+    };
+    let delta = value
+        .pointer("/choices/0/delta/content")
         .and_then(|v| v.as_str())
-        .ok_or_else(|| "LLM response did not contain choices[0].message.content".to_string())?;
-
-    Ok(content.trim().to_string())
+        .or_else(|| value.pointer("/choices/0/text").and_then(|v| v.as_str()));
+    if let Some(delta) = delta {
+        if !delta.is_empty() {
+            full.push_str(delta);
+            on_delta(delta);
+        }
+    }
 }
 
 /// Strips markdown fences and wrapping quotes a model may add around JSON/answers.
@@ -107,4 +218,41 @@ pub fn clean_model_text(raw: &str) -> String {
         }
     }
     s
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn feed(lines: &[&str]) -> (String, String) {
+        let mut full = String::new();
+        let mut seen = String::new();
+        for line in lines {
+            handle_line(line, &mut full, &mut |delta| seen.push_str(delta));
+        }
+        (full, seen)
+    }
+
+    #[test]
+    fn reads_streamed_deltas() {
+        let (full, seen) = feed(&[
+            r#"data: {"choices":[{"delta":{"content":"Hel"}}]}"#,
+            "",
+            r#"data: {"choices":[{"delta":{"content":"lo"}}]}"#,
+            "data: [DONE]",
+            "event: ping",
+        ]);
+        assert_eq!(full, "Hello");
+        assert_eq!(seen, "Hello");
+    }
+
+    #[test]
+    fn accepts_the_text_field_and_ignores_garbage() {
+        let (full, _) = feed(&[
+            r#"data: {"choices":[{"text":"plain"}]}"#,
+            "data: {not json}",
+            ": comment",
+        ]);
+        assert_eq!(full, "plain");
+    }
 }
