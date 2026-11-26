@@ -13,10 +13,6 @@
 
 </div>
 
-> **الفكرة الجوهرية:** النموذج لا يكتب أوامر شل. يكتب JSON مطابقًا لمخطّط أفعال مغلق لا
-> يحوي حقلًا للأوامر، فأسوأ ما ينتج عن حقن التعليمات خطوة خاطئة تراها وترفضها قبل أن تلمس
-> مستودعك.
-
 ---
 
 ## المحتويات
@@ -300,7 +296,7 @@ Gitwright يسلك طريقًا ثالثًا:
 |---|---|
 | Git | 2.23 أو أحدث (يُفضَّل 2.30+) |
 | `gh` | اختياري؛ مطلوب لـPR والإصدارات |
-| Node.js | 20+ (يُفضَّل 22) |
+| Node.js | 20.19+ (يُفضَّل 22) |
 | Rust | 1.82+ (stable) |
 | مكتبات Linux | `libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `patchelf` |
 | macOS | 10.15+ |
@@ -491,8 +487,8 @@ npm run build                                       # فحص الأنواع + ا
 
 ## الرخصة
 
-[MIT](LICENSE) © 2026 Mouhssine Ech-Chaair.
+[MIT](LICENSE) © 2026 Mouhssine Ech-Chaair (ChaairSoft).
 
-من بناء [Mouhssine Ech-Chaair](https://github.com/chaairsoft).
+من بناء [Mouhssine Ech-Chaair (ChaairSoft)](https://github.com/chaairsoft).
 
 Gitwright يقود `git` و`gh` الموجودين لديك، وليس تابعًا لـGitHub.

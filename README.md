@@ -13,10 +13,6 @@ plan, then run it against real `git`.
 
 </div>
 
-> **The core idea:** the model does not write shell commands. It emits JSON that matches a
-> closed action schema with no field for a command. Injected instructions can at most produce a
-> wrong step, which you review and reject before anything touches your repository.
-
 ---
 
 ## Contents
@@ -305,7 +301,7 @@ closed action schema, explicit approval, and an audit line for each write.
 |---|---|
 | Git | 2.23 or newer (2.30+ recommended) |
 | `gh` | Optional; required for PRs and releases |
-| Node.js | 20+ (22 recommended) |
+| Node.js | 20.19+ (22 recommended) |
 | Rust | 1.82+ (stable toolchain) |
 | Linux libs | `libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `patchelf` |
 | macOS | 10.15+ |
@@ -501,8 +497,8 @@ Open an issue before large features so the design can be discussed first.
 
 ## License
 
-[MIT](LICENSE) © 2026 Mouhssine Ech-Chaair.
+[MIT](LICENSE) © 2026 Mouhssine Ech-Chaair (ChaairSoft).
 
-Built by [Mouhssine Ech-Chaair](https://github.com/chaairsoft).
+Built by [Mouhssine Ech-Chaair (ChaairSoft)](https://github.com/chaairsoft).
 
 Gitwright drives your existing `git` and `gh`; it is not affiliated with GitHub.
