@@ -136,6 +136,29 @@ export const useStore = create<Store>((set, get) => {
 
   const applyState = (state: RepoState) => set({ state });
 
+  /** Everything that belongs to the currently open repository. */
+  const closedRepo = () => ({
+    state: null,
+    selected: null,
+    diff: null,
+    diffLoading: false,
+    message: "",
+    amend: false,
+    agent: [],
+    agentBusy: false,
+    protectedPrompt: false,
+    stashes: [],
+    pulls: [],
+    pullsLoading: false,
+    gh: null,
+    selectedCommit: null,
+    commitDetails: null,
+    commitLoading: false,
+    commitFile: null,
+    commitDiff: null,
+    commitDiffLoading: false,
+  });
+
   const guard = async (label: string, fn: () => Promise<void>) => {
     set({ busy: label });
     try {
@@ -377,7 +400,12 @@ export const useStore = create<Store>((set, get) => {
     removeRecent: async (path) => {
       try {
         const settings = await api.removeRecentRepo(path);
-        set({ settings });
+        // Removing the open repository, or the last entry, closes the workspace
+        // and returns to the start screen instead of showing a repo that is no
+        // longer in the list.
+        const current = get().state?.summary.root;
+        const close = current === path || settings.recentRepos.length === 0;
+        set({ settings, ...(close ? closedRepo() : {}) });
       } catch (err) {
         toast("error", errorText(err));
       }
@@ -386,7 +414,7 @@ export const useStore = create<Store>((set, get) => {
     clearRecents: async () => {
       try {
         const settings = await api.clearRecentRepos();
-        set({ settings });
+        set({ settings, ...closedRepo() });
       } catch (err) {
         toast("error", errorText(err));
       }

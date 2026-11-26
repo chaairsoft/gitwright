@@ -175,7 +175,7 @@ fully bilingual (English/Arabic with true RTL).
 | ✅ Audit log | Append-only JSONL for every write operation, viewable in-app, 0600, rotated at 2 MB |
 | ✅ Git status | Effective HTTPS helper, SSH agent, gh account/scopes and a live `ls-remote` test |
 | ✅ About tab | Version, author, license, links, one-click diagnostics and the update check |
-| ✅ Recent repositories | Remove one entry or clear the list; repositories on disk are untouched |
+| ✅ Recent repositories | Remove one entry or clear the list; removing the open repository (or the last entry) returns to the start screen. Repositories on disk are untouched |
 | ✅ Friendly errors | Rust classifies failures into stable codes; the UI shows a translated, actionable sentence |
 | ✅ Reset UI prefs | Inline-confirmed reset of theme/language/palette/fonts/layout |
 | ✅ Updater | Signed updates from GitHub Releases, verified before install |

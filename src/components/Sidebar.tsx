@@ -129,8 +129,8 @@ function SidebarBase({ onOpenSettings }: { onOpenSettings: () => void }) {
           <DropdownContent align="start" className="w-60">
             <DropdownLabel>{t("sidebar.recent")}</DropdownLabel>
             {(settings?.recentRepos ?? []).length === 0 ? (
-              <div className="px-2 py-1.5 text-[11px] text-muted-foreground">
-                {t("sidebar.nothingYet")}
+              <div className="px-2 py-1.5 text-[11px] leading-relaxed text-muted-foreground">
+                {t("sidebar.noRecent")}
               </div>
             ) : (
               settings?.recentRepos.map((repo) => (
@@ -178,6 +178,8 @@ function SidebarBase({ onOpenSettings }: { onOpenSettings: () => void }) {
         </Dropdown>
       </div>
 
+      {state ? (
+        <>
       <div className="flex items-center gap-1 px-3 pb-1.5 pt-1">
         <button
           onClick={() => updateLayout({ branchSectionOpen: !branchOpen })}
@@ -357,6 +359,8 @@ function SidebarBase({ onOpenSettings }: { onOpenSettings: () => void }) {
           {state?.summary.remoteUrl ?? t("sidebar.localOnly")}
         </p>
       </div>
+        </>
+      ) : null}
 
       <CloneDialog open={cloneOpen} onOpenChange={setCloneOpen} />
 

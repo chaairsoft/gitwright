@@ -72,7 +72,6 @@
   "sidebar.recent": "الأخيرة",
   "sidebar.removeRecent": "إزالة من قائمة الأخيرة",
   "sidebar.clearRecent": "مسح قائمة الأخيرة",
-  "sidebar.nothingYet": "لا شيء بعد.",
   "sidebar.openFolder": "فتح مجلد…",
   "clone.title": "استنساخ مستودع",
   "clone.desc": "استنسخ من أي رابط يدعمه git. المصادقة تستخدم بيانات اعتماد git أو SSH agent الحالية.",
@@ -539,5 +538,7 @@
   "busy.review": "جارٍ إرسال المراجعة…",
   "busy.tag": "جارٍ إنشاء الـ tag…",
   "busy.deletingTag": "جارٍ حذف الـ tag…",
-  "busy.remote": "جارٍ تحديث الريموت…"
+  "busy.remote": "جارٍ تحديث الريموت…",
+  "sidebar.noRecent": "لا توجد مستودعات بعد. افتح مجلدًا أو استنسخ واحدًا أدناه.",
+  "settings.pickColor": "اختر لونًا"
 }

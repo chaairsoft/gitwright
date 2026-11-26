@@ -634,6 +634,21 @@ function SettingsDialogBase({
                     {appearance.accent === "custom" ? (
                       <div className="space-y-1 pt-1">
                         <div className="flex items-center gap-2">
+                          <label
+                            className="relative size-7 shrink-0 cursor-pointer overflow-hidden rounded-md border border-border ring-offset-2 ring-offset-card transition-shadow hover:ring-1 hover:ring-foreground/30"
+                            style={{
+                              background: normalizeHex(appearance.customAccent) ?? "#7c5cf2",
+                            }}
+                            title={t("settings.pickColor")}
+                          >
+                            <input
+                              type="color"
+                              value={normalizeHex(appearance.customAccent) ?? "#7c5cf2"}
+                              onChange={(e) => updateAppearance({ customAccent: e.target.value })}
+                              className="absolute inset-0 size-full cursor-pointer opacity-0"
+                              aria-label={t("settings.pickColor")}
+                            />
+                          </label>
                           <Input
                             value={appearance.customAccent}
                             onChange={(e) => updateAppearance({ customAccent: e.target.value })}

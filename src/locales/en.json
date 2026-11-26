@@ -72,7 +72,6 @@
   "sidebar.recent": "Recent",
   "sidebar.removeRecent": "Remove from recent",
   "sidebar.clearRecent": "Clear recent list",
-  "sidebar.nothingYet": "Nothing yet.",
   "sidebar.openFolder": "Open folder…",
   "clone.title": "Clone a repository",
   "clone.desc": "Clone from any URL git supports. Authentication uses your existing git credentials or SSH agent.",
@@ -539,5 +538,7 @@
   "busy.review": "Submitting review…",
   "busy.tag": "Creating tag…",
   "busy.deletingTag": "Deleting tag…",
-  "busy.remote": "Updating remote…"
+  "busy.remote": "Updating remote…",
+  "sidebar.noRecent": "No repositories yet. Open a folder or clone one below.",
+  "settings.pickColor": "Pick a color"
 }
