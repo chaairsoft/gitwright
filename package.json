@@ -2,6 +2,19 @@
   "name": "gitwright",
   "private": true,
   "version": "0.1.0",
+  "description": "Agent-first Git desktop app: describe a workflow, review the plan, then run it on real git.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/chaairsoft/gitwright.git"
+  },
+  "homepage": "https://github.com/chaairsoft/gitwright#readme",
+  "bugs": {
+    "url": "https://github.com/chaairsoft/gitwright/issues"
+  },
+  "engines": {
+    "node": ">=20"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -27,6 +40,8 @@
     "@tauri-apps/api": "^2.1.1",
     "@tauri-apps/plugin-dialog": "^2.0.1",
     "@tauri-apps/plugin-opener": "^2.2.5",
+    "@tauri-apps/plugin-process": "^2.4.0",
+    "@tauri-apps/plugin-updater": "^2.14.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-react": "^0.468.0",

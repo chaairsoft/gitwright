@@ -144,12 +144,7 @@ async fn run_raw_timeout(dir: &str, args: &[&str], limit: Duration) -> GResult<R
         .stderr(Stdio::piped());
 
     let output = match tokio::time::timeout(limit, cmd.output()).await {
-        Err(_) => {
-            return msg(format!(
-                "git command timed out after {}s",
-                limit.as_secs()
-            ))
-        }
+        Err(_) => return msg(format!("git command timed out after {}s", limit.as_secs())),
         Ok(Err(e)) if e.kind() == std::io::ErrorKind::NotFound => {
             return msg("`git` was not found on PATH. Install Git and restart the app.")
         }
@@ -168,7 +163,11 @@ async fn run_ok(dir: &str, args: &[&str]) -> GResult<String> {
     let out = run_raw(dir, args).await?;
     if out.code != 0 {
         let detail = out.stderr.trim();
-        let detail = if detail.is_empty() { out.stdout.trim() } else { detail };
+        let detail = if detail.is_empty() {
+            out.stdout.trim()
+        } else {
+            detail
+        };
         return Err(GitError::Failed(if detail.is_empty() {
             format!("git {} exited with code {}", args.join(" "), out.code)
         } else {
@@ -256,13 +255,19 @@ fn parse_status(out: &str) -> Vec<FileStatus> {
                 // 2 XY sub mH mI mW hH hI Xscore path  (+ \0 origPath)
                 if let Some(f) = parse_ordinary(rest, 9) {
                     let orig = it.next().map(|s| s.to_string());
-                    files.push(FileStatus { orig_path: orig, ..f });
+                    files.push(FileStatus {
+                        orig_path: orig,
+                        ..f
+                    });
                 }
             }
             "u" => {
                 // u XY sub m1 m2 m3 mW h1 h2 h3 path
                 if let Some(f) = parse_ordinary(rest, 10) {
-                    files.push(FileStatus { conflicted: true, ..f });
+                    files.push(FileStatus {
+                        conflicted: true,
+                        ..f
+                    });
                 }
             }
             "?" => {
@@ -332,7 +337,12 @@ async fn read_summary(root: &str) -> GResult<RepoSummary> {
     let head_fut = run_raw(root, &["rev-parse", "--short", "HEAD"]);
     let up_fut = run_raw(
         root,
-        &["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}"],
+        &[
+            "rev-parse",
+            "--abbrev-ref",
+            "--symbolic-full-name",
+            "@{upstream}",
+        ],
     );
     let remotes_fut = run_raw(root, &["remote"]);
     let (branch_out, head_out, up_out, remotes_out) =
@@ -557,7 +567,14 @@ pub async fn file_diff(root: &str, file: &str, staged: bool) -> GResult<DiffPayl
     } else if staged {
         run_ok(
             root,
-            &["diff", "--cached", "--no-color", "--no-ext-diff", "--", &rel],
+            &[
+                "diff",
+                "--cached",
+                "--no-color",
+                "--no-ext-diff",
+                "--",
+                &rel,
+            ],
         )
         .await?
     } else {
@@ -565,11 +582,7 @@ pub async fn file_diff(root: &str, file: &str, staged: bool) -> GResult<DiffPayl
         if tracked.code != 0 {
             synth_untracked(&full, &rel)
         } else {
-            run_ok(
-                root,
-                &["diff", "--no-color", "--no-ext-diff", "--", &rel],
-            )
-            .await?
+            run_ok(root, &["diff", "--no-color", "--no-ext-diff", "--", &rel]).await?
         }
     };
 
@@ -608,9 +621,7 @@ fn build_diff(path: String, patch: String) -> DiffPayload {
 fn synth_untracked(full: &Path, rel: &str) -> String {
     let bytes = std::fs::read(full).unwrap_or_default();
     if bytes.len() > 300_000 || bytes.contains(&0) {
-        return format!(
-            "diff --git a/{rel} b/{rel}\nnew file\nBinary file (not shown)\n"
-        );
+        return format!("diff --git a/{rel} b/{rel}\nnew file\nBinary file (not shown)\n");
     }
     let text = String::from_utf8_lossy(&bytes);
     let lines: Vec<&str> = text.lines().collect();
@@ -648,7 +659,10 @@ pub async fn model_context(root: &str, staged_only: bool) -> GResult<String> {
         } else {
             "modified"
         };
-        ctx.push_str(&format!("- [{state}] {}{} {}\n", f.index, f.worktree, f.path));
+        ctx.push_str(&format!(
+            "- [{state}] {}{} {}\n",
+            f.index, f.worktree, f.path
+        ));
     }
 
     let mut diff = String::new();
@@ -662,16 +676,17 @@ pub async fn model_context(root: &str, staged_only: bool) -> GResult<String> {
             .unwrap_or_default(),
         );
         diff.push_str(
-            &run_ok(
-                root,
-                &["diff", "--cached", "--no-color", "--no-ext-diff"],
-            )
-            .await
-            .unwrap_or_default(),
+            &run_ok(root, &["diff", "--cached", "--no-color", "--no-ext-diff"])
+                .await
+                .unwrap_or_default(),
         );
     } else {
         // Tracked + untracked content, still one call each (never a shell).
-        diff.push_str(&run_ok(root, &["diff", "HEAD", "--no-color", "--no-ext-diff"]).await.unwrap_or_default());
+        diff.push_str(
+            &run_ok(root, &["diff", "HEAD", "--no-color", "--no-ext-diff"])
+                .await
+                .unwrap_or_default(),
+        );
         for f in files.iter().filter(|f| f.untracked).take(10) {
             if let Ok(d) = file_diff(root, &f.path, false).await {
                 diff.push_str(&d.patch);
@@ -801,7 +816,10 @@ pub async fn commit(
         args.push("--amend");
     }
     run_ok(root, &args).await?;
-    let oid = run_ok(root, &["rev-parse", "HEAD"]).await?.trim().to_string();
+    let oid = run_ok(root, &["rev-parse", "HEAD"])
+        .await?
+        .trim()
+        .to_string();
     Ok(CommitResult {
         oid,
         state: state(root).await?,
@@ -859,7 +877,6 @@ pub async fn pull(root: &str) -> GResult<RepoState> {
     run_ok(root, &["pull", "--ff-only"]).await?;
     state(root).await
 }
-
 
 // ---------------------------------------------------------------------------
 // Fetch, discard, stash and partial staging
@@ -963,11 +980,7 @@ pub async fn stash_push(root: &str, message: Option<String>) -> GResult<RepoStat
     if text.len() > 200 {
         return msg("the stash message is too long");
     }
-    run_ok(
-        root,
-        &["stash", "push", "--include-untracked", "-m", &text],
-    )
-    .await?;
+    run_ok(root, &["stash", "push", "--include-untracked", "-m", &text]).await?;
     state(root).await
 }
 
@@ -1070,7 +1083,8 @@ pub async fn apply_patch(root: &str, path: &str, patch: &str, reverse: bool) -> 
     state(root).await
 }
 
-const RANGE_ALLOWED: &str = "-._/~^@{}:0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const RANGE_ALLOWED: &str =
+    "-._/~^@{}:0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
 fn validate_range(range: &str) -> GResult<()> {
     if range.trim().is_empty() || range.starts_with('-') {
@@ -1103,7 +1117,6 @@ pub async fn diff_stat_range(root: &str, range: &str) -> GResult<String> {
     Ok(redact_secrets(&out))
 }
 
-
 // ---------------------------------------------------------------------------
 // Reflog, tags, remotes, compare, file history and search
 // ---------------------------------------------------------------------------
@@ -1123,12 +1136,7 @@ pub async fn reflog(root: &str, limit: usize) -> GResult<Vec<ReflogEntry>> {
     let limit = limit.clamp(1, 200).to_string();
     let out = run_ok(
         root,
-        &[
-            "reflog",
-            "-n",
-            &limit,
-            "--format=%H%x1f%h%x1f%gs%x1f%x1e",
-        ],
+        &["reflog", "-n", &limit, "--format=%H%x1f%h%x1f%gs%x1f%x1e"],
     )
     .await?;
     Ok(out
@@ -1252,7 +1260,10 @@ pub async fn create_tag(
     target: Option<String>,
 ) -> GResult<RepoState> {
     validate_tag_name(name).await?;
-    let has_message = message.as_deref().map(|m| !m.trim().is_empty()).unwrap_or(false);
+    let has_message = message
+        .as_deref()
+        .map(|m| !m.trim().is_empty())
+        .unwrap_or(false);
     let mut args: Vec<String> = vec!["tag".into()];
     if has_message {
         args.push("-a".into());
@@ -1534,7 +1545,6 @@ pub fn read_repo_rules(root: &str) -> String {
     }
 }
 
-
 // ---------------------------------------------------------------------------
 // Blame
 // ---------------------------------------------------------------------------
@@ -1661,7 +1671,6 @@ pub async fn blame(root: &str, path: &str, rev: Option<String>) -> GResult<Blame
     Ok(parse_blame(&out, rel, revision))
 }
 
-
 // ---------------------------------------------------------------------------
 // Commit details
 // ---------------------------------------------------------------------------
@@ -1707,7 +1716,14 @@ async fn changed_files(root: &str, oid: &str, parent: Option<&str>) -> GResult<V
         Some(parent) => {
             run_raw(
                 root,
-                &["-c", "core.quotePath=false", "diff", "--numstat", parent, oid],
+                &[
+                    "-c",
+                    "core.quotePath=false",
+                    "diff",
+                    "--numstat",
+                    parent,
+                    oid,
+                ],
             )
             .await?
         }
@@ -1847,7 +1863,6 @@ pub async fn commit_file_diff(root: &str, oid: &str, path: &str) -> GResult<Diff
     Ok(build_diff(rel, patch))
 }
 
-
 // ---------------------------------------------------------------------------
 // Cloning
 // ---------------------------------------------------------------------------
@@ -1859,11 +1874,7 @@ pub type ProgressSink = Arc<dyn Fn(String) + Send + Sync>;
 
 /// Convenience wrapper used by tests (the command streams progress instead).
 #[allow(dead_code)]
-pub async fn clone_repo(
-    url: &str,
-    destination: &str,
-    depth: Option<u32>,
-) -> GResult<RepoState> {
+pub async fn clone_repo(url: &str, destination: &str, depth: Option<u32>) -> GResult<RepoState> {
     clone_repo_stream(
         url,
         destination,
@@ -1989,14 +2000,14 @@ pub async fn clone_repo_stream(
                 if tail.len() > 20 {
                     tail.remove(0);
                 }
-                let _ = sink(line);
+                sink(line);
             }
         }
 
         let rest = pending.trim().to_string();
         if !rest.is_empty() {
             tail.push(rest.clone());
-            let _ = sink(rest);
+            sink(rest);
         }
         tail
     });
@@ -2040,7 +2051,6 @@ pub async fn clone_repo_stream(
     let root = resolve_root(destination).await?;
     state(&root).await
 }
-
 
 // ---------------------------------------------------------------------------
 // Remote branches (for the clone dialog)
@@ -2135,10 +2145,19 @@ mod tests {
         assert_eq!(files.len(), 3);
         let renamed = files.iter().find(|f| f.path == "new.rs").unwrap();
         assert_eq!(renamed.orig_path.as_deref(), Some("old.rs"));
-        assert!(renamed.staged && !renamed.unstaged, "R. must be staged-only");
+        assert!(
+            renamed.staged && !renamed.unstaged,
+            "R. must be staged-only"
+        );
         let modified = files.iter().find(|f| f.path == "src/a.rs").unwrap();
-        assert!(!modified.staged && modified.unstaged, ".M must be worktree-only");
-        let untracked = files.iter().find(|f| f.path == "untracked dir/file.txt").unwrap();
+        assert!(
+            !modified.staged && modified.unstaged,
+            ".M must be worktree-only"
+        );
+        let untracked = files
+            .iter()
+            .find(|f| f.path == "untracked dir/file.txt")
+            .unwrap();
         assert!(untracked.untracked);
     }
 
@@ -2230,8 +2249,12 @@ mod tests_clone {
         sh(dir.path(), &["init", "-b", "main"]);
         sh(dir.path(), &["config", "user.name", "Test"]);
         sh(dir.path(), &["config", "user.email", "test@example.com"]);
-        fs::write(dir.path().join("a.txt"), "one
-").unwrap();
+        fs::write(
+            dir.path().join("a.txt"),
+            "one
+",
+        )
+        .unwrap();
         sh(dir.path(), &["add", "."]);
         sh(dir.path(), &["commit", "-m", "feat: first"]);
         dir
@@ -2243,13 +2266,9 @@ mod tests_clone {
         let dest_parent = tempfile::tempdir().unwrap();
         let dest = dest_parent.path().join("cloned");
 
-        let st = clone_repo(
-            src.path().to_str().unwrap(),
-            dest.to_str().unwrap(),
-            None,
-        )
-        .await
-        .unwrap();
+        let st = clone_repo(src.path().to_str().unwrap(), dest.to_str().unwrap(), None)
+            .await
+            .unwrap();
 
         assert!(dest.join("a.txt").exists());
         assert_eq!(st.summary.name, "cloned");
@@ -2261,8 +2280,7 @@ mod tests_clone {
         let src = source_repo();
         let dest_parent = tempfile::tempdir().unwrap();
         let dest = dest_parent.path().join("streamed");
-        let lines: Arc<std::sync::Mutex<Vec<String>>> =
-            Arc::new(std::sync::Mutex::new(Vec::new()));
+        let lines: Arc<std::sync::Mutex<Vec<String>>> = Arc::new(std::sync::Mutex::new(Vec::new()));
         let sink_lines = lines.clone();
         let sink: ProgressSink = Arc::new(move |line| {
             sink_lines.lock().unwrap().push(line);
@@ -2281,7 +2299,9 @@ mod tests_clone {
 
         let captured = lines.lock().unwrap().clone();
         assert!(
-            captured.iter().any(|l| l.to_lowercase().contains("cloning")),
+            captured
+                .iter()
+                .any(|l| l.to_lowercase().contains("cloning")),
             "expected a cloning line, got {:?}",
             captured
         );
@@ -2386,8 +2406,12 @@ mod tests_remote_branches {
         sh(dir.path(), &["init", "-b", "main"]);
         sh(dir.path(), &["config", "user.name", "Test"]);
         sh(dir.path(), &["config", "user.email", "test@example.com"]);
-        fs::write(dir.path().join("a.txt"), "one
-").unwrap();
+        fs::write(
+            dir.path().join("a.txt"),
+            "one
+",
+        )
+        .unwrap();
         sh(dir.path(), &["add", "."]);
         sh(dir.path(), &["commit", "-m", "feat: first"]);
         sh(dir.path(), &["branch", "dev"]);
@@ -2434,19 +2458,38 @@ mod tests_phase3 {
         sh(dir.path(), &["init", "-b", "main"]);
         sh(dir.path(), &["config", "user.name", "Test"]);
         sh(dir.path(), &["config", "user.email", "test@example.com"]);
-        fs::write(dir.path().join("a.txt"), "one
-").unwrap();
+        fs::write(
+            dir.path().join("a.txt"),
+            "one
+",
+        )
+        .unwrap();
         sh(dir.path(), &["add", "."]);
         sh(dir.path(), &["commit", "-m", "feat: first"]);
-        fs::write(dir.path().join("b.txt"), "bee
-").unwrap();
-        fs::write(dir.path().join("a.txt"), "one
+        fs::write(
+            dir.path().join("b.txt"),
+            "bee
+",
+        )
+        .unwrap();
+        fs::write(
+            dir.path().join("a.txt"),
+            "one
 two
-").unwrap();
+",
+        )
+        .unwrap();
         sh(dir.path(), &["add", "."]);
-        sh(dir.path(), &["commit", "-m", "feat: second
+        sh(
+            dir.path(),
+            &[
+                "commit",
+                "-m",
+                "feat: second
 
-body line"]);
+body line",
+            ],
+        );
         dir
     }
 
@@ -2458,7 +2501,11 @@ body line"]);
     async fn commit_details_lists_files_and_body() {
         let dir = repo();
         let root = root(&dir);
-        let head = run_ok(&root, &["rev-parse", "HEAD"]).await.unwrap().trim().to_string();
+        let head = run_ok(&root, &["rev-parse", "HEAD"])
+            .await
+            .unwrap()
+            .trim()
+            .to_string();
         let details = commit_details(&root, &head).await.unwrap();
         assert_eq!(details.subject, "feat: second");
         assert_eq!(details.body, "body line");
@@ -2473,7 +2520,11 @@ body line"]);
     async fn commit_file_diff_returns_that_file_only() {
         let dir = repo();
         let root = root(&dir);
-        let head = run_ok(&root, &["rev-parse", "HEAD"]).await.unwrap().trim().to_string();
+        let head = run_ok(&root, &["rev-parse", "HEAD"])
+            .await
+            .unwrap()
+            .trim()
+            .to_string();
         let diff = commit_file_diff(&root, &head, "a.txt").await.unwrap();
         assert!(diff.patch.contains("+two"));
         assert!(!diff.patch.contains("bee"), "must not include b.txt");
@@ -2519,7 +2570,11 @@ mod tests_phase2 {
         let dir = tempfile::tempdir().unwrap();
         sh(dir.path(), &["init", "-b", "main"], "First");
         sh(dir.path(), &["config", "user.name", "First"], "First");
-        sh(dir.path(), &["config", "user.email", "test@example.com"], "First");
+        sh(
+            dir.path(),
+            &["config", "user.email", "test@example.com"],
+            "First",
+        );
         fs::write(dir.path().join("a.txt"), "one\ntwo\n").unwrap();
         sh(dir.path(), &["add", "."], "First");
         sh(dir.path(), &["commit", "-m", "feat: first"], "First");
@@ -2614,7 +2669,11 @@ mod tests_phase1 {
             .await
             .unwrap();
 
-        assert!(st.files.is_empty(), "worktree should be clean: {:?}", st.files);
+        assert!(
+            st.files.is_empty(),
+            "worktree should be clean: {:?}",
+            st.files
+        );
         assert_eq!(
             fs::read_to_string(dir.path().join("a.txt")).unwrap(),
             "one\n"
@@ -2640,7 +2699,9 @@ mod tests_phase1 {
         fs::write(dir.path().join("a.txt"), "changed\n").unwrap();
         fs::write(dir.path().join("new.txt"), "untracked\n").unwrap();
 
-        let st = stash_push(&root, Some("work in progress".into())).await.unwrap();
+        let st = stash_push(&root, Some("work in progress".into()))
+            .await
+            .unwrap();
         assert!(st.files.is_empty());
 
         let list = stash_list(&root).await.unwrap();

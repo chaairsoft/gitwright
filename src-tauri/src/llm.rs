@@ -65,7 +65,11 @@ pub async fn complete(cfg: &LlmCfg, system: &str, user: &str) -> Result<String, 
 
     if !status.is_success() {
         let snippet: String = text.chars().take(600).collect();
-        return Err(format!("LLM request failed ({}): {}", status.as_u16(), snippet));
+        return Err(format!(
+            "LLM request failed ({}): {}",
+            status.as_u16(),
+            snippet
+        ));
     }
 
     let value: Value =
@@ -85,7 +89,11 @@ pub fn clean_model_text(raw: &str) -> String {
     if s.starts_with("```") {
         let mut lines: Vec<&str> = s.lines().collect();
         lines.remove(0);
-        if lines.last().map(|l| l.trim().starts_with("```")).unwrap_or(false) {
+        if lines
+            .last()
+            .map(|l| l.trim().starts_with("```"))
+            .unwrap_or(false)
+        {
             lines.pop();
         }
         s = lines.join("\n").trim().to_string();

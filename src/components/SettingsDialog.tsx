@@ -1,4 +1,6 @@
 import { memo, useEffect, useState } from "react";
+import { check as checkUpdate, type Update } from "@tauri-apps/plugin-updater";
+import { relaunch } from "@tauri-apps/plugin-process";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -7,6 +9,7 @@ import {
   Loader2,
   Lock,
   Monitor,
+  Download,
   Moon,
   Palette,
   PlugZap,
@@ -223,6 +226,11 @@ function SettingsDialogBase({
   const [testUrl, setTestUrl] = useState("");
   const [authTesting, setAuthTesting] = useState(false);
   const [testResult, setTestResult] = useState<GitAuthTest | null>(null);
+  const [update, setUpdate] = useState<Update | null>(null);
+  const [updatePhase, setUpdatePhase] = useState<
+    "idle" | "checking" | "available" | "downloading"
+  >("idle");
+  const [updateProgress, setUpdateProgress] = useState(0);
 
   useEffect(() => {
     if (open && settings) {
@@ -395,6 +403,48 @@ function SettingsDialogBase({
       authWarnings.push(t("settings.auth.noIdentities"));
   }
 
+  const checkUpdates = async () => {
+    setUpdatePhase("checking");
+    try {
+      const found = await checkUpdate();
+      if (!found) {
+        setUpdate(null);
+        setUpdatePhase("idle");
+        toast("info", t("settings.update.current"));
+        return;
+      }
+      setUpdate(found);
+      setUpdatePhase("available");
+    } catch (err) {
+      setUpdatePhase("idle");
+      toast("error", errorText(err));
+    }
+  };
+
+  const installUpdate = async () => {
+    if (!update) return;
+    setUpdatePhase("downloading");
+    setUpdateProgress(0);
+    try {
+      let total = 0;
+      let received = 0;
+      await update.downloadAndInstall((event) => {
+        if (event.event === "Started") {
+          total = event.data.contentLength ?? 0;
+        } else if (event.event === "Progress") {
+          received += event.data.chunkLength;
+          setUpdateProgress(total > 0 ? Math.min(100, Math.round((received / total) * 100)) : 0);
+        } else if (event.event === "Finished") {
+          setUpdateProgress(100);
+        }
+      });
+      await relaunch();
+    } catch (err) {
+      setUpdatePhase("available");
+      toast("error", errorText(err));
+    }
+  };
+
   const copyDiagnostics = async () => {
     if (!diagnostics) return;
     const text = [
@@ -460,10 +510,60 @@ function SettingsDialogBase({
               label={t("settings.tab.audit")}
             />
 
-            <div className="mt-auto space-y-2 px-1 pt-3">
+            <div className="mt-auto space-y-1.5 px-1 pt-3">
               <p className="font-mono text-[10px] text-muted-foreground/50">
                 v{diagnostics?.app ?? "0.1.0"}
               </p>
+
+              {update ? (
+                <div className="rounded-md border border-primary/30 bg-primary/10 px-2 py-1.5">
+                  <p className="text-[10.5px] font-medium text-foreground">
+                    {t("settings.update.available", { version: update.version })}
+                  </p>
+                  {updatePhase === "downloading" ? (
+                    <div className="mt-1.5 space-y-1">
+                      <div className="h-1 overflow-hidden rounded-full bg-primary/20">
+                        <div
+                          className="h-full rounded-full bg-primary transition-[width] duration-200"
+                          style={{ width: `${updateProgress}%` }}
+                        />
+                      </div>
+                      <p className="text-[9.5px] text-muted-foreground">
+                        {t("settings.update.downloading", { percent: updateProgress })}
+                      </p>
+                    </div>
+                  ) : (
+                    <>
+                      <Button
+                        size="sm"
+                        className="mt-1.5 h-6 w-full gap-1 px-1.5 text-[10px]"
+                        onClick={installUpdate}
+                      >
+                        <Download className="size-3" />
+                        {t("settings.update.install")}
+                      </Button>
+                      <p className="mt-1 text-[9px] leading-snug text-muted-foreground/70">
+                        {t("settings.update.note")}
+                      </p>
+                    </>
+                  )}
+                </div>
+              ) : (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-6 w-full justify-start gap-1 px-1 text-[10px] text-muted-foreground"
+                  onClick={checkUpdates}
+                  disabled={updatePhase === "checking"}
+                >
+                  <RefreshCw
+                    className={cn("size-3", updatePhase === "checking" && "animate-spin")}
+                  />
+                  {updatePhase === "checking"
+                    ? t("settings.update.checking")
+                    : t("settings.update.check")}
+                </Button>
+              )}
             </div>
           </TabsList>
 

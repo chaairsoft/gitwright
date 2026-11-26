@@ -1,290 +1,459 @@
+<div align="center">
+
 # Gitwright
 
-تطبيق سطح مكتب **Agent-first** لسير عمل Git: تصف ما تريده بالكلام، فيُحوّله النموذج إلى **خطة
-منظمة قابلة للمراجعة**، وبعد موافقتك تُنفَّذ على Git الحقيقي.
+**An agent-first Git desktop app.** Describe the workflow you want, review the generated
+plan, then run it against real `git`.
 
-> **الفكرة الجوهرية:** النموذج لا يكتب أوامر شل. يكتب JSON مطابقًا لمخطّط مغلق، فيستحيل
-> بنيويًا أن ينفّذ شيئًا لم نوافق عليه.
+[![CI](https://github.com/chaairsoft/gitwright/actions/workflows/ci.yml/badge.svg)](https://github.com/chaairsoft/gitwright/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/chaairsoft/gitwright?include_prereleases)](https://github.com/chaairsoft/gitwright/releases)
 
-مبني بـ **Tauri 2 + Rust + React + TypeScript + Tailwind CSS 4 + shadcn/ui**، ويعمل مع أي مزوّد
-متوافق مع OpenAI API (بوابة opencode، OpenAI، OpenRouter، أو نموذج محلي).
+**English** · [العربية](README-ar.md)
+
+</div>
+
+> **The core idea:** the model never writes shell commands. It emits JSON that matches a
+> closed action schema, so prompt injection cannot turn into command execution. You see the
+> plan step by step and approve it before anything touches your repository.
 
 ---
 
-## ما هو منجَز في هذه النسخة (MVP)
+## Contents
 
-| الميزة | الحالة |
+- [Why](#why)
+- [Features](#features)
+- [Limitations](#limitations)
+- [Task list and roadmap](#task-list-and-roadmap)
+- [Requirements](#requirements)
+- [Run from source](#run-from-source)
+- [Build and release](#build-and-release)
+- [Auto-update](#auto-update)
+- [Architecture](#architecture)
+- [Security model](#security-model)
+- [Data on disk](#data-on-disk)
+- [Languages and appearance](#languages-and-appearance)
+- [Tests and CI](#tests-and-ci)
+- [Contributing](#contributing)
+- [License](#license)
+
+---
+
+## Why
+
+Git's power sits behind a wall of commands, flags and edge cases. GUI clients hide the
+power; chat assistants answer with instructions you still have to type and verify.
+
+Gitwright takes a third path:
+
+1. You type *"commit the UI changes and open a PR against main"*.
+2. The model returns a **plan** made of typed steps (`commit`, `push`, `openPullRequest`…),
+   never free-form commands.
+3. You review, edit or reject each step.
+4. Rust re-validates the plan and runs real `git`/`gh` through argv.
+
+It is desktop-native (Tauri 2), offline-friendly for everything except the model call, and
+fully bilingual (English/Arabic with true RTL).
+
+---
+
+## Features
+
+### Agent
+
+| | |
 |---|---|
-| فتح مستودع، قراءة الحالة (porcelain v2) | ✅ |
-| استنساخ مستودع من أي URL (تقدّم حيّ، إلغاء، جلب الفروع واختيارها، استنساخ سطحي) | ✅ |
-| عرض الفروق (diff) مع أرقام الأسطر وألوان | ✅ |
-| Stage / Unstage لكل ملف أو للكل | ✅ |
-| Stage / Unstage على مستوى الـ hunk | ✅ |
-| تجاهل التغييرات (Discard) مع تأكيد صريح | ✅ |
-| Fetch من كل الريموتات + prune | ✅ |
-| Undo آخر commit (soft) + reflog + استعادة فرع من نقطة | ✅ |
-| Tags محلية (إنشاء/حذف/سرد) | ✅ |
-| إدارة الريموتات (إضافة/تعديل/حذف) | ✅ |
-| مقارنة الفروع (ahead/behind + commits + ملفات) | ✅ |
-| سجل الملف + بحث في كل الـ commits | ✅ |
-| تفاصيل commit: الملفات، فرق كل ملف، نسخ SHA، وفتحه على GitHub | ✅ |
-| عارض الفروق: **موحّد أو مقسوم (Split)** مع مبدّل محفوظ | ✅ |
-| Blame لكل سطر (مؤلف/وقت/commit) مع مسار قابل للتعديل | ✅ |
-| مظهر فاتح / داكن / حسب النظام، مع زر تبديل سريع في الرأس | ✅ |
-| واجهة كاملة بالإنجليزية والعربية مع RTL | ✅ |
-| Stash: حفظ/سرد/apply/pop/drop | ✅ |
-| Commit + توليد رسالة Conventional Commits بالذكاء الاصطناعي | ✅ |
-| توليد وصف PR وملاحظات الإصدار بالذكاء الاصطناعي | ✅ |
-| إنشاء/تبديل/حذف الفروع | ✅ |
-| Push / Pull (ff-only) | ✅ |
-| حماية `main` / `master` من الـ commit المباشر | ✅ |
-| لوحة Agent: طلب بلغة طبيعية → خطة → موافقة → تنفيذ | ✅ |
-| محادثة متعددة الأدوار + وضع Explain للقراءة فقط | ✅ |
-| قواعد المستودع من `.gitwright/rules.md` | ✅ |
-| توجيه النماذج (نموذج سريع للنصوص القصيرة) | ✅ |
-| سجل تدقيق دائم لكل عملية كتابة (JSONL) | ✅ |
-| قائمة Pull Requests + إنشاء PR + merge (squash/merge/rebase) | ✅ عبر `gh` |
-| تفاصيل PR: الوصف، الملفات، commits، المراجعات، Checks | ✅ |
-| مراجعة PR (approve / request changes / comment) | ✅ |
-| تحويل draft ↔ ready، إغلاق/إعادة فتح، تعديل العنوان/الوصف | ✅ |
-| Auto-merge عند نجاح الـ CI | ✅ |
-| إنشاء Release + tag | ✅ عبر `gh` |
-| فتح PR من لوحة الوكيل | ✅ |
-| حل التعارضات | ⏳ لاحقًا (خارج النطاق عمدًا) |
+| ✅ Closed action schema | `createBranch`, `switchBranch`, `commit`, `push`, `fetch`, `pull`, `createTag`, `openPullRequest`, `noop` — no free-form command field exists |
+| ✅ Human approval | Nothing runs before **Run plan**; every step is shown with its details |
+| ✅ Double validation | The UI is untrusted: `execute_plan` re-checks every step in Rust |
+| ✅ Multi-turn chat | Previous turns are passed to the planner as context |
+| ✅ Explain / diagnose mode | "Why did the push fail?", "What changed here?" — read-only answers |
+| ✅ Repository rules | `.gitwright/rules.md` injects team conventions into commit/PR prompts |
+| ✅ Model routing | A cheap model for commit messages, a stronger one for planning |
+| ✅ AI text generation | Commit messages, PR descriptions, release notes from the real diff/commits |
 
----
+### Daily Git
 
-## التشغيل
-
-المتطلبات: Node 20+، Rust 1.77+، Git 2.30+، ومكتبات Tauri على لينكس
-(`webkit2gtk-4.1`, `gtk+-3.0`, `libsoup-3.0`).
-ولميزات GitHub: `gh` 2.40+ مسجَّل الدخول (`gh auth login`).
-
-```bash
-npm install
-npm run tauri dev        # وضع التطوير
-npm run tauri build      # نسخة نهائية
-```
-
-اختبارات الطبقة الخلفية:
-
-```bash
-cd src-tauri && cargo test
-```
-
-هناك 38 اختبارًا تغطي: تحليل `porcelain v2` (بما فيه `.` بمعنى «غير معدَّل»)،
-stage/commit/branch، رفض المسارات الخارجة عن المستودع، رفض أسماء الفروع والـ tags غير الصالحة،
-unstage دون فقدان الملف، discard للمتعقَّب وغير المتعقَّب، دورة stash كاملة، تطبيق رقعة hunk
-وعكسها، رفض رقعة تخصّ ملفًا آخر، تنقيح الأسرار، وبناء أوامر `gh` وتحليل مخرجاتها.
-
----
-
-## الإعداد (Settings — `⌘,` / `Ctrl+,`)
-
-| الحقل | مثال |
+| | |
 |---|---|
-| API base URL | `https://api.openai.com/v1` · `https://openrouter.ai/api/v1` · بوابة opencode |
-| Model | أي معرّف متوافق، مثل `gpt-4o-mini` أو نموذج رخيص لرسائل الكوميت |
-| API key | يُخزَّن منفصلًا بصلاحيات `0600` |
+| ✅ Stage / unstage | Whole files **and individual hunks** (`git apply --cached`, reversed for unstage) |
+| ✅ Commit / amend | Protected-branch guard on `main`/`master`, with an explicit override |
+| ✅ Branches | Create, switch, delete, compare; default-branch badge |
+| ✅ Fetch / pull / push | Upstream setup, ahead/behind counts, clear errors |
+| ✅ Stash | Push (incl. untracked), list, apply, pop, drop |
+| ✅ Discard | Per file, with confirmation and path-escape protection |
+| ✅ Tags | Create, list, delete (local) |
+| ✅ Remotes | Add, edit URL, remove, multiple remotes |
+| ✅ Undo | Undo the last commit via reflog, safely |
 
-يفترض التطبيق أن نقطة النهاية متوافقة مع:
+### Inspect
+
+| | |
+|---|---|
+| ✅ Diffs | Unified **and** split view, wrap/unwrap, full screen, per-hunk staging |
+| ✅ Commit details | Author, parents, message, file list, per-file diff, copy SHA, open on GitHub |
+| ✅ Blame | Full blame with author/time/commit, up to 3000 lines |
+| ✅ File history | `--follow` history for any file |
+| ✅ History search | By message, author or path |
+| ✅ Reflog | Recent HEAD movements in-app |
+
+### GitHub (through `gh`)
+
+| | |
+|---|---|
+| ✅ PR list | Open / closed / merged / all, with review state |
+| ✅ PR details | Description, files, commits, reviews, checks |
+| ✅ PR review | Approve / request changes / comment |
+| ✅ PR editing | Draft ↔ ready, close/reopen, edit description |
+| ✅ Merge | Merge / squash / rebase, optional branch deletion |
+| ✅ Auto-merge | Where the repository allows it |
+| ✅ Releases | Create a release with AI-drafted notes |
+| ✅ Auth status | Detects the account, protocol and token scopes |
+
+### Clone and remotes
+
+| | |
+|---|---|
+| ✅ Clone | Any URL git supports, destination picker, optional branch |
+| ✅ Branch discovery | `git ls-remote` before cloning, with a native picker |
+| ✅ Shallow clone | Optional depth |
+| ✅ Live progress | Streamed `--progress` output |
+| ✅ Cancel | Kills the child process and removes the partial directory |
+
+### Appearance
+
+| | |
+|---|---|
+| ✅ Themes | Light / dark / system |
+| ✅ Accents | 7 presets plus a custom hex, with a WCAG AA contrast check |
+| ✅ Neutrals | 4 neutral scales for backgrounds, borders and cards |
+| ✅ Fonts | Bundled OFL families for Latin, Arabic and code, plus a System option |
+| ✅ Numerals | Latin or Arabic-Indic digits in dates and relative times |
+| ✅ Layout | Collapsible sidebar and detail panel, draggable widths, per-repository layout memory |
+| ✅ Motion | Reduce-motion switch, no dialog animation (WebKitGTK flicker fix) |
+| ✅ Bilingual UI | Full English and Arabic dictionaries; a missing Arabic key is a TypeScript error |
+
+### Settings and safety
+
+| | |
+|---|---|
+| ✅ API key storage | OS keychain (Secret Service / Keychain / Credential Manager), `0600` file fallback |
+| ✅ Audit log | Append-only JSONL for every write operation, viewable in-app, 0600, rotated at 2 MB |
+| ✅ Git auth panel | Shows the effective HTTPS helper, SSH agent, gh account/scopes; live `ls-remote` test |
+| ✅ Diagnostics | One-click copy of app/git/gh/OS versions |
+| ✅ Reset UI prefs | Inline-confirmed reset of theme/language/palette/fonts/layout |
+| ✅ Updater | Signed updates from GitHub Releases, verified before install |
+
+---
+
+## Limitations
+
+These are deliberate or known gaps — not marketing omissions.
+
+### Git behaviour
+
+- **No conflict resolution.** Conflicted files are marked `U`; resolving happens in your
+  editor or terminal. A three-way merge UI is the largest remaining feature.
+- **No rebase, reset, revert or force-push.** Interactive rebase and history rewriting are
+  out of scope for the agent, by design.
+- **No worktrees, submodules or LFS management.** They are not detected or displayed either.
+- **No commit signing or verification.** Signed commits appear as ordinary commits.
+- **Hooks run normally.** `--no-verify` is never used, so a repository hook executes on
+  commit. You are the one approving the commit.
+- **Git 2.23+ is assumed** but not checked at startup; older versions fail with raw git errors.
+
+### GitHub
+
+- **GitHub only.** GitLab, Bitbucket and Gitea need a second provider behind the same
+  interface.
+- **No PR diffs or inline comments** inside the app; use GitHub for full review. CI results
+  are shown but cannot be re-run yet.
+- **Rate limits, SSO and scope errors** are surfaced as raw `gh` messages, without retry or
+  backoff.
+
+### Platform
+
+- **Windows is compile-checked only.** CI builds the crate on `windows-latest`, but runtime
+  behaviour (CRLF, long paths, `git.exe`, credential manager) is not verified.
+- **macOS tests run in CI** on `macos-14`, but the app has not been manually tested on a Mac.
+- **Binaries are not code-signed** (no Apple notarization, no Windows Authenticode), so the
+  OS will warn on first launch. The updater payload itself *is* signed and verified.
+- **No sandbox packaging** (Flatpak/Snap): they would block access to `~/.gitconfig`, the
+  SSH agent and the keychain.
+- **No single-instance guard**; two windows can open the same repository.
+
+### Performance and scale
+
+- Diffs are capped at **2000 rows** and **1200 characters per line**; patches at 400k chars.
+- No list virtualization, so very large repositories feel heavy.
+- No file watcher: the UI refreshes on demand, not when files change on disk.
+- No per-repository mutex: two concurrent commands can race. The UI serialises most actions,
+  but the backend does not enforce it.
+
+### Testing and security limits
+
+- **45 Rust tests, zero frontend tests, no E2E.** This is the largest regression risk.
+- Secret redaction before sending context to the model is **heuristic** (markers and
+  patterns). Very short or unlabelled secrets can slip through.
+- The app inherits your Git identity: it can reach anything your credentials can. There are
+  no per-repository scopes.
+
+---
+
+## Task list and roadmap
+
+Legend: ✅ done · 🚧 in progress · ⬜ planned
+
+### Shipped
+
+- ✅ Agent plan/execute with a closed schema and human approval
+- ✅ Explain mode, multi-turn context, model routing
+- ✅ File and hunk staging, commit/amend, protected branches
+- ✅ Branches, tags, stash, remotes, fetch/pull/push, discard, undo via reflog
+- ✅ Diffs (unified/split/wrap/fullscreen), commit details, blame, file history, search
+- ✅ GitHub PRs: list, details, review, edit, merge, auto-merge, releases
+- ✅ Clone with branch discovery, shallow depth, live progress and cancel
+- ✅ Repo rules from `.gitwright/rules.md`
+- ✅ Audit log, keychain storage with `0600` fallback, diagnostics
+- ✅ Appearance: 7 accents, 4 neutrals, custom hex with WCAG check, bundled fonts, RTL, numerals
+- ✅ Resizable/collapsible layout with per-repository memory, shortcuts dialog
+- ✅ Git authentication panel with a real connection test
+- ✅ Signed auto-update from GitHub Releases
+- ✅ CI: fmt, clippy (`-D warnings`), Rust tests on Linux + macOS, Windows compile check, frontend build
+- ✅ English and Arabic READMEs, MIT license, full icon set (`.ico`, `.icns`)
+
+### Next
+
+- ⬜ Frontend tests (Vitest + Testing Library) for prefs, i18n and diff formatting
+- ⬜ Structured IPC errors (codes + translated messages) instead of raw English strings
+- ⬜ Per-repository mutex and cancellation for every long operation
+- ⬜ `gh` retry/backoff, and a minimum Git version check at startup
+- ⬜ Streaming model responses with a cancel button
+- ⬜ File tree and read-only file viewer connected to blame/history
+- ⬜ Remote branch checkout and local branch rename
+- ⬜ Syntax highlighting, word-level diff, image diff, ignore-whitespace toggle
+- ⬜ Window state persistence, file watcher, command palette (`⌘K`)
+- ⬜ PR diffs and inline comments, CI re-run, check logs
+- ⬜ E2E tests via `tauri-driver`
+
+### Later
+
+- ⬜ Conflict resolution with a three-way merge editor (XL)
+- ⬜ Interactive rebase (squash / fixup / reorder)
+- ⬜ Worktrees, submodule and LFS status
+- ⬜ Commit signing (GPG/SSH) and verification badges
+- ⬜ GitLab / Bitbucket / Gitea provider
+- ⬜ Multi-repository tabs, tray icon, desktop notifications
+- ⬜ Typed actions for reset/revert (behind explicit confirmation)
+- ⬜ Local model presets (Ollama / LM Studio), provider profiles, proxy support
+- ⬜ High-contrast and colour-blind modes, theme import/export
+- ⬜ Code signing and notarization for macOS/Windows
+
+The detailed, maintained list lives in [ROADMAP.md](ROADMAP.md) (Arabic).
+
+---
+
+## Requirements
+
+| | |
+|---|---|
+| Git | 2.23 or newer (2.30+ recommended) |
+| `gh` | Optional; required for PRs and releases |
+| Node.js | 20+ (22 recommended) |
+| Rust | 1.82+ (stable toolchain) |
+| Linux libs | `libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `patchelf` |
+| macOS | 10.15+ |
+| Windows | WebView2 (installed by the installer if missing) |
+
+The model is any OpenAI-compatible endpoint:
 
 ```
 POST {baseUrl}/chat/completions
 Authorization: Bearer <key>
 ```
 
-إن كانت بوابة opencode لديك تستخدم مسارًا مختلفًا، عدّل دالة `endpoint()` في
-`src-tauri/src/llm.rs` فقط.
+---
 
-> **نصيحة تكلفة:** استخدم نموذجًا صغيرًا لرسائل الكوميت، وأقوى قليلًا للتخطيط.
+## Run from source
 
-### مصادقة Git (Settings ← Git authentication)
+```bash
+git clone https://github.com/chaairsoft/gitwright.git
+cd gitwright
+npm install
+npm run tauri dev      # or: npm run app
+```
 
-التطبيق لا يطلب بيانات GitHub ولا يخزّنها: `git` هو من يصادق عبر
-`credential.helper` (HTTPS) أو وكيل SSH الموجود على جهازك. هذا التبويب يوضّح
-أي طريقة سيستخدمها Git فعليًا، ويعطي اختبار اتصال حقيقي:
+Useful commands:
 
-| ما يُعرض | من أين |
+| Command | What it does |
 |---|---|
-| إصدار Git | `git --version` |
-| مساعد HTTPS الفعّال | `git config --get-urlmatch credential.helper https://github.com` |
-| المساعدون المُعرَّفون | `git config --show-origin --get-regexp '^credential\.'` |
-| وكيل SSH وعدد المفاتيح | `SSH_AUTH_SOCK` + `ssh-add -l` |
-| حساب GitHub والنطاقات | `gh auth status` |
-| ملف الاعتماد | وجود `~/.git-credentials` فقط — لا يُقرأ محتواه |
-| **اختبار الاتصال** | `git ls-remote --heads -- <url>` باعتمادك |
+| `npm run build` | `tsc --noEmit` + Vite production build |
+| `npm run tauri build` | Bundle the app for the current OS |
+| `cargo test --manifest-path src-tauri/Cargo.toml` | Rust unit tests |
+| `cargo fmt --manifest-path src-tauri/Cargo.toml` | Format Rust |
+| `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings` | Lint Rust |
 
-الأوامر تُنقَّح قبل العرض، ولا يُعاد أي توكن إلى الواجهة. الاختبار لا يحفظ شيئًا،
-ولا يُسجَّل في سجل التدقيق (عملية قراءة فقط).
+Open **Settings** with `⌘,` / `Ctrl+,`, set the base URL, model and API key, then pick a
+repository. Model features stay disabled (with a clear message) until a key is configured.
 
 ---
 
-## المعمارية
+## Build and release
+
+```bash
+npm run tauri build
+```
+
+Artifacts land in `src-tauri/target/release/bundle/`. On Linux that means deb, rpm and
+AppImage; on macOS a `.app`/`.dmg`; on Windows an `.msi`/`.exe`.
+
+Pushing a `v*` tag runs [`.github/workflows/release.yml`](.github/workflows/release.yml),
+which builds on Linux, macOS (arm64 + x64) and Windows and uploads a **draft** release with
+the updater manifest.
+
+Create the signing key pair once:
+
+```bash
+npm run tauri signer generate -w ~/.config/gitwright/updater.key
+```
+
+- The **public** key goes in `src-tauri/tauri.conf.json` → `plugins.updater.pubkey`
+  (already set for this repository).
+- The **private** key must never be committed. Add it to the repository secrets as
+  `TAURI_SIGNING_PRIVATE_KEY` (contents or path) and
+  `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (empty if the key has no password).
+- Losing the private key means you can no longer ship updates to existing installs.
+
+The release workflow produces `latest.json` alongside the bundles; the app reads it from
+`https://github.com/chaairsoft/gitwright/releases/latest/download/latest.json`.
+
+---
+
+## Auto-update
+
+`Settings → footer → Check for updates` calls the Tauri updater, shows the new version,
+downloads with a progress bar and restarts the app.
+
+- The manifest and every artifact are signed with minisign; the app verifies the signature
+  against the embedded public key before installing.
+- Nothing is downloaded or checked automatically at launch. The check is always explicit.
+- If the repository moves, update `plugins.updater.endpoints` in `tauri.conf.json`.
+
+---
+
+## Architecture
 
 ```
-React (WebView)  ──invoke──▶  Rust commands  ──argv──▶  git
+React (WebView)  ──invoke──▶  Rust commands  ──argv──▶  git / gh
    │                              │
    │                              ├── reqwest (rustls) ──▶ LLM API
-   └── لا وصول للشبكة            └── SQLite/JSON (settings, audit)
+   └── no direct network          └── JSON + keychain (settings, audit)
 ```
 
-| الملف | الدور |
+| Path | Role |
 |---|---|
-| `src-tauri/src/git.rs` | كل عمليات Git. argv فقط، بلا shell، مع تحقق من المسارات والـ refs |
-| `src-tauri/src/agent.rs` | مخطّط الخطوات `PlannedStep`، الـ planner، المنفّذ، رسائل الكوميت |
-| `src-tauri/src/llm.rs` | عميل OpenAI-compatible + تنظيف مخرجات النموذج |
-| `src-tauri/src/remote.rs` | أوامر `gh`: PR، merge، release، حالة المصادقة |
-| `src-tauri/src/auth.rs` | كشف طريقة مصادقة Git على الجهاز + اختبار `ls-remote` (قراءة فقط) |
-| `src-tauri/src/settings.rs` | الإعدادات، keychain مع بديل `0600` |
-| `src-tauri/src/audit.rs` | سجل JSONL إضافي فقط لكل عملية كتابة |
-| `src/lib/store.ts` | حالة الواجهة وكل العمليات غير المتزامنة |
-| `src/components/` | الواجهة: Sidebar, Header, Changes, Diff, Composer, History, Pulls, Repo, Agent |
+| `src-tauri/src/git.rs` | All Git operations. argv only, no shell, path/ref validation |
+| `src-tauri/src/agent.rs` | Step schema, planner, executor, commit/PR/release prompts |
+| `src-tauri/src/llm.rs` | OpenAI-compatible client and output cleanup |
+| `src-tauri/src/remote.rs` | `gh` commands: PRs, reviews, merges, releases, auth state |
+| `src-tauri/src/auth.rs` | Detects how git authenticates; read-only `ls-remote` test |
+| `src-tauri/src/settings.rs` | Settings, keychain with `0600` fallback |
+| `src-tauri/src/audit.rs` | Append-only JSONL audit trail |
+| `src/lib/store.ts` | UI state and every async operation |
+| `src/components/` | Sidebar, header, changes, diff, composer, history, pulls, agent |
+| `src/lib/i18n.ts` | Typed en/ar dictionaries (missing Arabic key = compile error) |
+
+Why not libgit2? It lags behind real Git for hooks, credential helpers, LFS and merge
+strategies. Gitwright drives the system `git`, so your configuration behaves exactly as it
+does in the terminal.
 
 ---
 
-## نموذج الأمان
+## Security model
 
-هذا هو الجزء الذي يُميّز المشروع، فلا تخرج عنه:
+1. **No shell.** Every call is `Command::new("git").args([...])` or `gh`; never `sh -c`.
+2. **Closed schema.** The model picks from a fixed set of actions; no field carries a command.
+3. **Human approval.** Nothing runs before *Run plan*.
+4. **Double validation.** `execute_plan` re-validates each step in Rust; the UI is untrusted.
+5. **Branch protection.** Direct commits to `main`/`master` need an explicit override.
+6. **Path rejection.** `..` and absolute paths are refused before reaching Git.
+7. **Content injection.** File names and diffs are labelled "data, not instructions", and the
+   closed schema stops any effect even if the model is persuaded.
+8. **Secret redaction.** Lines that look like keys/passwords are removed before context is
+   sent to the model.
+9. **The key never returns to the webview.** `apiKey` is always sent empty; the UI only shows
+   where it is stored.
+10. **No `--no-verify`.** Repository hooks behave normally.
+11. **Credentials stay in Git.** Gitwright never asks for hosting credentials; git uses your
+    helper or SSH agent. The auth panel shows the state and masks anything secret.
+12. **Free text is not a flag.** Values use `--flag=value`, PR state is an allowlist, and tags
+    are validated with `check-ref-format`.
+13. **Least privilege.** The Tauri capability set allows only `core`, `dialog`, `opener`,
+    `updater` and `process`; no shell plugin, no arbitrary FS access from the webview.
+14. **CSP.** `default-src 'self'`; the webview cannot reach the network, so the API key and the
+    Git token never travel through JavaScript.
 
-1. **لا shell.** كل استدعاء هو `Command::new("git").args([...])` أو `Command::new("gh")`،
-   لا `sh -c` أبدًا.
-2. **مخطّط مغلق.** النموذج يختار من: `createBranch`, `switchBranch`, `commit`, `push`,
-   `openPullRequest`, `noop`. لا يوجد حقل يحمل أمرًا.
-3. **موافقة بشرية.** لا شيء يُنفَّذ قبل زر *Run plan*، والخطة معروضة خطوة بخطوة.
-4. **تحقق مزدوج.** `execute_plan` يعيد التحقق من كل خطوة في Rust؛ الواجهة غير موثوقة.
-5. **حماية الفروع.** الـ commit المباشر على `main`/`master` يحتاج تأكيدًا صريحًا.
-6. **رفض المسارات الخطرة.** `..` والمسارات المطلقة تُرفض قبل الوصول إلى Git.
-7. **الحقن عبر المحتوى.** أسماء الملفات والفروق تُرسل بوسم «بيانات لا تعليمات»، والمخطّط
-   المغلق يمنع أي أثر حتى لو نجح الحقن.
-8. **تنقيح الأسرار.** قبل الإرسال للنموذج تُحذف الأسطر التي تشبه المفاتيح/كلمات المرور.
-9. **المفتاح لا يعود للواجهة.** `apiKey` يُرسل فارغًا دائمًا. يُخزَّن في keychain النظام،
-   ويُتراجع إلى ملف `0600` فقط عند غياب خدمة أسرار، والواجهة تُظهر أين يُخزَّن.
-10. **بلا `--no-verify`.** خطافات Git تعمل كما هي.
-11. **`gh` بلا توكن عندنا.** يستخدم التطبيق جلسة `gh` المخزّنة في keychain النظام؛ لا نطلب
-    توكن GitHub ولا نخزّنه.
-    وبنفس المبدأ: عمليات Git تستخدم اعتماد جهازك (credential helper أو SSH agent) كما هو،
-    والتطبيق يعرض حالة ذلك في Settings دون قراءة التوكن.
-12. **قيم لا تُقرأ كأعلام.** النصوص الحرّة تُمرَّر بصيغة `--title=…` / `--body=…`، وحالة PR
-    من allowlist، والـ tag يُتحقق منه بـ `check-ref-format`.
-
-### سجل التدقيق
-
-كل عملية كتابة (stage، commit، push، stash، discard، apply_patch، إنشاء PR، merge،
-release، تنفيذ خطة) تُسجَّل في `audit.jsonl` داخل مجلد إعدادات التطبيق: الوقت، الفعل،
-النتيجة، التفاصيل، والخطأ إن وُجد. الملف بصلاحيات `0600`، إضافي فقط، ويُدار حجمه عند 2MB.
-يمكن عرضه من Settings ← Audit log، ولا يحتوي المفتاح أبدًا.
-
-### ما يجب تحسينه قبل التوزيع
-
-- توقيع الحزم (macOS notarization / Windows code signing).
-- إعداد `updater` بمفاتيح توقيع.
+See [ROADMAP.md](ROADMAP.md) for known weak spots (redaction is heuristic, no per-repo mutex).
 
 ---
 
-## لماذا لا نستخدم libgit2 فقط؟
+## Data on disk
 
-لأنها تتخلف عن Git الحقيقي في: hooks، credential helpers، LFS، submodules، merge strategies.
-لذلك نستخدم `git` النظام عبر argv للكتابة، ويمكن إضافة `git2` لاحقًا لتسريع القراءة فقط.
+| What | Where |
+|---|---|
+| Settings, audit log, `0600` credential fallback | Linux `~/.config/dev.gitwright.desktop/`, macOS `~/Library/Application Support/dev.gitwright.desktop/`, Windows `%APPDATA%\dev.gitwright.desktop\` |
+| API key | OS keychain (`dev.gitwright.desktop`) when available |
+| UI preferences (theme, language, fonts, layout) | `localStorage`, keys prefixed `gitwright.` |
+| Cloned repositories | Wherever you chose |
 
----
-
-## حدود النسخة الحالية (مقصودة)
-
-- لا حل تعارضات، لا rebase، لا reset، لا force-push من الواجهة.
-- GitHub فقط عبر `gh`؛ لا GitLab أو Bitbucket بعد.
-- لا عرض لفروق PR أو مراجعة داخل التطبيق — تُفتح على GitHub.
-- Push/clone يعتمدان على إعدادات Git لديك (SSH agent أو credential helper)؛ لا يدير التطبيق
-  المصادقة، لكنه يعرض حالتها ويختبرها من Settings ← Git authentication.
-- المسارات في Windows غير مختبرة بعد.
+The audit log contains action names, arguments and errors — never the API key. It is rotated
+at 2 MB. The webview storage holds no secrets.
 
 ---
 
-## GitHub عبر `gh`
+## Languages and appearance
 
-- تحقّق الحالة تلقائيًا: مثبّت؟ مسجَّل الدخول؟ ومن أي حساب.
-- إنشاء PR يدفع الفرع أولًا فقط إن لم يكن له upstream، ثم `gh pr create`.
-- الدمج يدعم squash / merge commit / rebase، مع حذف الفرع اختياريًا.
-- الإصدارات: `gh release create` مع tag مُتحقَّق منه، draft/prerelease/target.
-- عند غياب `gh` أو المصادقة تعرض الواجهة تعليمات `gh auth login` بدل الفشل الصامت.
+The UI ships with complete English and Arabic dictionaries. Arabic switches the document to
+`dir="rtl"`, mirrors the layout, uses an Arabic font family, and can render dates with
+Arabic-Indic digits. A missing key is a TypeScript error, so the two languages cannot drift
+silently.
 
-## أول تشغيل
+Appearance settings apply before the first paint (no flash), are stored per device, and can be
+reset from `Settings → Appearance`.
 
-- النافذة الأصلية تبدأ مخفية (`visible: false`) وتُظهر بعد أول commit من React، فلا يرى
-  المستخدم نافذة فارغة أو بيضاء. في Rust مؤقت أمان (4 ثوانٍ) يُظهرها حتى لو فشل الـ JS.
-  ملاحظة تقنية: `requestAnimationFrame` لا يعمل في نافذة مخفية، لذلك الإظهار يتم من `useEffect`.
-- دليل إعداد من 4 شاشات: ترحيب ونموذج الأمان → اختيار المستودع → ربط النموذج (مع Test) →
-  شاشة جاهزية بأمثلة. قابل للتخطي، يُحفظ في `localStorage`، ويُعاد من
-  Settings ← Appearance ← «إعادة تشغيل دليل الإعداد».
-- لا توجد شاشة splash منفصلة عن قصد: الإقلاع السريع لا يحتاجها، وإخفاء النافذة يحل مشكلة
-  الفراغ بلا تعقيد نافذتين ولا تأخير مُتصوَّر.
+---
 
-## Tailwind CSS 4
+## Tests and CI
 
-- لا يوجد `tailwind.config.js` بعد الآن: الثيم معرّف في `@theme` داخل `src/index.css`،
-  وكشف الأصناف تلقائي (مع `@source` صريح للمجلدات).
-- البناء عبر `@tailwindcss/vite` — لا PostCSS ولا autoprefixer.
-- الوضع الداكن عبر `@custom-variant dark (&:where(.dark, .dark *))`.
-- الأدوات المُعاد تسميتها طُبِّقت: `outline-hidden`، `shadow-xs`.
-- أُعيد `cursor: pointer` للأزرار وحدّدنا لون الحدود صراحةً (Preflight في v4 يختلف).
+```bash
+cargo test --manifest-path src-tauri/Cargo.toml     # 45 tests
+npm run build                                       # typecheck + bundle
+```
 
-## المظهر واللغة
+Continuous integration runs on every push and pull request:
 
-- ثلاثة أوضاع للمظهر: **فاتح**، **داكن**، **حسب النظام** — من Settings ← Appearance أو بزر
-  الشمس/القمر في الرأس.
-- **لوحات ألوان**: 7 ألوان تمييز جاهزة (بنفسجي، أزرق، تركوازي، أخضر، كهرماني، وردي، رمادي)
-  بقيم مختلفة لكل وضع، و4 لوحات حياد (zinc/slate/stone/neutral).
-- **لون مخصص**: hex مع اشتقاق لون النص و`--ring` تلقائيًا، وفحص تباين WCAG مباشر
-  (تحذير إذا < 4.5:1).
-- **خطوط مُضمّنة (OFL)**: Inter وSource Sans 3 للاتينية، Noto Sans Arabic وCairo وIBM Plex
-  Sans Arabic للعربية، وJetBrains Mono وFira Code للكود. يُطبَّق الخط العربي فقط عندما
-  تكون اللغة عربية، والتحميل كسول عبر `unicode-range` (لا يُنزَّل خط غير مستخدم).
-- **الأرقام**: لاتينية أو عربية-هندية (٣، ٥) عبر `Intl` في كل التواريخ والأوقات النسبية.
-- **تقليل الحركة**: مفتاح صريح يلغي الحركات حتى لو كان النظام يسمح بها.
-- **التشخيص**: إصدارات التطبيق وGit وgh والنظام مع زر نسخ.
-- كل ذلك يُخزَّن في `localStorage` (`gitwright.appearance.v1`) ويُطبَّق قبل أول رسم.
-- لغتان: **English** و**العربية**، مع تحويل كامل للاتجاه (`dir="rtl"`)، واستخدام خصائص
-  Tailwind المنطقية (`ms-`/`me-`/`ps-`/`pe-`/`start-`/`end-`/`border-s`) حتى ينعكس التخطيط
-  بلا تكرار CSS.
-- محتوى الكود يبقى LTR دائمًا (`dir="ltr"`) داخل واجهة عربية: الفروق، blame، ومسارات الملفات،
-  ومربعات النص تستخدم `dir="auto"` لتحترم لغة ما تكتبه.
-- التفضيلان يُخزَّنان في `localStorage` ويُطبَّقان قبل أول رسم، فلا وميض عند الإقلاع.
-- رسائل أخطاء Git من الطبقة الخلفية تبقى بالإنجليزية لأنها نصوص تقنية (`fatal: …`).
+- `cargo fmt --check` and `cargo clippy -D warnings`
+- `cargo test` on Ubuntu and macOS
+- Windows compile check
+- `tsc --noEmit` + Vite production build
+- Dependabot for Cargo, npm and GitHub Actions
 
-## التخطيط والقراءة
+---
 
-- **إظهار/إخفاء الشريط الجانبي**: زر `PanelLeft` في الرأس أو `⌘B` / `Ctrl+B`.
-- **إظهار/إخفاء لوحة التفاصيل**: زر في شريط التبويبات أو `⌘\\` / `Ctrl+\\`، فتمتلئ القائمة بالعرض.
-- **تغيير العرض بالسحب**: مقبض بين القائمة واللوحة، ومقبض لسحب **عرض الشريط الجانبي**، ومقبض لسحب
-  **ارتفاع محرّر الكوميت**. النقر المزدوج يعيد الضبط، والأسهم تُعدّل بدون فأرة.
-- **ملء الشاشة للفرق**: زر في رأس اللوحة يخفي الشريط الجانبي والقائمة معًا (`Esc` للخروج).
-- **طيّ الأقسام**: Branches وStashes في الشريط الجانبي، وقائمة ملفات الـ commit.
-- **تخطيط لكل مستودع**: العرض والطيّات وحالة اللوحة والتفاف الأسطر وارتفاع المحرّر تُحفظ في
-  `gitwright.layouts.v1` لكل مسار مستودع.
-- **لوحة اختصارات**: `⌘/` / `Ctrl+/` تعرض كل المفاتيح.
-- **تصفير تفضيلات الواجهة**: Settings ← Appearance ← «تصفير تفضيلات الواجهة» يعيد المظهر واللغة
-  واللوحة والخطوط والتخطيط وتفضيلات الفروق إلى الافتراضي (يبقي دليل الإعداد ومستودعاتك).
-- **قراءة الفروق**: لا صف `a/… b/…` فوق الفرق (المسار ظاهر في الرأس)، والأسطر الطويلة تُقصّ عند
-  1200 حرف. زر **Wrap** يعمل في العرضين: موحّد (التفاف ↔ تمرير أفقي) ومقسوم (التفاف ↔ عرض
-  مشترك بالأحرف مع تمرير أفقي وأعمدة متطابقة). ولوحة التفاصيل تتمدد لارتفاعها فيعمل التمرير دائمًا.
-- **سجل الـ commits**: فتح التبويب يُظهر لوحة التفاصيل ويحدّد أحدث commit تلقائيًا؛ والنقر على أي
-  commit يُظهر اللوحة حتى لو كانت مخفية.
-- **الفرع الافتراضي**: شارة `default` صغيرة بجانب الفرع الذي يشير إليه `origin/HEAD`
-  (أو main/master عند غيابه).
+## Contributing
 
-## أدوات المستودع
+1. Create a branch, keep commits focused.
+2. Run `cargo fmt`, `cargo clippy -- -D warnings`, `cargo test`, and `npm run build`.
+3. New write operations need: Rust validation → UI confirmation → audit line.
+4. Never introduce a shell call; free text always uses `--flag=value`.
+5. Destructive features need a confirmation and an undo/recovery story.
 
-تبويب **Repo** (`⌘4`) يجمع: Tags، Reflog (مع إنشاء فرع من أي نقطة)، Remotes، ومقارنة الفروع.
-وزر «Undo last commit» يعمل بـ `reset --soft` ويُرفض إذا كان الـ commit منشورًا.
+Open an issue before large features so the design can be discussed first.
 
-من رأس عارض الفروق: زر **Blame** (بصمة) يفتح عارضًا كاملًا يعرض لكل سطر المؤلف والوقت
-والـ commit، مع مسار قابل للتعديل (لتعمل على أي ملف، لا المتغيّر فقط) وحقل revision اختياري.
-الحد 3000 سطر، والملفات الثنائية تُكتشف وتُستثنى.
+---
 
-## الخطوة التالية (v1.2)
+## License
 
-1. سجل تدقيق دائم في SQLite لكل أمر (argv، المدة، exit code، من وافق).
-2. نقل مفتاح النموذج إلى OS keychain (`keyring`) بدل ملف `0600`.
-3. عرض حالة CI للـ PR داخل التطبيق (`gh pr checks`).
-4. مزوّد ثانٍ (GitLab) خلف نفس الواجهة.
-5. لوحة أوامر (`⌘K`) لسير العمل السريع.
+[MIT](LICENSE) © 2026 Gitwright contributors.
+
+Gitwright drives your existing `git` and `gh`; it is not affiliated with GitHub.

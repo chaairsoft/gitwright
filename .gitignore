@@ -27,6 +27,9 @@ src-tauri/gen
 *.log
 npm-debug.log*
 
+# updater signing keys (keep them outside the repo; this is a safety net)
+*.key
+
 # env / secrets (never commit these)
 .env
 .env.*

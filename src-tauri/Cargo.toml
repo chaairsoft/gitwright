@@ -1,9 +1,12 @@
 [package]
 name = "gitwright"
 version = "0.1.0"
-description = "Agent-first git workflow desktop app"
-authors = ["gitwright"]
+description = "Agent-first Git desktop app: review a generated plan, then run it on real git."
+authors = ["Gitwright contributors"]
 edition = "2021"
+license = "MIT"
+repository = "https://github.com/chaairsoft/gitwright"
+rust-version = "1.82"
 
 [lib]
 name = "gitwright_lib"
@@ -21,6 +24,8 @@ serde_json = "1"
 tokio = { version = "1", features = ["process", "time", "sync", "macros", "rt"] }
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 thiserror = "2"
+tauri-plugin-updater = "2"
+tauri-plugin-process = "2"
 
 # OS keychain: platform-native store, with a safe fallback in settings.rs
 [target.'cfg(target_os = "linux")'.dependencies]

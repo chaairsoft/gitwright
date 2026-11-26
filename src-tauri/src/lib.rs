@@ -17,9 +17,7 @@ use git::{
     BlameResult, CommitResult, CompareResult, DiffPayload, ReflogEntry, RemoteInfo, RepoState,
     StashEntry, TagInfo,
 };
-use remote::{
-    GhStatus, MergeStrategy, PrDetails, PrRef, PrSpec, PullRequest, ReleaseSpec,
-};
+use remote::{GhStatus, MergeStrategy, PrDetails, PrRef, PrSpec, PullRequest, ReleaseSpec};
 
 fn e(err: impl ToString) -> String {
     err.to_string()
@@ -152,7 +150,9 @@ async fn apply_patch(
         "bytes": patch.len(),
         "reverse": reverse
     });
-    let res = git::apply_patch(&repo, &path, &patch, reverse).await.map_err(e);
+    let res = git::apply_patch(&repo, &path, &patch, reverse)
+        .await
+        .map_err(e);
     audit(&app, "apply_patch", detail, res)
 }
 
@@ -339,7 +339,13 @@ async fn explain(
     history: Option<Vec<ChatTurn>>,
 ) -> Result<String, String> {
     let cfg = settings::llm_config(&app)?;
-    agent::explain(&repo, &question, history.unwrap_or_default().as_slice(), &cfg).await
+    agent::explain(
+        &repo,
+        &question,
+        history.unwrap_or_default().as_slice(),
+        &cfg,
+    )
+    .await
 }
 
 #[tauri::command]
@@ -405,16 +411,11 @@ async fn merge_pr(
 }
 
 #[tauri::command]
-async fn create_release(
-    app: AppHandle,
-    repo: String,
-    spec: ReleaseSpec,
-) -> Result<PrRef, String> {
+async fn create_release(app: AppHandle, repo: String, spec: ReleaseSpec) -> Result<PrRef, String> {
     let detail = serde_json::json!({ "repo": &repo, "tag": &spec.tag });
     let res = remote::create_release(&repo, spec).await;
     audit(&app, "create_release", detail, res)
 }
-
 
 #[tauri::command]
 async fn pr_details(repo: String, number: u64) -> Result<PrDetails, String> {
@@ -684,18 +685,18 @@ async fn remote_set_url(
 }
 
 #[tauri::command]
-async fn remote_remove(
-    app: AppHandle,
-    repo: String,
-    name: String,
-) -> Result<RepoState, String> {
+async fn remote_remove(app: AppHandle, repo: String, name: String) -> Result<RepoState, String> {
     let detail = serde_json::json!({ "repo": &repo, "name": &name });
     let res = git::remote_remove(&repo, &name).await.map_err(e);
     audit(&app, "remote_remove", detail, res)
 }
 
 #[tauri::command]
-async fn compare_branches(repo: String, base: String, head: String) -> Result<CompareResult, String> {
+async fn compare_branches(
+    repo: String,
+    base: String,
+    head: String,
+) -> Result<CompareResult, String> {
     git::compare(&repo, &base, &head).await.map_err(e)
 }
 
@@ -716,11 +717,7 @@ async fn commit_details(repo: String, oid: String) -> Result<git::CommitDetails,
 }
 
 #[tauri::command]
-async fn commit_file_diff(
-    repo: String,
-    oid: String,
-    path: String,
-) -> Result<DiffPayload, String> {
+async fn commit_file_diff(repo: String, oid: String, path: String) -> Result<DiffPayload, String> {
     git::commit_file_diff(&repo, &oid, &path).await.map_err(e)
 }
 
@@ -745,6 +742,8 @@ pub fn run() {
     tauri::Builder::default()
         .manage(CloneControl::default())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .setup(|app| {
             // Safety net: if the webview never reports ready (JS error, crash),
             // still show the window instead of leaving the app invisible.

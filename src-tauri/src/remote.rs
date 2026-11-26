@@ -380,7 +380,6 @@ pub async fn create_release(repo: &str, spec: ReleaseSpec) -> Result<PrRef, Stri
     Ok(PrRef { url, number: None })
 }
 
-
 // ---------------------------------------------------------------------------
 // Pull request details, reviews and state changes
 // ---------------------------------------------------------------------------
@@ -453,7 +452,11 @@ fn s(v: &serde_json::Value, key: &str) -> String {
 fn u(v: &serde_json::Value, key: &str) -> u64 {
     v.get(key)
         .and_then(|x| x.as_u64())
-        .or_else(|| v.get(key).and_then(|x| x.as_str()).and_then(|x| x.parse().ok()))
+        .or_else(|| {
+            v.get(key)
+                .and_then(|x| x.as_str())
+                .and_then(|x| x.parse().ok())
+        })
         .unwrap_or(0)
 }
 
@@ -479,8 +482,8 @@ pub fn normalize_check(value: &serde_json::Value) -> Option<CheckInfo> {
 }
 
 pub fn parse_pr_details(json: &str) -> Result<PrDetails, String> {
-    let v: serde_json::Value = serde_json::from_str(json)
-        .map_err(|e| format!("could not parse gh output: {e}"))?;
+    let v: serde_json::Value =
+        serde_json::from_str(json).map_err(|e| format!("could not parse gh output: {e}"))?;
 
     let checks = v
         .get("statusCheckRollup")
@@ -621,12 +624,7 @@ fn flag_value(name: &str, value: &str) -> String {
     format!("--{name}={value}")
 }
 
-pub async fn review_pr(
-    repo: &str,
-    number: u64,
-    verdict: &str,
-    body: &str,
-) -> Result<(), String> {
+pub async fn review_pr(repo: &str, number: u64, verdict: &str, body: &str) -> Result<(), String> {
     if number == 0 {
         return Err("invalid pull request number".into());
     }
@@ -789,7 +787,8 @@ mod tests {
     #[test]
     fn normalizes_both_check_shapes() {
         let check_run = serde_json::json!({"__typename":"CheckRun","name":"build","status":"COMPLETED","conclusion":"SUCCESS"});
-        let status = serde_json::json!({"__typename":"StatusContext","context":"ci/lint","state":"FAILURE"});
+        let status =
+            serde_json::json!({"__typename":"StatusContext","context":"ci/lint","state":"FAILURE"});
         assert_eq!(normalize_check(&check_run).unwrap().state, "SUCCESS");
         assert_eq!(normalize_check(&status).unwrap().name, "ci/lint");
         assert_eq!(normalize_check(&status).unwrap().state, "FAILURE");
@@ -851,7 +850,7 @@ mod tests {
         let raw: Vec<RawPr> = serde_json::from_str(json).unwrap();
         assert_eq!(raw.len(), 1);
         assert_eq!(raw[0].head_ref_name, "feat/login");
-        assert!(raw[0].is_draft == false);
+        assert!(!raw[0].is_draft);
         assert_eq!(raw[0].author.as_ref().unwrap().login, "layla");
     }
 }

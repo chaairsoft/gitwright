@@ -367,13 +367,7 @@ pub async fn test(url: &str) -> Result<AuthTest, String> {
     }
     git::validate_remote_url(url).map_err(|e| e.to_string())?;
 
-    match run(
-        "git",
-        &["ls-remote", "--heads", "--", url],
-        TEST_TIMEOUT,
-    )
-    .await
-    {
+    match run("git", &["ls-remote", "--heads", "--", url], TEST_TIMEOUT).await {
         Err(e) => Ok(AuthTest {
             ok: false,
             target: url.to_string(),
@@ -441,7 +435,8 @@ mod tests {
 
     #[test]
     fn redacts_git_errors() {
-        let detail = clean_detail("fatal: could not read Password for 'https://ghp_abc@github.com'");
+        let detail =
+            clean_detail("fatal: could not read Password for 'https://ghp_abc@github.com'");
         assert!(!detail.contains("ghp_abc"));
     }
 
@@ -478,4 +473,3 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
-

@@ -11,22 +11,12 @@ use tauri::{AppHandle, Manager};
 
 use crate::llm::LlmCfg;
 
-#[derive(Serialize, Deserialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct RecentRepo {
     pub path: String,
     pub name: String,
     pub last_opened: u64,
-}
-
-impl Default for RecentRepo {
-    fn default() -> Self {
-        Self {
-            path: String::new(),
-            name: String::new(),
-            last_opened: 0,
-        }
-    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
