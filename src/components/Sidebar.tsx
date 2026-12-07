@@ -10,6 +10,8 @@ import {
   ChevronDown,
   FolderGit2,
   GitBranch,
+  GitMerge,
+  Pencil,
   Plus,
   RotateCcw,
   Search,
@@ -41,7 +43,9 @@ import {
   DropdownTrigger,
 } from "@/components/ui/dropdown";
 import { Tip } from "@/components/ui/tooltip";
+import { Switch } from "@/components/ui/switch";
 import { CloneDialog } from "@/components/CloneDialog";
+import type { RemoteRef } from "@/lib/types";
 
 async function pickFolder() {
   const selected = await open({ directory: true, multiple: false, title: "Open a git repository" });
@@ -54,6 +58,9 @@ function SidebarBase({ onOpenSettings }: { onOpenSettings: () => void }) {
   const openRepo = useStore((s) => s.openRepo);
   const switchBranch = useStore((s) => s.switchBranch);
   const checkoutRemoteBranch = useStore((s) => s.checkoutRemoteBranch);
+  const mergeBranch = useStore((s) => s.mergeBranch);
+  const renameBranch = useStore((s) => s.renameBranch);
+  const deleteRemoteBranch = useStore((s) => s.deleteRemoteBranch);
   const deleteBranch = useStore((s) => s.deleteBranch);
   const createBranch = useStore((s) => s.createBranch);
   const busy = useStore((s) => s.busy);
@@ -67,6 +74,12 @@ function SidebarBase({ onOpenSettings }: { onOpenSettings: () => void }) {
   const [branchName, setBranchName] = useState("");
   const [dropTarget, setDropTarget] = useState<StashEntry | null>(null);
   const [cloneOpen, setCloneOpen] = useState(false);
+  const [renameFrom, setRenameFrom] = useState<string | null>(null);
+  const [renameTo, setRenameTo] = useState("");
+  const [mergeTarget, setMergeTarget] = useState<string | null>(null);
+  const [mergeNoFf, setMergeNoFf] = useState(true);
+  const [mergeMessage, setMergeMessage] = useState("");
+  const [remoteDelete, setRemoteDelete] = useState<RemoteRef | null>(null);
 
   const stashes = useStore((s) => s.stashes);
   const stashPush = useStore((s) => s.stashPush);
@@ -270,15 +283,47 @@ function SidebarBase({ onOpenSettings }: { onOpenSettings: () => void }) {
               ) : null}
             </button>
             {!branch.isHead ? (
-              <Tip label={t("sidebar.deleteBranch", { name: branch.name })}>
-                <button
-                  className="hidden rounded p-0.5 text-muted-foreground hover:bg-destructive/15 hover:text-destructive group-hover:block"
-                  onClick={() => deleteBranch(branch.name)}
-                  disabled={!!busy}
+              <div className="hidden items-center gap-0.5 group-hover:flex">
+                <Tip
+                  label={t("sidebar.merge", {
+                    name: branch.name,
+                    branch: state?.summary.branch ?? "",
+                  })}
                 >
-                  <Trash2 className="size-3" />
-                </button>
-              </Tip>
+                  <button
+                    className="rounded p-0.5 text-muted-foreground hover:bg-primary/15 hover:text-primary"
+                    onClick={() => {
+                      setMergeTarget(branch.name);
+                      setMergeNoFf(true);
+                      setMergeMessage("");
+                    }}
+                    disabled={!!busy}
+                  >
+                    <GitMerge className="size-3" />
+                  </button>
+                </Tip>
+                <Tip label={t("sidebar.renameBranch", { name: branch.name })}>
+                  <button
+                    className="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+                    onClick={() => {
+                      setRenameFrom(branch.name);
+                      setRenameTo(branch.name);
+                    }}
+                    disabled={!!busy}
+                  >
+                    <Pencil className="size-3" />
+                  </button>
+                </Tip>
+                <Tip label={t("sidebar.deleteBranch", { name: branch.name })}>
+                  <button
+                    className="rounded p-0.5 text-muted-foreground hover:bg-destructive/15 hover:text-destructive"
+                    onClick={() => deleteBranch(branch.name)}
+                    disabled={!!busy}
+                  >
+                    <Trash2 className="size-3" />
+                  </button>
+                </Tip>
+              </div>
             ) : null}
           </div>
         ))}
@@ -310,23 +355,40 @@ function SidebarBase({ onOpenSettings }: { onOpenSettings: () => void }) {
             {remoteOpen ? (
               <>
                 {remoteBranches.map((branch) => (
-                  <button
+                  <div
                     key={`${branch.remote}/${branch.branch}`}
-                    onClick={() => checkoutRemoteBranch(branch.remote, branch.branch)}
-                    title={branch.subject}
-                    disabled={!!busy}
-                    className="group flex w-full items-center gap-1.5 rounded-md px-1.5 py-1 text-start text-[11.5px] text-muted-foreground hover:bg-accent/70 hover:text-foreground disabled:opacity-50"
+                    className="group flex items-center gap-1.5 rounded-md px-1.5 py-1 text-[11.5px] text-muted-foreground hover:bg-accent/70 hover:text-foreground"
                   >
-                    <Cloud className="size-3 shrink-0 opacity-60" />
-                    <span className="truncate">
-                      {branch.remote}/{branch.branch}
-                    </span>
-                    {branch.hasLocal ? (
-                      <span className="shrink-0 rounded border border-border px-1 text-[8.5px] uppercase tracking-wide text-muted-foreground/60">
-                        {t("sidebar.localBadge")}
+                    <button
+                      className="flex min-w-0 flex-1 items-center gap-1.5 text-start disabled:opacity-50"
+                      onClick={() => checkoutRemoteBranch(branch.remote, branch.branch)}
+                      title={branch.subject}
+                      disabled={!!busy}
+                    >
+                      <Cloud className="size-3 shrink-0 opacity-60" />
+                      <span className="truncate">
+                        {branch.remote}/{branch.branch}
                       </span>
-                    ) : null}
-                  </button>
+                      {branch.hasLocal ? (
+                        <span className="shrink-0 rounded border border-border px-1 text-[8.5px] uppercase tracking-wide text-muted-foreground/60">
+                          {t("sidebar.localBadge")}
+                        </span>
+                      ) : null}
+                    </button>
+                    <Tip
+                      label={t("sidebar.deleteRemoteBranch", {
+                        name: `${branch.remote}/${branch.branch}`,
+                      })}
+                    >
+                      <button
+                        className="hidden rounded p-0.5 text-muted-foreground hover:bg-destructive/15 hover:text-destructive group-hover:block"
+                        onClick={() => setRemoteDelete(branch)}
+                        disabled={!!busy}
+                      >
+                        <Trash2 className="size-3" />
+                      </button>
+                    </Tip>
+                  </div>
                 ))}
                 {remoteBranches.length === 0 ? (
                   <p className="px-2 py-2 text-[11px] text-muted-foreground">
@@ -466,6 +528,148 @@ function SidebarBase({ onOpenSettings }: { onOpenSettings: () => void }) {
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={renameFrom !== null}
+        onOpenChange={(v) => !v && setRenameFrom(null)}
+      >
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{t("sidebar.renameDialog.title")}</DialogTitle>
+            <DialogDescription>
+              {t("sidebar.renameDialog.desc", { name: renameFrom ?? "" })}
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!renameFrom) return;
+              const ok = await renameBranch(renameFrom, renameTo.trim());
+              if (ok) setRenameFrom(null);
+            }}
+            className="space-y-3"
+          >
+            <div className="space-y-1.5">
+              <Label htmlFor="branch-rename">{t("sidebar.renameDialog.name")}</Label>
+              <Input
+                id="branch-rename"
+                autoFocus
+                value={renameTo}
+                onChange={(e) => setRenameTo(e.target.value)}
+                className="font-mono"
+              />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={() => setRenameFrom(null)}>
+                {t("common.cancel")}
+              </Button>
+              <Button
+                type="submit"
+                disabled={!renameTo.trim() || renameTo.trim() === renameFrom || !!busy}
+              >
+                {t("sidebar.renameDialog.rename")}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={mergeTarget !== null}
+        onOpenChange={(v) => !v && setMergeTarget(null)}
+      >
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{t("sidebar.mergeDialog.title")}</DialogTitle>
+            <DialogDescription>
+              {t("sidebar.mergeDialog.desc", {
+                name: mergeTarget ?? "",
+                branch: state?.summary.branch ?? "",
+              })}
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!mergeTarget) return;
+              const ok = await mergeBranch(
+                mergeTarget,
+                mergeNoFf,
+                mergeMessage.trim() || null,
+              );
+              if (ok) {
+                setMergeTarget(null);
+                setMergeMessage("");
+              }
+            }}
+            className="space-y-3"
+          >
+            <div className="space-y-1.5">
+              <Label htmlFor="merge-message">{t("sidebar.mergeDialog.message")}</Label>
+              <Input
+                id="merge-message"
+                value={mergeMessage}
+                onChange={(e) => setMergeMessage(e.target.value)}
+                placeholder={t("sidebar.mergeDialog.messagePlaceholder")}
+              />
+            </div>
+            <div className="flex items-center justify-between gap-3 rounded-md border border-border bg-card/40 px-2.5 py-2">
+              <span className="text-[11.5px] text-foreground/90">
+                {t("sidebar.mergeDialog.noFf")}
+              </span>
+              <Switch checked={mergeNoFf} onCheckedChange={setMergeNoFf} disabled={!!busy} />
+            </div>
+            <p className="text-[10px] leading-relaxed text-muted-foreground">
+              {t("sidebar.mergeDialog.conflictHint")}
+            </p>
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={() => setMergeTarget(null)}>
+                {t("common.cancel")}
+              </Button>
+              <Button type="submit" disabled={!!busy} className="gap-1.5">
+                <GitMerge className="size-3.5" />
+                {t("sidebar.mergeDialog.merge")}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={remoteDelete !== null}
+        onOpenChange={(v) => !v && setRemoteDelete(null)}
+      >
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-destructive">
+              <Trash2 className="size-4" />
+              {t("sidebar.deleteRemoteDialog.title")}
+            </DialogTitle>
+            <DialogDescription className="break-words">
+              {t("sidebar.deleteRemoteDialog.desc", {
+                name: remoteDelete ? `${remoteDelete.remote}/${remoteDelete.branch}` : "",
+              })}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setRemoteDelete(null)}>
+              {t("common.cancel")}
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={!!busy}
+              onClick={() => {
+                if (remoteDelete) {
+                  deleteRemoteBranch(remoteDelete.remote, remoteDelete.branch);
+                }
+                setRemoteDelete(null);
+              }}
+            >
+              {t("common.delete")}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 

@@ -257,6 +257,59 @@ async fn checkout_remote_branch(
 }
 
 #[tauri::command]
+async fn merge_branch(
+    app: AppHandle,
+    repo: String,
+    name: String,
+    no_ff: bool,
+    message: Option<String>,
+) -> Result<RepoState, ApiError> {
+    let detail = serde_json::json!({ "repo": &repo, "name": &name, "noFf": no_ff });
+    let res = git::merge_branch(&repo, &name, no_ff, message.as_deref())
+        .await
+        .map_err(e);
+    audit(&app, "merge_branch", detail, res)
+}
+
+#[tauri::command]
+async fn rename_branch(
+    app: AppHandle,
+    repo: String,
+    from: String,
+    to: String,
+) -> Result<RepoState, ApiError> {
+    let detail = serde_json::json!({ "repo": &repo, "from": &from, "to": &to });
+    let res = git::rename_branch(&repo, &from, &to).await.map_err(e);
+    audit(&app, "rename_branch", detail, res)
+}
+
+#[tauri::command]
+async fn delete_remote_branch(
+    app: AppHandle,
+    repo: String,
+    remote: String,
+    branch: String,
+) -> Result<RepoState, ApiError> {
+    let detail = serde_json::json!({ "repo": &repo, "remote": &remote, "branch": &branch });
+    let res = git::delete_remote_branch(&repo, &remote, &branch)
+        .await
+        .map_err(e);
+    audit(&app, "delete_remote_branch", detail, res)
+}
+
+#[tauri::command]
+async fn push_tag(
+    app: AppHandle,
+    repo: String,
+    remote: String,
+    tag: String,
+) -> Result<RepoState, ApiError> {
+    let detail = serde_json::json!({ "repo": &repo, "remote": &remote, "tag": &tag });
+    let res = git::push_tag(&repo, &remote, &tag).await.map_err(e);
+    audit(&app, "push_tag", detail, res)
+}
+
+#[tauri::command]
 async fn delete_branch(app: AppHandle, repo: String, name: String) -> Result<RepoState, ApiError> {
     let detail = serde_json::json!({ "repo": &repo, "name": &name });
     let res = git::delete_branch(&repo, &name).await.map_err(e);
@@ -924,6 +977,10 @@ pub fn run() {
             create_branch,
             switch_branch,
             checkout_remote_branch,
+            merge_branch,
+            rename_branch,
+            delete_remote_branch,
+            push_tag,
             delete_branch,
             push,
             pull,

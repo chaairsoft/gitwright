@@ -1,6 +1,7 @@
 import { useEffect, useState, memo } from "react";
 import {
   ArrowRight,
+  CloudUpload,
   GitCompare,
   History,
   Loader2,
@@ -48,6 +49,7 @@ function RepoPanelBase() {
   const state = useStore((s) => s.state);
   const refresh = useStore((s) => s.refresh);
   const undoLastCommit = useStore((s) => s.undoLastCommit);
+  const pushTag = useStore((s) => s.pushTag);
   const toast = useStore((s) => s.toast);
   const { t, locale } = useI18n();
 
@@ -224,6 +226,15 @@ function RepoPanelBase() {
                     <span className="min-w-0 flex-1 truncate text-[10.5px] text-muted-foreground">
                       {tag.subject}
                     </span>
+                    <Tip label={t("repo.pushTag", { name: tag.name })}>
+                      <button
+                        className="rounded p-1 text-muted-foreground opacity-0 hover:bg-accent hover:text-foreground group-hover:opacity-100"
+                        onClick={() => void pushTag(tag.name)}
+                        disabled={!!busy}
+                      >
+                        <CloudUpload className="size-3" />
+                      </button>
+                    </Tip>
                     <Tip label={t("repo.deleteTag")}>
                       <button
                         className="rounded p-1 text-muted-foreground opacity-0 hover:bg-destructive/15 hover:text-destructive group-hover:opacity-100"

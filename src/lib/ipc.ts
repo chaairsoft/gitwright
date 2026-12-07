@@ -66,6 +66,14 @@ export const api = {
     call<RepoState>("switch_branch", { repo, name }),
   checkoutRemoteBranch: (repo: string, remote: string, branch: string) =>
     call<RepoState>("checkout_remote_branch", { repo, remote, branch }),
+  mergeBranch: (repo: string, name: string, noFf: boolean, message: string | null) =>
+    call<RepoState>("merge_branch", { repo, name, noFf, message }),
+  renameBranch: (repo: string, from: string, to: string) =>
+    call<RepoState>("rename_branch", { repo, from, to }),
+  deleteRemoteBranch: (repo: string, remote: string, branch: string) =>
+    call<RepoState>("delete_remote_branch", { repo, remote, branch }),
+  pushTag: (repo: string, remote: string, tag: string) =>
+    call<RepoState>("push_tag", { repo, remote, tag }),
   deleteBranch: (repo: string, name: string) =>
     call<RepoState>("delete_branch", { repo, name }),
   push: (repo: string, remote: string, branch: string, setUpstream: boolean) =>

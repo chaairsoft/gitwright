@@ -112,11 +112,12 @@ fully bilingual (English/Arabic with true RTL).
 |---|---|
 | ✅ Stage / unstage | Whole files **and individual hunks** (`git apply --cached`, reversed for unstage) |
 | ✅ Commit / amend | Protected-branch guard on `main`/`master`, with an explicit override |
-| ✅ Branches | Create, switch, delete, compare; default-branch badge |
+| ✅ Merge | Into the current branch, with an optional merge commit; a conflicting merge is aborted |
+| ✅ Branches | Create, switch, rename, delete, compare; check out remote branches; default-branch badge |
 | ✅ Fetch / pull / push | Upstream setup, ahead/behind counts, clear errors |
 | ✅ Stash | Push (incl. untracked), list, apply, pop, drop |
 | ✅ Discard | Per file, with confirmation and path-escape protection |
-| ✅ Tags | Create, list, delete (local) |
+| ✅ Tags | Create, list, delete (local), push one to the remote |
 | ✅ Remotes | Add, edit URL, remove, multiple remotes |
 | ✅ Undo | Undo the last commit via reflog, safely |
 
@@ -188,7 +189,8 @@ These are deliberate or known gaps — not marketing omissions.
 ### Git behaviour
 
 - **No conflict resolution.** Conflicted files are marked `U`; resolving happens in your
-  editor or terminal. A three-way merge UI is the largest remaining feature.
+  editor or terminal. A three-way merge UI is the largest remaining feature, so a merge that
+  conflicts is aborted instead of left in progress.
 - **No rebase, reset, revert or force-push.** Interactive rebase and history rewriting are
   out of scope for the agent, by design.
 - **No worktrees, submodules or LFS management.** They are not detected or displayed either.
@@ -222,12 +224,14 @@ These are deliberate or known gaps — not marketing omissions.
 - Diffs are capped at **2000 rows** and **1200 characters per line**; patches at 400k chars.
 - No list virtualization, so very large repositories feel heavy.
 - No file watcher: the UI refreshes on demand, not when files change on disk.
-- No per-repository mutex: two concurrent commands can race. The UI serialises most actions,
-  but the backend does not enforce it.
+- No list virtualization and no remote-branch pagination: thousands of remote branches slow
+  the sidebar down.
+- Merging into a protected branch is not blocked: the guard covers commits and the agent,
+  not an explicit merge you start yourself.
 
 ### Testing and security limits
 
-- **49 Rust tests and 15 frontend tests, but no E2E yet.** End-to-end coverage is still missing.
+- **51 Rust tests and 15 frontend tests, but no E2E yet.** End-to-end coverage is still missing.
 - Secret redaction before sending context to the model is **heuristic** (markers and
   patterns). Very short or unlabelled secrets can slip through.
 - The app inherits your Git identity: it can reach anything your credentials can. There are
@@ -252,7 +256,8 @@ Legend: ✅ shipped · 🚧 in progress · ⬜ planned · effort: S (days), M (1
 **Git**
 
 - ✅ File and hunk staging, commit/amend, protected-branch guard
-- ✅ Branches, tags, stash, remotes, fetch/pull/push, discard, undo via reflog
+- ✅ Branches (incl. remote checkout, rename, remote delete), merges, tags, stash, remotes,
+  fetch/pull/push, discard, undo via reflog
 - ✅ Unified and split diffs, wrap, full screen, per-repository layout memory
 - ✅ Commit details, blame, file history, history search, reflog viewer
 - ✅ Clone with branch discovery, shallow depth, live progress and cancel
@@ -286,7 +291,6 @@ Legend: ✅ shipped · 🚧 in progress · ⬜ planned · effort: S (days), M (1
 | Agent | Optional "run approved checks after the plan" step | M |
 | Agent | Prompt templates per task, and an in-app `.gitwright/rules.md` editor | S |
 | Git | Minimum Git version check at startup with a clear message | S |
-| Git | Remote branch checkout and local branch rename | S |
 | Git | Selective stash (chosen files, or stash into a new branch) | S |
 | Git | Command history with one-click undo of the last write | M |
 | Review | PR diffs, inline comments, threads and resolve | L |
@@ -509,7 +513,7 @@ reset from `Settings → Appearance`.
 ## Tests and CI
 
 ```bash
-cargo test --manifest-path src-tauri/Cargo.toml     # 49 tests
+cargo test --manifest-path src-tauri/Cargo.toml     # 51 tests
 npm test                                            # 15 frontend tests
 npm run build                                       # typecheck + bundle
 npm test                                            # Vitest

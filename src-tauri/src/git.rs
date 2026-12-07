@@ -1052,6 +1052,98 @@ pub async fn checkout_remote_branch(root: &str, remote: &str, branch: &str) -> G
     state(root).await
 }
 
+/// Merges `name` into the current branch. This app has no conflict editor, so a
+/// conflicting merge is aborted instead of leaving a half-finished merge behind.
+pub async fn merge_branch(
+    root: &str,
+    name: &str,
+    no_ff: bool,
+    message: Option<&str>,
+) -> GResult<RepoState> {
+    let _guard = lock_repo(root).await;
+    validate_branch_name(name).await?;
+    let summary = read_summary(root).await?;
+    if summary.detached {
+        return msg("cannot merge while HEAD is detached");
+    }
+    if summary.branch == name {
+        return msg(format!("cannot merge `{name}` into itself"));
+    }
+
+    let mut args: Vec<&str> = vec!["merge", "--no-edit"];
+    if no_ff {
+        args.push("--no-ff");
+    }
+    if let Some(message) = message.map(str::trim).filter(|m| !m.is_empty()) {
+        args.push("-m");
+        args.push(message);
+    }
+    args.push(name);
+
+    let out = run_raw(root, &args).await?;
+    if out.code != 0 {
+        let conflicts = run_raw(root, &["diff", "--name-only", "--diff-filter=U"]).await?;
+        let files: Vec<&str> = conflicts
+            .stdout
+            .lines()
+            .filter(|l| !l.trim().is_empty())
+            .collect();
+        let in_progress = Path::new(root).join(".git/MERGE_HEAD").exists();
+        if in_progress {
+            // Abort so the repository is never left mid-merge without a conflict UI.
+            run_ok(root, &["merge", "--abort"]).await?;
+        }
+        let detail = out.stderr.trim();
+        if !files.is_empty() {
+            return msg(format!(
+                "merge conflicts in {} file(s): {} — merge aborted",
+                files.len(),
+                files.join(", ")
+            ));
+        }
+        return msg(if detail.is_empty() {
+            "merge failed".to_string()
+        } else {
+            format!("{detail} (merge aborted)")
+        });
+    }
+    state(root).await
+}
+
+pub async fn rename_branch(root: &str, from: &str, to: &str) -> GResult<RepoState> {
+    let _guard = lock_repo(root).await;
+    validate_branch_name(from).await?;
+    validate_branch_name(to).await?;
+    if from == to {
+        return msg("the new name is the same as the current name");
+    }
+    run_ok(root, &["branch", "-m", "--", from, to]).await?;
+    state(root).await
+}
+
+pub async fn delete_remote_branch(root: &str, remote: &str, branch: &str) -> GResult<RepoState> {
+    let _guard = lock_repo(root).await;
+    let summary = read_summary(root).await?;
+    if !summary.remotes.iter().any(|r| r == remote) {
+        return msg(format!("unknown remote: {remote}"));
+    }
+    validate_branch_name(branch).await?;
+    run_ok(root, &["push", remote, "--delete", branch]).await?;
+    state(root).await
+}
+
+pub async fn push_tag(root: &str, remote: &str, tag: &str) -> GResult<RepoState> {
+    let _guard = lock_repo(root).await;
+    let summary = read_summary(root).await?;
+    if !summary.remotes.iter().any(|r| r == remote) {
+        return msg(format!("unknown remote: {remote}"));
+    }
+    validate_tag_name(tag).await?;
+    let refspec = format!("refs/tags/{tag}");
+    run_ok(root, &["push", remote, &refspec]).await?;
+    state(root).await
+}
+
 pub async fn delete_branch(root: &str, name: &str) -> GResult<RepoState> {
     let _guard = lock_repo(root).await;
     validate_branch_name(name).await?;
@@ -2610,6 +2702,74 @@ mod tests_clone {
             .await
             .is_err());
         assert!(checkout_remote_branch(&root, "nope", "main").await.is_err());
+    }
+
+    #[tokio::test]
+    async fn merges_renames_and_pushes_tags_and_branch_deletes() {
+        let src = source_repo();
+        let bare = tempfile::tempdir().unwrap();
+        sh(bare.path(), &["init", "--bare", "-b", "main"]);
+        let bare_url = bare.path().to_str().unwrap().to_string();
+        sh(src.path(), &["remote", "add", "origin", &bare_url]);
+        sh(src.path(), &["push", "-q", "-u", "origin", "main"]);
+
+        let dest_parent = tempfile::tempdir().unwrap();
+        let dest = dest_parent.path().join("work");
+        clone_repo(&bare_url, dest.to_str().unwrap(), None)
+            .await
+            .unwrap();
+        let root = dest.to_str().unwrap().to_string();
+
+        // A feature branch with one commit, merged back with a merge commit.
+        sh(Path::new(&root), &["switch", "-q", "-c", "feat/x"]);
+        fs::write(Path::new(&root).join("b.txt"), "two\n").unwrap();
+        sh(Path::new(&root), &["add", "."]);
+        sh(Path::new(&root), &["commit", "-q", "-m", "feat: add b"]);
+        sh(Path::new(&root), &["switch", "-q", "main"]);
+
+        let st = merge_branch(&root, "feat/x", true, None).await.unwrap();
+        assert_eq!(st.summary.branch, "main");
+        assert!(Path::new(&root).join("b.txt").exists());
+        // Initial commit, the feature commit, and the --no-ff merge commit.
+        assert_eq!(st.commits.len(), 3);
+
+        // Renaming keeps the branch and switches the HEAD when it is current.
+        let st = rename_branch(&root, "feat/x", "feat/y").await.unwrap();
+        assert!(st.branches.iter().any(|b| b.name == "feat/y"));
+        assert!(!st.branches.iter().any(|b| b.name == "feat/x"));
+
+        // Conflicting merges are aborted instead of leaving a half-merge behind.
+        sh(
+            Path::new(&root),
+            &["switch", "-q", "-c", "conflict", "main"],
+        );
+        fs::write(Path::new(&root).join("b.txt"), "from conflict\n").unwrap();
+        sh(
+            Path::new(&root),
+            &["commit", "-q", "-am", "conflict: change b"],
+        );
+        sh(Path::new(&root), &["switch", "-q", "feat/y"]);
+        fs::write(Path::new(&root).join("b.txt"), "from feat/y\n").unwrap();
+        sh(Path::new(&root), &["commit", "-q", "-am", "feat: change b"]);
+        let err = merge_branch(&root, "conflict", false, None)
+            .await
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("merge aborted"), "unexpected: {err}");
+        assert!(!Path::new(&root).join(".git/MERGE_HEAD").exists());
+
+        // Tags and remote branches travel through the remote.
+        sh(Path::new(&root), &["tag", "v9.9.9"]);
+        push_tag(&root, "origin", "v9.9.9").await.unwrap();
+        sh(Path::new(&root), &["push", "-q", "origin", "feat/y"]);
+        let st = delete_remote_branch(&root, "origin", "feat/y")
+            .await
+            .unwrap();
+        assert!(!st.remote_branches.iter().any(|b| b.branch == "feat/y"));
+
+        assert!(merge_branch(&root, "missing", false, None).await.is_err());
+        assert!(rename_branch(&root, "feat/y", "bad name").await.is_err());
+        assert!(delete_remote_branch(&root, "nope", "feat/y").await.is_err());
     }
 
     #[tokio::test]
