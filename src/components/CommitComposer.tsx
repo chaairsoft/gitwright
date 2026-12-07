@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { GitCommitHorizontal, Loader2, ShieldAlert, Sparkles } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { usePrefs } from "@/lib/prefs";
@@ -7,6 +7,14 @@ import { useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 function CommitComposerBase() {
   const state = useStore((s) => s.state);
@@ -17,6 +25,8 @@ function CommitComposerBase() {
   const busy = useStore((s) => s.busy);
   const generate = useStore((s) => s.generateMessage);
   const commit = useStore((s) => s.commit);
+  const stagePaths = useStore((s) => s.stagePaths);
+  const [stageAllPrompt, setStageAllPrompt] = useState(false);
   const { t } = useI18n();
   const composerHeight = usePrefs((s) => s.composerHeight);
   const updateLayout = usePrefs((s) => s.updateLayout);
@@ -34,9 +44,31 @@ function CommitComposerBase() {
   if (!state) return null;
 
   const stagedCount = state.files.filter((f) => f.staged).length;
-  const canCommit = message.trim().length > 0 && (stagedCount > 0 || amend) && !busy;
+  const changedCount = state.files.filter((f) => !f.staged).length;
+  // With nothing staged, Commit offers to stage the changes instead of doing
+  // nothing: a disabled button with no explanation is a dead end.
+  const needsStaging = stagedCount === 0 && !amend && changedCount > 0;
+  const canCommit =
+    message.trim().length > 0 && (stagedCount > 0 || amend || needsStaging) && !busy;
   const lines = message.split("\n");
   const subject = lines[0] ?? "";
+
+  const submit = () => {
+    if (!canCommit) return;
+    if (needsStaging) {
+      setStageAllPrompt(true);
+      return;
+    }
+    commit();
+  };
+
+  const stageAllAndCommit = async () => {
+    setStageAllPrompt(false);
+    const paths = state.files.filter((file) => !file.staged).map((file) => file.path);
+    await stagePaths(paths);
+    const staged = useStore.getState().state?.files.some((file) => file.staged);
+    if (staged) await commit();
+  };
 
   return (
     <div className="shrink-0 border-t border-border bg-panel/60 p-3">
@@ -90,7 +122,7 @@ function CommitComposerBase() {
           onKeyDown={(e) => {
             if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
               e.preventDefault();
-              if (canCommit) commit();
+              submit();
             }
           }}
           rows={3}
@@ -110,6 +142,8 @@ function CommitComposerBase() {
         <span className="shrink-0 whitespace-nowrap text-[10.5px] text-muted-foreground/60">
           {subject.length > 72 ? (
             <span className="text-warning">{t("composer.subject", { count: subject.length })}</span>
+          ) : changedCount > 0 ? (
+            t("composer.counts", { staged: stagedCount, changed: changedCount })
           ) : (
             t("composer.staged", { count: stagedCount })
           )}
@@ -131,13 +165,45 @@ function CommitComposerBase() {
             )}
             {t("composer.generate")}
           </Button>
-          <Button size="sm" className="gap-1.5" onClick={() => commit()} disabled={!canCommit}>
+          <Button
+            size="sm"
+            className="gap-1.5"
+            onClick={submit}
+            disabled={!canCommit}
+            title={
+              !message.trim()
+                ? t("toast.needMessage")
+                : changedCount === 0 && stagedCount === 0 && !amend
+                  ? t("composer.noChanges")
+                  : undefined
+            }
+          >
             <GitCommitHorizontal className="size-3.5" />
-            {t("composer.commit")}
+            {needsStaging ? t("composer.stageAll") : t("composer.commit")}
             <span className="ms-0.5 hidden text-[10px] opacity-60 sm:inline">⌘↵</span>
           </Button>
         </div>
       </div>
+
+      <Dialog open={stageAllPrompt} onOpenChange={setStageAllPrompt}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{t("composer.stageAllTitle")}</DialogTitle>
+            <DialogDescription className="break-words">
+              {t("composer.stageAllBody", { count: changedCount })}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setStageAllPrompt(false)}>
+              {t("common.cancel")}
+            </Button>
+            <Button disabled={!!busy} onClick={() => void stageAllAndCommit()}>
+              <GitCommitHorizontal className="size-3.5" />
+              {t("composer.stageAllConfirm")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

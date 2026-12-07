@@ -99,6 +99,10 @@ fn classify(text: &str) -> &'static str {
     if has("repository not found") {
         return "repoNotFound";
     }
+    // GitHub refuses the push itself; there is no local override to confirm.
+    if has("gh006") || has("protected branch update failed") {
+        return "remoteProtected";
+    }
     if has("rate limit") || has("abuse detection") {
         return "rateLimit";
     }
@@ -172,6 +176,10 @@ mod tests {
         assert_eq!(
             classify("git@github.com: Permission denied (publickey)."),
             "sshKey"
+        );
+        assert_eq!(
+            classify("remote: error: GH006: Protected branch update failed for refs/heads/main."),
+            "remoteProtected"
         );
         assert_eq!(
             classify("fatal: unable to access 'https://x': Could not resolve host: dns error"),

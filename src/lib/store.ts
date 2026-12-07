@@ -404,8 +404,9 @@ export const useStore = create<Store>((set, get) => {
           });
           toast("success", tr("toast.committed", { oid: result.oid.slice(0, 7) }));
         } catch (err) {
-          const text = errorText(err);
-          if (text.includes("protected branch") && !overrideProtected) {
+          // Match the stable code, not the sentence: the message is translated
+          // before it reaches this point, so the English literal never matches.
+          if (errorCode(err) === "protected" && !overrideProtected) {
             set({ protectedPrompt: true });
           } else {
             throw err;
