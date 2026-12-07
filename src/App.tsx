@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { usePrefs } from "@/lib/prefs";
+import { cn } from "@/lib/utils";
 import { SidebarHandle, SplitHandle } from "@/components/SplitHandle";
 import { ShortcutsDialog } from "@/components/ShortcutsDialog";
 import {
   FolderGit2,
+  FolderTree,
   GitBranch,
   GitCommitHorizontal,
   GitPullRequest,
@@ -27,6 +29,7 @@ import { CommitDetailsPanel } from "@/components/CommitDetailsPanel";
 import { CommitComposer } from "@/components/CommitComposer";
 import { HistoryPanel } from "@/components/HistoryPanel";
 import { AgentPanel } from "@/components/AgentPanel";
+import { FilesPanel } from "@/components/FilesPanel";
 import { PullsPanel } from "@/components/PullsPanel";
 import { RepoPanel } from "@/components/RepoPanel";
 import { Onboarding } from "@/components/Onboarding";
@@ -45,7 +48,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-type TabKey = "changes" | "history" | "pulls" | "repo" | "agent";
+type TabKey = "changes" | "files" | "history" | "pulls" | "repo" | "agent";
 
 const NO_FILES: FileStatus[] = [];
 const NO_COMMITS: CommitInfo[] = [];
@@ -226,6 +229,10 @@ export default function App() {
                         </span>
                       ) : null}
                     </TabsTrigger>
+                    <TabsTrigger value="files">
+                      <FolderTree className="size-3" />
+                      {t("app.tab.files")}
+                    </TabsTrigger>
                     <TabsTrigger value="history">
                       <History className="size-3" />
                       {t("app.tab.history")}
@@ -269,12 +276,24 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="min-h-0 flex-1 overflow-y-auto">
+              <div
+                className={cn(
+                  "min-h-0 flex-1 overflow-y-auto",
+                  tab === "files" && "hidden",
+                )}
+              >
                 {tab === "changes" ? <ChangesPanel /> : null}
                 {tab === "history" ? <HistoryPanel /> : null}
                 {tab === "pulls" ? <PullsPanel /> : null}
                 {tab === "repo" ? <RepoPanel /> : null}
                 {tab === "agent" ? <AgentPanel /> : null}
+              </div>
+
+              {/* Kept mounted so an open file and its draft survive tab switches. */}
+              <div
+                className={cn("flex min-h-0 flex-1", tab !== "files" && "hidden")}
+              >
+                <FilesPanel />
               </div>
 
               {tab === "changes" ? <CommitComposer /> : null}

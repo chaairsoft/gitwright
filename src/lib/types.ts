@@ -34,6 +34,21 @@ export interface BranchInfo {
   subject: string;
 }
 
+export interface DirEntry {
+  name: string;
+  path: string;
+  isDir: boolean;
+  size: number;
+}
+
+export interface FileText {
+  path: string;
+  text: string;
+  size: number;
+  binary: boolean;
+  truncated: boolean;
+}
+
 export interface RemoteRef {
   remote: string;
   branch: string;

@@ -106,6 +106,10 @@ interface Store {
   deleteRemoteBranch: (remote: string, branch: string) => Promise<void>;
   pushTag: (tag: string) => Promise<void>;
   deleteBranch: (name: string) => Promise<void>;
+  writeFile: (path: string, text: string) => Promise<boolean>;
+  createDir: (path: string) => Promise<boolean>;
+  renamePath: (from: string, to: string) => Promise<boolean>;
+  deletePath: (path: string) => Promise<boolean>;
   saveSettings: (next: Settings) => Promise<boolean>;
   removeRecent: (path: string) => Promise<void>;
   clearRecents: () => Promise<void>;
@@ -508,6 +512,53 @@ export const useStore = create<Store>((set, get) => {
         applyState(await api.pushTag(state.summary.root, remote, tag));
         toast("success", tr("toast.tagPushed", { name: tag }));
       });
+    },
+
+    writeFile: async (path, text) => {
+      const state = get().state;
+      if (!state) return false;
+      let ok = false;
+      await guard(tr("busy.savingFile", { name: path }), async () => {
+        applyState(await api.writeFile(state.summary.root, path, text));
+        ok = true;
+      });
+      return ok;
+    },
+
+    createDir: async (path) => {
+      const state = get().state;
+      if (!state) return false;
+      let ok = false;
+      await guard(tr("busy.creatingFolder"), async () => {
+        applyState(await api.createDir(state.summary.root, path));
+        ok = true;
+        toast("success", tr("toast.folderCreated", { path }));
+      });
+      return ok;
+    },
+
+    renamePath: async (from, to) => {
+      const state = get().state;
+      if (!state) return false;
+      let ok = false;
+      await guard(tr("busy.renamingPath"), async () => {
+        applyState(await api.renamePath(state.summary.root, from, to));
+        ok = true;
+        toast("success", tr("toast.pathRenamed", { from, to }));
+      });
+      return ok;
+    },
+
+    deletePath: async (path) => {
+      const state = get().state;
+      if (!state) return false;
+      let ok = false;
+      await guard(tr("busy.deletingPath"), async () => {
+        applyState(await api.deletePath(state.summary.root, path));
+        ok = true;
+        toast("success", tr("toast.pathDeleted", { path }));
+      });
+      return ok;
     },
 
     deleteBranch: async (name) => {

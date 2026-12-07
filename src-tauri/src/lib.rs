@@ -165,6 +165,58 @@ async fn file_diff(repo: String, file: String, staged: bool) -> Result<DiffPaylo
 }
 
 // ---------------------------------------------------------------------------
+// Files: browsing and the built-in text editor
+// ---------------------------------------------------------------------------
+
+#[tauri::command]
+async fn list_dir(repo: String, path: Option<String>) -> Result<Vec<git::DirEntry>, ApiError> {
+    git::list_dir(&repo, path.as_deref()).map_err(e)
+}
+
+#[tauri::command]
+async fn read_file(repo: String, path: String) -> Result<git::FileText, ApiError> {
+    git::read_file(&repo, &path).map_err(e)
+}
+
+#[tauri::command]
+async fn write_file(
+    app: AppHandle,
+    repo: String,
+    path: String,
+    text: String,
+) -> Result<RepoState, ApiError> {
+    let detail = serde_json::json!({ "repo": &repo, "path": &path, "bytes": text.len() });
+    let res = git::write_file(&repo, &path, &text).await.map_err(e);
+    audit(&app, "write_file", detail, res)
+}
+
+#[tauri::command]
+async fn create_dir(app: AppHandle, repo: String, path: String) -> Result<RepoState, ApiError> {
+    let detail = serde_json::json!({ "repo": &repo, "path": &path });
+    let res = git::create_dir(&repo, &path).await.map_err(e);
+    audit(&app, "create_dir", detail, res)
+}
+
+#[tauri::command]
+async fn rename_path(
+    app: AppHandle,
+    repo: String,
+    from: String,
+    to: String,
+) -> Result<RepoState, ApiError> {
+    let detail = serde_json::json!({ "repo": &repo, "from": &from, "to": &to });
+    let res = git::rename_path(&repo, &from, &to).await.map_err(e);
+    audit(&app, "rename_path", detail, res)
+}
+
+#[tauri::command]
+async fn delete_path(app: AppHandle, repo: String, path: String) -> Result<RepoState, ApiError> {
+    let detail = serde_json::json!({ "repo": &repo, "path": &path });
+    let res = git::delete_path(&repo, &path).await.map_err(e);
+    audit(&app, "delete_path", detail, res)
+}
+
+// ---------------------------------------------------------------------------
 // Staging and committing
 // ---------------------------------------------------------------------------
 
@@ -980,6 +1032,12 @@ pub fn run() {
             remote_branches,
             refresh,
             file_diff,
+            list_dir,
+            read_file,
+            write_file,
+            create_dir,
+            rename_path,
+            delete_path,
             stage,
             unstage,
             apply_patch,
