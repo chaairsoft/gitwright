@@ -4,6 +4,7 @@ import { usePrefs } from "@/lib/prefs";
 import { SidebarHandle, SplitHandle } from "@/components/SplitHandle";
 import { ShortcutsDialog } from "@/components/ShortcutsDialog";
 import {
+  FolderGit2,
   GitBranch,
   GitCommitHorizontal,
   GitPullRequest,
@@ -56,6 +57,9 @@ export default function App() {
   const files = useStore((s) => s.state?.files ?? NO_FILES);
   const protectedPrompt = useStore((s) => s.protectedPrompt);
   const dismissProtected = useStore((s) => s.dismissProtected);
+  const initPrompt = useStore((s) => s.initPrompt);
+  const initRepo = useStore((s) => s.initRepo);
+  const dismissInit = useStore((s) => s.dismissInit);
   const commit = useStore((s) => s.commit);
   const busy = useStore((s) => s.busy);
 
@@ -341,6 +345,39 @@ export default function App() {
             >
               <GitBranch className="size-3.5" />
               {t("app.protected.confirm", { branch: state?.summary.branch ?? "" })}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!initPrompt} onOpenChange={(v) => !v && dismissInit()}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <FolderGit2 className="size-4 text-primary" />
+              {t("app.init.title")}
+            </DialogTitle>
+            <DialogDescription className="break-words">
+              {t("app.init.body")}
+              <span
+                dir="ltr"
+                className="mt-2 block truncate rounded-md border border-border bg-background/50 px-2 py-1.5 text-start font-mono text-[10.5px] text-muted-foreground"
+              >
+                {initPrompt}
+              </span>
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="ghost" onClick={dismissInit}>
+              {t("common.cancel")}
+            </Button>
+            <Button
+              className="gap-1.5"
+              disabled={!!busy || !initPrompt}
+              onClick={() => initPrompt && initRepo(initPrompt)}
+            >
+              <GitBranch className="size-3.5" />
+              {t("app.init.confirm")}
             </Button>
           </DialogFooter>
         </DialogContent>

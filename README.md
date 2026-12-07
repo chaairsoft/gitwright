@@ -119,6 +119,7 @@ fully bilingual (English/Arabic with true RTL).
 | ✅ Discard | Per file, with confirmation and path-escape protection |
 | ✅ Tags | Create, list, delete (local), push one to the remote |
 | ✅ Remotes | Add, edit URL, remove, multiple remotes |
+| ✅ Initialize | Create a repository in any folder, then open it |
 | ✅ Undo | Undo the last commit via reflog, safely |
 
 ### Inspect

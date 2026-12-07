@@ -1,7 +1,14 @@
 import { memo } from "react";
 import { useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { CloudDownload, FolderOpen, GitBranch, Lock, Sparkles } from "lucide-react";
+import {
+  CloudDownload,
+  FolderOpen,
+  FolderPlus,
+  GitBranch,
+  Lock,
+  Sparkles,
+} from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
@@ -9,6 +16,7 @@ import { CloneDialog } from "@/components/CloneDialog";
 
 function EmptyStateBase() {
   const openRepo = useStore((s) => s.openRepo);
+  const initRepo = useStore((s) => s.initRepo);
   const settings = useStore((s) => s.settings);
   const { t } = useI18n();
   const [cloneOpen, setCloneOpen] = useState(false);
@@ -20,6 +28,15 @@ function EmptyStateBase() {
       title: t("empty.open"),
     });
     if (typeof selected === "string") await openRepo(selected);
+  };
+
+  const initialize = async () => {
+    const selected = await open({
+      directory: true,
+      multiple: false,
+      title: t("common.initRepo"),
+    });
+    if (typeof selected === "string") await initRepo(selected);
   };
 
   return (
@@ -48,6 +65,16 @@ function EmptyStateBase() {
         >
           <CloudDownload className="size-4" />
           {t("clone.button")}
+        </Button>
+        <Button
+          onClick={initialize}
+          variant="ghost"
+          className="gap-2"
+          size="lg"
+          title={t("empty.initHint")}
+        >
+          <FolderPlus className="size-4" />
+          {t("common.initRepo")}
         </Button>
       </div>
       <CloneDialog open={cloneOpen} onOpenChange={setCloneOpen} />

@@ -9,6 +9,7 @@ import {
   ChevronRight,
   ChevronDown,
   FolderGit2,
+  FolderPlus,
   GitBranch,
   GitMerge,
   Pencil,
@@ -57,6 +58,7 @@ function SidebarBase({ onOpenSettings }: { onOpenSettings: () => void }) {
   const settings = useStore((s) => s.settings);
   const openRepo = useStore((s) => s.openRepo);
   const switchBranch = useStore((s) => s.switchBranch);
+  const initRepo = useStore((s) => s.initRepo);
   const checkoutRemoteBranch = useStore((s) => s.checkoutRemoteBranch);
   const mergeBranch = useStore((s) => s.mergeBranch);
   const renameBranch = useStore((s) => s.renameBranch);
@@ -110,6 +112,11 @@ function SidebarBase({ onOpenSettings }: { onOpenSettings: () => void }) {
   const chooseFolder = async () => {
     const path = await pickFolder();
     if (path) await openRepo(path);
+  };
+
+  const initializeFolder = async () => {
+    const path = await pickFolder();
+    if (path) await initRepo(path);
   };
 
   return (
@@ -194,6 +201,9 @@ function SidebarBase({ onOpenSettings }: { onOpenSettings: () => void }) {
             <DropdownSeparator />
             <DropdownItem onSelect={chooseFolder}>
               <Plus className="size-3.5" /> {t("sidebar.openFolder")}
+            </DropdownItem>
+            <DropdownItem onSelect={initializeFolder}>
+              <FolderPlus className="size-3.5" /> {t("common.initRepo")}
             </DropdownItem>
             <DropdownItem onSelect={() => setCloneOpen(true)}>
               <CloudDownload className="size-3.5" /> {t("clone.menu")}

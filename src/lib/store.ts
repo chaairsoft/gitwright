@@ -83,6 +83,10 @@ interface Store {
 
   boot: () => Promise<void>;
   openRepo: (path: string) => Promise<void>;
+  /** Folder picked for "Open folder" that is not a repository yet. */
+  initPrompt: string | null;
+  initRepo: (path: string) => Promise<void>;
+  dismissInit: () => void;
   refresh: () => Promise<void>;
   selectFile: (path: string, staged: boolean) => Promise<void>;
   stagePaths: (paths: string[]) => Promise<void>;
@@ -154,6 +158,7 @@ export const useStore = create<Store>((set, get) => {
     agent: [],
     agentBusy: false,
     protectedPrompt: false,
+    initPrompt: null,
     stashes: [],
     pulls: [],
     pullsLoading: false,
@@ -189,6 +194,7 @@ export const useStore = create<Store>((set, get) => {
     amend: false,
     toasts: [],
     protectedPrompt: false,
+    initPrompt: null,
     agent: [],
     agentBusy: false,
     gh: null,
@@ -218,7 +224,13 @@ export const useStore = create<Store>((set, get) => {
     },
 
     openRepo: async (path) => {
-      set({ busy: tr("busy.opening"), pulls: [], gh: null, stashes: [] });
+      set({
+        busy: tr("busy.opening"),
+        pulls: [],
+        gh: null,
+        stashes: [],
+        initPrompt: null,
+      });
       try {
         const state = await api.openRepo(path);
         set({
@@ -238,11 +250,49 @@ export const useStore = create<Store>((set, get) => {
         set({ settings });
         await get().loadStashes();
       } catch (err) {
+        // Not a repository yet: offer to create one instead of failing.
+        if (errorCode(err) === "notRepo") set({ initPrompt: path });
+        else toast("error", errorText(err));
+      } finally {
+        set({ busy: null });
+      }
+    },
+
+    initRepo: async (path) => {
+      set({
+        busy: tr("busy.initializing"),
+        initPrompt: null,
+        pulls: [],
+        gh: null,
+        stashes: [],
+      });
+      try {
+        const state = await api.initRepo(path);
+        set({
+          state,
+          selected: null,
+          diff: null,
+          message: "",
+          amend: false,
+          agent: [],
+          protectedPrompt: false,
+          selectedCommit: null,
+          commitDetails: null,
+          commitFile: null,
+          commitDiff: null,
+        });
+        const settings = await api.getSettings();
+        set({ settings });
+        await get().loadStashes();
+        toast("success", tr("toast.initialized", { path }));
+      } catch (err) {
         toast("error", errorText(err));
       } finally {
         set({ busy: null });
       }
     },
+
+    dismissInit: () => set({ initPrompt: null }),
 
     refresh: async () => {
       const state = get().state;

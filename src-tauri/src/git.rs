@@ -266,6 +266,40 @@ pub async fn resolve_root(path: &str) -> GResult<String> {
     Ok(out.stdout.trim().to_string())
 }
 
+/// Initializes a repository in `path`, or opens it when it already is one.
+pub async fn init_repo(path: &str) -> GResult<RepoState> {
+    let p = Path::new(path);
+    if !p.exists() {
+        return msg(format!("path does not exist: {path}"));
+    }
+    if !p.is_dir() {
+        return msg("initialize a folder, not a file");
+    }
+    if p.parent().is_none() {
+        return msg("refusing to initialize a filesystem root");
+    }
+
+    // Re-initializing the same repository opens it. A folder that merely sits
+    // inside another repository is initialized on its own: that is the whole
+    // point of asking for a new repository from inside a checkout.
+    let existing = run_raw(path, &["rev-parse", "--show-toplevel"]).await?;
+    if existing.code == 0 {
+        let root = existing.stdout.trim();
+        let picked = std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+        let found = std::fs::canonicalize(root).unwrap_or_else(|_| Path::new(root).to_path_buf());
+        if picked == found {
+            return state(root).await;
+        }
+    }
+
+    let _guard = lock_repo(path).await;
+    run_ok(path, &["init"]).await?;
+    // The app treats main/master as the protected default, so pin `main` even
+    // when the user's init.defaultBranch is something else.
+    run_ok(path, &["symbolic-ref", "HEAD", "refs/heads/main"]).await?;
+    state(path).await
+}
+
 /// Rejects absolute paths and any `..` traversal before a path reaches git.
 fn safe_rel_path(p: &str) -> GResult<String> {
     let path = Path::new(p);
@@ -2519,6 +2553,37 @@ mod tests {
         assert!(stage(&root, &["../escape".to_string()]).await.is_err());
         assert!(stage(&root, &["/etc/passwd".to_string()]).await.is_err());
         assert!(create_branch(&root, "bad branch name", true).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn initializes_a_repository_in_place() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().to_str().unwrap().to_string();
+        fs::write(dir.path().join("notes.txt"), "hello\n").unwrap();
+
+        let st = init_repo(&path).await.unwrap();
+        assert_eq!(st.summary.branch, "main");
+        assert!(!st.summary.has_commits);
+        assert!(st
+            .files
+            .iter()
+            .any(|f| f.path == "notes.txt" && f.untracked));
+        assert!(Path::new(&path).join(".git").is_dir());
+
+        // Calling it again opens the same repository instead of nesting one.
+        let again = init_repo(&path).await.unwrap();
+        assert_eq!(again.summary.root, path);
+
+        // A folder inside another repository gets its own repository, which is
+        // what an explicit "initialize here" means.
+        let nested = dir.path().join("nested");
+        fs::create_dir(&nested).unwrap();
+        let nested_state = init_repo(nested.to_str().unwrap()).await.unwrap();
+        assert_eq!(nested_state.summary.root, nested.to_str().unwrap());
+        assert!(nested.join(".git").is_dir());
+
+        let file = dir.path().join("notes.txt");
+        assert!(init_repo(file.to_str().unwrap()).await.is_err());
     }
 
     #[tokio::test]

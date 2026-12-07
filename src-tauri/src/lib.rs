@@ -47,6 +47,16 @@ fn audit<T>(
 // ---------------------------------------------------------------------------
 
 #[tauri::command]
+async fn init_repo(app: AppHandle, path: String) -> Result<RepoState, ApiError> {
+    let detail = serde_json::json!({ "path": &path });
+    let res = git::init_repo(&path).await.map_err(e);
+    if let Ok(state) = &res {
+        let _ = settings::touch_recent(&app, &state.summary.root);
+    }
+    audit(&app, "init_repo", detail, res)
+}
+
+#[tauri::command]
 async fn open_repo(app: AppHandle, path: String) -> Result<RepoState, ApiError> {
     let root = git::resolve_root(&path).await.map_err(e)?;
     let state = git::state(&root).await.map_err(e)?;
@@ -963,6 +973,7 @@ pub fn run() {
         })
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
+            init_repo,
             open_repo,
             clone_repo,
             cancel_clone,

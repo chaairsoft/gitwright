@@ -40,6 +40,7 @@ const call = <T>(cmd: string, args?: Record<string, unknown>) =>
 
 export const api = {
   openRepo: (path: string) => call<RepoState>("open_repo", { path }),
+  initRepo: (path: string) => call<RepoState>("init_repo", { path }),
   cloneRepo: (
     url: string,
     destination: string,
