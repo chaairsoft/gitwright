@@ -106,6 +106,8 @@
   "sidebar.branchDialog.placeholder": "feat/short-description",
   "sidebar.localOnly": "محلي فقط",
   "sidebar.defaultBadge": "افتراضي",
+  "sidebar.remoteBranches": "الفروع البعيدة",
+  "sidebar.localBadge": "محلي",
   "header.noRepo": "لا مستودع مفتوح",
   "header.protected": "محمي",
   "header.detached": "منفصل",

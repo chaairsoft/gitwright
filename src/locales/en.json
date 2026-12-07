@@ -106,6 +106,8 @@
   "sidebar.branchDialog.placeholder": "feat/short-description",
   "sidebar.localOnly": "local only",
   "sidebar.defaultBadge": "default",
+  "sidebar.remoteBranches": "Remote branches",
+  "sidebar.localBadge": "local",
   "header.noRepo": "No repository open",
   "header.protected": "protected",
   "header.detached": "detached",

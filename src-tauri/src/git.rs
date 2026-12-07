@@ -81,6 +81,18 @@ pub struct BranchInfo {
     pub subject: String,
 }
 
+/// A branch that exists on a remote, read from `refs/remotes/<remote>/<branch>`.
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct RemoteRef {
+    pub remote: String,
+    pub branch: String,
+    pub last_commit: String,
+    pub subject: String,
+    /// A local branch with the same name already exists.
+    pub has_local: bool,
+}
+
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct CommitInfo {
@@ -97,6 +109,7 @@ pub struct RepoState {
     pub summary: RepoSummary,
     pub files: Vec<FileStatus>,
     pub branches: Vec<BranchInfo>,
+    pub remote_branches: Vec<RemoteRef>,
     pub commits: Vec<CommitInfo>,
 }
 
@@ -558,6 +571,68 @@ async fn read_branches(root: &str) -> GResult<Vec<BranchInfo>> {
     Ok(branches)
 }
 
+/// Remote-tracking refs, so the sidebar can offer branches that are not
+/// checked out locally yet (a clone only creates the default branch).
+async fn read_remote_branches(
+    root: &str,
+    remotes: &[String],
+    locals: &[BranchInfo],
+) -> GResult<Vec<RemoteRef>> {
+    if remotes.is_empty() {
+        return Ok(Vec::new());
+    }
+    let out = run_ok(
+        root,
+        &[
+            "for-each-ref",
+            "--sort=refname",
+            "--format=%(refname)\t%(symref)\t%(objectname:short)\t%(subject)",
+            "refs/remotes",
+        ],
+    )
+    .await?;
+
+    let mut remote_branches = Vec::new();
+    for line in out.lines() {
+        if line.trim().is_empty() {
+            continue;
+        }
+        let mut parts = line.splitn(4, '\t');
+        let refname = parts.next().unwrap_or("");
+        let symref = parts.next().unwrap_or("");
+        let last_commit = parts.next().unwrap_or("").to_string();
+        let subject = parts.next().unwrap_or("").to_string();
+        // `refs/remotes/origin/HEAD` is a symbolic ref to the default branch.
+        if !symref.is_empty() {
+            continue;
+        }
+        let Some(short) = refname.strip_prefix("refs/remotes/") else {
+            continue;
+        };
+        // Remote names may contain slashes, so match the longest configured one.
+        let Some(remote) = remotes
+            .iter()
+            .filter(|remote| short.starts_with(&format!("{remote}/")))
+            .max_by_key(|remote| remote.len())
+        else {
+            // Stale ref for a remote that is no longer configured.
+            continue;
+        };
+        let branch = &short[remote.len() + 1..];
+        if branch.is_empty() {
+            continue;
+        }
+        remote_branches.push(RemoteRef {
+            remote: remote.clone(),
+            branch: branch.to_string(),
+            has_local: locals.iter().any(|local| local.name == branch),
+            last_commit,
+            subject,
+        });
+    }
+    Ok(remote_branches)
+}
+
 async fn read_commits(root: &str) -> GResult<Vec<CommitInfo>> {
     let out = run_raw(
         root,
@@ -603,10 +678,14 @@ pub async fn state(root: &str) -> GResult<RepoState> {
         read_branches(root),
         read_commits(root)
     );
+    let summary = summary?;
+    let branches = branches?;
+    let remote_branches = read_remote_branches(root, &summary.remotes, &branches).await?;
     Ok(RepoState {
-        summary: summary?,
+        summary,
         files: files?,
-        branches: branches?,
+        branches,
+        remote_branches,
         commits: commits?,
     })
 }
@@ -928,6 +1007,48 @@ pub async fn switch_branch(root: &str, name: &str) -> GResult<RepoState> {
     let _guard = lock_repo(root).await;
     validate_branch_name(name).await?;
     run_ok(root, &["switch", name]).await?;
+    state(root).await
+}
+
+/// Checks out a remote branch, creating a local tracking branch when needed.
+pub async fn checkout_remote_branch(root: &str, remote: &str, branch: &str) -> GResult<RepoState> {
+    let _guard = lock_repo(root).await;
+    let summary = read_summary(root).await?;
+    if !summary.remotes.iter().any(|r| r == remote) {
+        return msg(format!("unknown remote: {remote}"));
+    }
+    validate_branch_name(branch).await?;
+
+    let tracking = format!("{remote}/{branch}");
+    let exists = run_raw(
+        root,
+        &[
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            &format!("refs/remotes/{tracking}"),
+        ],
+    )
+    .await?;
+    if exists.code != 0 {
+        return msg(format!("unknown remote branch: {tracking}"));
+    }
+
+    let has_local = run_raw(
+        root,
+        &[
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            &format!("refs/heads/{branch}"),
+        ],
+    )
+    .await?;
+    if has_local.code == 0 {
+        run_ok(root, &["switch", branch]).await?;
+    } else {
+        run_ok(root, &["switch", "-c", branch, "--track", &tracking]).await?;
+    }
     state(root).await
 }
 
@@ -2432,6 +2553,63 @@ mod tests_clone {
         .unwrap();
 
         assert_eq!(st.summary.branch, "dev");
+    }
+
+    #[tokio::test]
+    async fn lists_and_checks_out_remote_branches() {
+        let src = source_repo();
+        let bare = tempfile::tempdir().unwrap();
+        sh(bare.path(), &["init", "--bare", "-b", "main"]);
+        let bare_url = bare.path().to_str().unwrap().to_string();
+        sh(src.path(), &["remote", "add", "origin", &bare_url]);
+        sh(src.path(), &["push", "-q", "-u", "origin", "main"]);
+        sh(src.path(), &["branch", "dev"]);
+        sh(src.path(), &["push", "-q", "origin", "dev"]);
+
+        let dest_parent = tempfile::tempdir().unwrap();
+        let dest = dest_parent.path().join("remote-clone");
+        let st = clone_repo(&bare_url, dest.to_str().unwrap(), None)
+            .await
+            .unwrap();
+        let root = dest.to_str().unwrap().to_string();
+
+        // A clone only creates the default branch locally.
+        assert_eq!(st.branches.len(), 1);
+        let dev = st
+            .remote_branches
+            .iter()
+            .find(|b| b.branch == "dev")
+            .expect("dev should be listed as a remote branch");
+        assert_eq!(dev.remote, "origin");
+        assert!(!dev.has_local);
+        assert!(
+            st.remote_branches.iter().all(|b| b.branch != "HEAD"),
+            "origin/HEAD is a symbolic ref and must be skipped"
+        );
+
+        let st = checkout_remote_branch(&root, "origin", "dev")
+            .await
+            .unwrap();
+        assert_eq!(st.summary.branch, "dev");
+        assert_eq!(st.summary.upstream.as_deref(), Some("origin/dev"));
+        assert!(
+            st.remote_branches
+                .iter()
+                .find(|b| b.branch == "dev")
+                .unwrap()
+                .has_local
+        );
+
+        // Calling it again switches to the local branch instead of failing.
+        let st = checkout_remote_branch(&root, "origin", "dev")
+            .await
+            .unwrap();
+        assert_eq!(st.summary.branch, "dev");
+
+        assert!(checkout_remote_branch(&root, "origin", "missing")
+            .await
+            .is_err());
+        assert!(checkout_remote_branch(&root, "nope", "main").await.is_err());
     }
 
     #[tokio::test]

@@ -96,6 +96,7 @@ interface Store {
   pull: () => Promise<void>;
   createBranch: (name: string, checkout: boolean) => Promise<boolean>;
   switchBranch: (name: string) => Promise<void>;
+  checkoutRemoteBranch: (remote: string, branch: string) => Promise<void>;
   deleteBranch: (name: string) => Promise<void>;
   saveSettings: (next: Settings) => Promise<boolean>;
   removeRecent: (path: string) => Promise<void>;
@@ -398,6 +399,17 @@ export const useStore = create<Store>((set, get) => {
       set({ selected: null, diff: null });
       await guard(tr("busy.switching", { name }), async () => {
         applyState(await api.switchBranch(state.summary.root, name));
+      });
+    },
+
+    checkoutRemoteBranch: async (remote, branch) => {
+      const state = get().state;
+      if (!state) return;
+      set({ selected: null, diff: null });
+      await guard(tr("busy.switching", { name: branch }), async () => {
+        applyState(
+          await api.checkoutRemoteBranch(state.summary.root, remote, branch),
+        );
       });
     },
 

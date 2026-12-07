@@ -34,6 +34,15 @@ export interface BranchInfo {
   subject: string;
 }
 
+export interface RemoteRef {
+  remote: string;
+  branch: string;
+  lastCommit: string;
+  subject: string;
+  /** A local branch with the same name already exists. */
+  hasLocal: boolean;
+}
+
 export interface CommitInfo {
   id: string;
   shortId: string;
@@ -46,6 +55,7 @@ export interface RepoState {
   summary: RepoSummary;
   files: FileStatus[];
   branches: BranchInfo[];
+  remoteBranches: RemoteRef[];
   commits: CommitInfo[];
 }
 

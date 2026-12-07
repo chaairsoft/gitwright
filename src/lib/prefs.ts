@@ -49,6 +49,7 @@ export interface LayoutSnapshot {
   composerHeight: number;
   commitFilesOpen: boolean;
   branchSectionOpen: boolean;
+  remoteSectionOpen: boolean;
   stashSectionOpen: boolean;
 }
 
@@ -61,6 +62,7 @@ export const DEFAULT_LAYOUT: LayoutSnapshot = {
   composerHeight: 96,
   commitFilesOpen: true,
   branchSectionOpen: true,
+  remoteSectionOpen: true,
   stashSectionOpen: true,
 };
 
@@ -172,6 +174,7 @@ function sanitizeLayout(raw: unknown): LayoutSnapshot {
     composerHeight: clamp(value.composerHeight ?? DEFAULT_LAYOUT.composerHeight, 72, 320),
     commitFilesOpen: value.commitFilesOpen !== false,
     branchSectionOpen: value.branchSectionOpen !== false,
+    remoteSectionOpen: value.remoteSectionOpen !== false,
     stashSectionOpen: value.stashSectionOpen !== false,
   };
 }
@@ -190,6 +193,7 @@ function currentLayout(state: PrefsState): LayoutSnapshot {
     composerHeight: state.composerHeight,
     commitFilesOpen: state.commitFilesOpen,
     branchSectionOpen: state.branchSectionOpen,
+    remoteSectionOpen: state.remoteSectionOpen,
     stashSectionOpen: state.stashSectionOpen,
   };
 }
@@ -218,6 +222,7 @@ interface PrefsState {
   composerHeight: number;
   commitFilesOpen: boolean;
   branchSectionOpen: boolean;
+  remoteSectionOpen: boolean;
   stashSectionOpen: boolean;
   /** Session-only: full-screen diffs should not surprise you on restart. */
   diffFullscreen: boolean;

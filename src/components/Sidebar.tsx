@@ -4,6 +4,7 @@ import {
   Archive,
   ArrowUp,
   Check,
+  Cloud,
   CloudDownload,
   ChevronRight,
   ChevronDown,
@@ -52,6 +53,7 @@ function SidebarBase({ onOpenSettings }: { onOpenSettings: () => void }) {
   const settings = useStore((s) => s.settings);
   const openRepo = useStore((s) => s.openRepo);
   const switchBranch = useStore((s) => s.switchBranch);
+  const checkoutRemoteBranch = useStore((s) => s.checkoutRemoteBranch);
   const deleteBranch = useStore((s) => s.deleteBranch);
   const createBranch = useStore((s) => s.createBranch);
   const busy = useStore((s) => s.busy);
@@ -74,6 +76,7 @@ function SidebarBase({ onOpenSettings }: { onOpenSettings: () => void }) {
   const dirtyCount = useStore((s) => s.state?.files.length ?? 0);
   const sidebarWidth = usePrefs((s) => s.sidebarWidth);
   const branchOpen = usePrefs((s) => s.branchSectionOpen);
+  const remoteOpen = usePrefs((s) => s.remoteSectionOpen);
   const stashOpen = usePrefs((s) => s.stashSectionOpen);
   const updateLayout = usePrefs((s) => s.updateLayout);
 
@@ -82,6 +85,14 @@ function SidebarBase({ onOpenSettings }: { onOpenSettings: () => void }) {
     const q = query.trim().toLowerCase();
     return q ? list.filter((b) => b.name.toLowerCase().includes(q)) : list;
   }, [state?.branches, query]);
+
+  const remoteBranches = useMemo(() => {
+    const list = state?.remoteBranches ?? [];
+    const q = query.trim().toLowerCase();
+    return q
+      ? list.filter((b) => `${b.remote}/${b.branch}`.toLowerCase().includes(q))
+      : list;
+  }, [state?.remoteBranches, query]);
 
   const chooseFolder = async () => {
     const path = await pickFolder();
@@ -273,6 +284,58 @@ function SidebarBase({ onOpenSettings }: { onOpenSettings: () => void }) {
         ))}
         {state && branches.length === 0 ? (
           <p className="px-2 py-3 text-[11px] text-muted-foreground">{t("sidebar.noBranches")}</p>
+        ) : null}
+
+        {state && state.remoteBranches.length > 0 ? (
+          <div className="mt-2 border-t border-border/60 pt-1">
+            <div className="flex items-center gap-1 px-1.5 pb-1">
+              <button
+                onClick={() => updateLayout({ remoteSectionOpen: !remoteOpen })}
+                aria-expanded={remoteOpen}
+                aria-label={t("sidebar.remoteBranches")}
+                className="rounded p-0.5 text-muted-foreground hover:text-foreground"
+              >
+                <ChevronRight
+                  className={cn("size-3 transition-transform", remoteOpen && "rotate-90")}
+                />
+              </button>
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
+                {t("sidebar.remoteBranches")}
+              </span>
+              <span className="text-[10px] text-muted-foreground/50">
+                {state.remoteBranches.length}
+              </span>
+            </div>
+
+            {remoteOpen ? (
+              <>
+                {remoteBranches.map((branch) => (
+                  <button
+                    key={`${branch.remote}/${branch.branch}`}
+                    onClick={() => checkoutRemoteBranch(branch.remote, branch.branch)}
+                    title={branch.subject}
+                    disabled={!!busy}
+                    className="group flex w-full items-center gap-1.5 rounded-md px-1.5 py-1 text-start text-[11.5px] text-muted-foreground hover:bg-accent/70 hover:text-foreground disabled:opacity-50"
+                  >
+                    <Cloud className="size-3 shrink-0 opacity-60" />
+                    <span className="truncate">
+                      {branch.remote}/{branch.branch}
+                    </span>
+                    {branch.hasLocal ? (
+                      <span className="shrink-0 rounded border border-border px-1 text-[8.5px] uppercase tracking-wide text-muted-foreground/60">
+                        {t("sidebar.localBadge")}
+                      </span>
+                    ) : null}
+                  </button>
+                ))}
+                {remoteBranches.length === 0 ? (
+                  <p className="px-2 py-2 text-[11px] text-muted-foreground">
+                    {t("sidebar.noBranches")}
+                  </p>
+                ) : null}
+              </>
+            ) : null}
+          </div>
         ) : null}
       </div>
 

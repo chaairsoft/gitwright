@@ -64,6 +64,8 @@ export const api = {
     call<RepoState>("create_branch", { repo, name, checkout }),
   switchBranch: (repo: string, name: string) =>
     call<RepoState>("switch_branch", { repo, name }),
+  checkoutRemoteBranch: (repo: string, remote: string, branch: string) =>
+    call<RepoState>("checkout_remote_branch", { repo, remote, branch }),
   deleteBranch: (repo: string, name: string) =>
     call<RepoState>("delete_branch", { repo, name }),
   push: (repo: string, remote: string, branch: string, setUpstream: boolean) =>

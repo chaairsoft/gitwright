@@ -432,6 +432,7 @@ fn empty_state() -> git::RepoState {
         },
         files: Vec::new(),
         branches: Vec::new(),
+        remote_branches: Vec::new(),
         commits: Vec::new(),
     }
 }

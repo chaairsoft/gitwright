@@ -243,6 +243,20 @@ async fn switch_branch(app: AppHandle, repo: String, name: String) -> Result<Rep
 }
 
 #[tauri::command]
+async fn checkout_remote_branch(
+    app: AppHandle,
+    repo: String,
+    remote: String,
+    branch: String,
+) -> Result<RepoState, ApiError> {
+    let detail = serde_json::json!({ "repo": &repo, "remote": &remote, "branch": &branch });
+    let res = git::checkout_remote_branch(&repo, &remote, &branch)
+        .await
+        .map_err(e);
+    audit(&app, "checkout_remote_branch", detail, res)
+}
+
+#[tauri::command]
 async fn delete_branch(app: AppHandle, repo: String, name: String) -> Result<RepoState, ApiError> {
     let detail = serde_json::json!({ "repo": &repo, "name": &name });
     let res = git::delete_branch(&repo, &name).await.map_err(e);
@@ -909,6 +923,7 @@ pub fn run() {
             commit,
             create_branch,
             switch_branch,
+            checkout_remote_branch,
             delete_branch,
             push,
             pull,
