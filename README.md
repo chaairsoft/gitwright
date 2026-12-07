@@ -119,7 +119,7 @@ fully bilingual (English/Arabic with true RTL).
 | ✅ Discard | Per file, with confirmation and path-escape protection |
 | ✅ Tags | Create, list, delete (local), push one to the remote |
 | ✅ Remotes | Add, edit URL, remove, multiple remotes |
-| ✅ Files | Browse the worktree, create/rename/delete files and folders, edit text and save with ⌘S |
+| ✅ Files | Browse the worktree, create/rename/delete files and folders, edit in a CodeMirror editor (syntax highlighting, search, ⌘S) |
 | ✅ Initialize | Create a repository in any folder, then open it |
 | ✅ Undo | Undo the last commit via reflog, safely |
 
@@ -220,8 +220,9 @@ These are deliberate or known gaps — not marketing omissions.
 - **No sandbox packaging** (Flatpak/Snap): they would block access to `~/.gitconfig`, the
   SSH agent and the keychain.
 - **No single-instance guard**; two windows can open the same repository.
-- **The built-in editor is plain text.** No syntax highlighting, and binary or larger-than-1 MB
-  files are read-only.
+- **The built-in editor is not an IDE.** CodeMirror highlights JS/TS, JSON, Markdown, HTML,
+  CSS, Rust, Python and YAML, but there is no language server, diagnostics or multi-file tab
+  set; binary and larger-than-1 MB files are read-only.
 
 ### Performance and scale
 

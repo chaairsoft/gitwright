@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { usePrefs } from "@/lib/prefs";
 import { cn } from "@/lib/utils";
@@ -29,7 +36,13 @@ import { CommitDetailsPanel } from "@/components/CommitDetailsPanel";
 import { CommitComposer } from "@/components/CommitComposer";
 import { HistoryPanel } from "@/components/HistoryPanel";
 import { AgentPanel } from "@/components/AgentPanel";
-import { FilesPanel } from "@/components/FilesPanel";
+
+/** CodeMirror and its grammars load on the first visit to the Files tab. */
+const FilesPanel = lazy(() =>
+  import("@/components/FilesPanel").then((module) => ({
+    default: module.FilesPanel,
+  })),
+);
 import { PullsPanel } from "@/components/PullsPanel";
 import { RepoPanel } from "@/components/RepoPanel";
 import { Onboarding } from "@/components/Onboarding";
@@ -69,6 +82,8 @@ export default function App() {
   const { t } = useI18n();
 
   const [tab, setTab] = useState<TabKey>("changes");
+  // Once opened, the Files panel stays mounted so drafts survive tab switches.
+  const [filesOpened, setFilesOpened] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -161,6 +176,10 @@ export default function App() {
   const fullscreen = panelSupported && diffFullscreen;
   const showPanel = panelSupported && (diffPanelVisible || fullscreen);
   const repoRoot = state?.summary.root ?? null;
+
+  useEffect(() => {
+    if (tab === "files") setFilesOpened(true);
+  }, [tab]);
 
   // Layout is remembered per repository.
   useEffect(() => {
@@ -290,11 +309,21 @@ export default function App() {
               </div>
 
               {/* Kept mounted so an open file and its draft survive tab switches. */}
-              <div
-                className={cn("flex min-h-0 flex-1", tab !== "files" && "hidden")}
-              >
-                <FilesPanel />
-              </div>
+              {filesOpened ? (
+                <div
+                  className={cn("flex min-h-0 flex-1", tab !== "files" && "hidden")}
+                >
+                  <Suspense
+                    fallback={
+                      <div className="flex flex-1 items-center justify-center">
+                        <Loader2 className="size-4 animate-spin text-muted-foreground" />
+                      </div>
+                    }
+                  >
+                    <FilesPanel />
+                  </Suspense>
+                </div>
+              ) : null}
 
               {tab === "changes" ? <CommitComposer /> : null}
             </section>

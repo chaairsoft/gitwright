@@ -16,6 +16,7 @@ import { useI18n } from "@/lib/i18n";
 import { api, errorText } from "@/lib/ipc";
 import type { DirEntry, FileText } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { CodeEditor } from "@/components/CodeEditor";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { Tip } from "@/components/ui/tooltip";
@@ -418,22 +419,16 @@ function FilesPanelBase() {
                     {t("files.truncated")}
                   </p>
                 ) : null}
-                <textarea
-                  dir="ltr"
+                <CodeEditor
+                  key={file.path}
+                  path={file.path}
                   value={draft}
                   readOnly={file.truncated}
-                  onChange={(e) => {
-                    setDraft(e.target.value);
-                    setDirty(e.target.value !== file.text);
+                  onChange={(text) => {
+                    setDraft(text);
+                    setDirty(text !== file.text);
                   }}
-                  onKeyDown={(e) => {
-                    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
-                      e.preventDefault();
-                      void save();
-                    }
-                  }}
-                  spellCheck={false}
-                  className="min-h-0 flex-1 resize-none bg-background px-3 py-2 font-mono text-[12px] leading-relaxed text-foreground outline-none"
+                  onSave={() => void save()}
                 />
               </>
             )}
