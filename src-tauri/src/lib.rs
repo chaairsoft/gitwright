@@ -169,8 +169,14 @@ async fn file_diff(repo: String, file: String, staged: bool) -> Result<DiffPaylo
 // ---------------------------------------------------------------------------
 
 #[tauri::command]
-async fn list_dir(repo: String, path: Option<String>) -> Result<Vec<git::DirEntry>, ApiError> {
-    git::list_dir(&repo, path.as_deref()).map_err(e)
+async fn list_dir(
+    repo: String,
+    path: Option<String>,
+    show_ignored: bool,
+) -> Result<git::DirListing, ApiError> {
+    git::list_dir(&repo, path.as_deref(), show_ignored)
+        .await
+        .map_err(e)
 }
 
 #[tauri::command]

@@ -1,6 +1,9 @@
 import { memo, useCallback, useEffect, useState, type ReactNode } from "react";
 import {
   ChevronRight,
+  ExternalLink,
+  Eye,
+  EyeOff,
   File,
   FilePlus2,
   Folder,
@@ -11,10 +14,11 @@ import {
   Save,
   Trash2,
 } from "lucide-react";
+import { openPath } from "@tauri-apps/plugin-opener";
 import { useStore } from "@/lib/store";
 import { useI18n } from "@/lib/i18n";
 import { api, errorText } from "@/lib/ipc";
-import type { DirEntry, FileText } from "@/lib/types";
+import type { DirEntry, DirListing, FileText } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { CodeEditor } from "@/components/CodeEditor";
 import { Button } from "@/components/ui/button";
@@ -48,9 +52,10 @@ function FilesPanelBase() {
   const toast = useStore((s) => s.toast);
   const { t } = useI18n();
 
-  const [children, setChildren] = useState<Record<string, DirEntry[]>>({});
+  const [children, setChildren] = useState<Record<string, DirListing>>({});
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [selectedDir, setSelectedDir] = useState("");
+  const [showIgnored, setShowIgnored] = useState(false);
   const [treeLoading, setTreeLoading] = useState(false);
 
   const [file, setFile] = useState<FileText | null>(null);
@@ -63,10 +68,10 @@ function FilesPanelBase() {
   const [pendingPath, setPendingPath] = useState<string | null>(null);
 
   const loadDir = useCallback(
-    async (path: string) => {
+    async (path: string, includeIgnored: boolean) => {
       if (!root) return;
-      const entries = await api.listDir(root, path || null);
-      setChildren((current) => ({ ...current, [path]: entries }));
+      const listing = await api.listDir(root, path || null, includeIgnored);
+      setChildren((current) => ({ ...current, [path]: listing }));
     },
     [root],
   );
@@ -84,7 +89,7 @@ function FilesPanelBase() {
     setPendingPath(null);
     if (root) {
       setTreeLoading(true);
-      void loadDir("")
+      void loadDir("", showIgnored)
         .catch((err) => toast("error", errorText(err)))
         .finally(() => setTreeLoading(false));
     }
@@ -94,17 +99,17 @@ function FilesPanelBase() {
     const paths = ["", ...expanded];
     await Promise.all(
       // A folder can disappear between two refreshes; that is not an error.
-      paths.map((path) => loadDir(path).catch(() => undefined)),
+      paths.map((path) => loadDir(path, showIgnored).catch(() => undefined)),
     );
-  }, [expanded, loadDir]);
+  }, [expanded, loadDir, showIgnored]);
 
   /** Collapses the tree after paths moved: stale entries would fail to load. */
   const resetTree = useCallback(async () => {
     setExpanded(new Set());
     setSelectedDir("");
     setChildren({});
-    await loadDir("").catch((err) => toast("error", errorText(err)));
-  }, [loadDir, toast]);
+    await loadDir("", showIgnored).catch((err) => toast("error", errorText(err)));
+  }, [loadDir, showIgnored, toast]);
 
   const loadFile = useCallback(
     async (path: string) => {
@@ -144,13 +149,32 @@ function FilesPanelBase() {
       next.add(entry.path);
       if (!children[entry.path]) {
         try {
-          await loadDir(entry.path);
+          await loadDir(entry.path, showIgnored);
         } catch (err) {
           toast("error", errorText(err));
         }
       }
     }
     setExpanded(next);
+  };
+
+  const toggleIgnored = async () => {
+    const next = !showIgnored;
+    setShowIgnored(next);
+    setChildren({});
+    setSelectedDir("");
+    await Promise.all(
+      ["", ...expanded].map((path) =>
+        loadDir(path, next).catch(() => undefined),
+      ),
+    );
+  };
+
+  const openExternal = (path: string) => {
+    if (!root) return;
+    void openPath(`${root}/${path}`).catch((err) =>
+      toast("error", String(err)),
+    );
   };
 
   const save = async () => {
@@ -228,8 +252,9 @@ function FilesPanelBase() {
     await resetTree();
   };
 
-  const walk = (path: string, depth: number): ReactNode[] =>
-      (children[path] ?? []).flatMap((entry) => {
+  const walk = (path: string, depth: number): ReactNode[] => {
+    const listing = children[path];
+    const nodes = (listing?.entries ?? []).flatMap((entry) => {
         const isOpen = entry.isDir && expanded.has(entry.path);
         const row = (
           <div
@@ -304,6 +329,23 @@ function FilesPanelBase() {
         return isOpen ? [row, ...walk(entry.path, depth + 1)] : [row];
       });
 
+    if (listing?.truncated) {
+      nodes.push(
+        <p
+          key={`${path}:truncated`}
+          className="px-2 py-1 text-[10px] text-warning"
+          style={{ paddingInlineStart: 6 + depth * 12 }}
+        >
+          {t("files.truncatedList", {
+            shown: listing.entries.length,
+            total: listing.total,
+          })}
+        </p>,
+      );
+    }
+    return nodes;
+  };
+
   const rows = walk("", 0);
 
   const readOnly = !!file && (file.binary || file.truncated);
@@ -343,6 +385,27 @@ function FilesPanelBase() {
               disabled={!!busy}
             >
               <FolderPlus className="size-3" />
+            </Button>
+          </Tip>
+          <Tip
+            label={t(showIgnored ? "files.hideIgnored" : "files.showIgnored")}
+          >
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className={cn(
+                "size-5",
+                showIgnored ? "text-primary" : "text-muted-foreground",
+              )}
+              aria-pressed={showIgnored}
+              onClick={() => void toggleIgnored()}
+              disabled={!!busy || treeLoading}
+            >
+              {showIgnored ? (
+                <Eye className="size-3" />
+              ) : (
+                <EyeOff className="size-3" />
+              )}
             </Button>
           </Tip>
           <Tip label={t("common.refresh")}>
@@ -393,6 +456,16 @@ function FilesPanelBase() {
               <span className="ms-auto shrink-0 text-[10px] text-muted-foreground/60">
                 {file.size.toLocaleString()} B
               </span>
+              <Tip label={t("files.openExternal")}>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="size-6 text-muted-foreground"
+                  onClick={() => openExternal(file.path)}
+                >
+                  <ExternalLink className="size-3" />
+                </Button>
+              </Tip>
               <Button
                 size="sm"
                 className="h-6 gap-1.5"
@@ -409,9 +482,20 @@ function FilesPanelBase() {
             </div>
 
             {file.binary ? (
-              <p className="px-3 py-4 text-[11.5px] text-muted-foreground">
-                {t("files.binary")}
-              </p>
+              <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
+                <p className="text-[11.5px] text-muted-foreground">
+                  {t("files.binary")}
+                </p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="gap-1.5"
+                  onClick={() => openExternal(file.path)}
+                >
+                  <ExternalLink className="size-3" />
+                  {t("files.openExternal")}
+                </Button>
+              </div>
             ) : (
               <>
                 {file.truncated ? (

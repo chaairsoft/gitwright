@@ -7,14 +7,14 @@
 //!  * Ref names are validated with `git check-ref-format`.
 //!  * Hooks are never skipped (`--no-verify` is not used).
 use serde::Serialize;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Component, Path, PathBuf};
 use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
-use tokio::io::AsyncReadExt;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::process::Command;
 
 const CMD_TIMEOUT: Duration = Duration::from_secs(180);
@@ -154,6 +154,20 @@ pub fn cancel_sync() {
 }
 
 async fn run_raw_timeout(dir: &str, args: &[&str], limit: Duration) -> GResult<RawOut> {
+    run_timeout(dir, args, limit, None).await
+}
+
+/// Feeds `git check-ignore --stdin` without ever building a shell command.
+async fn run_raw_input(dir: &str, args: &[&str], input: &[u8]) -> GResult<RawOut> {
+    run_timeout(dir, args, CMD_TIMEOUT, Some(input.to_vec())).await
+}
+
+async fn run_timeout(
+    dir: &str,
+    args: &[&str],
+    limit: Duration,
+    input: Option<Vec<u8>>,
+) -> GResult<RawOut> {
     let mut cmd = Command::new("git");
     cmd.arg("-C")
         .arg(dir)
@@ -162,7 +176,11 @@ async fn run_raw_timeout(dir: &str, args: &[&str], limit: Duration) -> GResult<R
         .env("GIT_PAGER", "cat")
         .env("GIT_OPTIONAL_LOCKS", "0")
         .env("LC_ALL", "C")
-        .stdin(Stdio::null())
+        .stdin(if input.is_some() {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
 
@@ -173,6 +191,15 @@ async fn run_raw_timeout(dir: &str, args: &[&str], limit: Duration) -> GResult<R
         Err(e) => return Err(GitError::Failed(format!("could not spawn git: {e}"))),
         Ok(child) => child,
     };
+
+    if let Some(data) = input {
+        if let Some(mut stdin) = child.stdin.take() {
+            // Dropping stdin closes the pipe so git sees EOF.
+            tokio::spawn(async move {
+                let _ = stdin.write_all(&data).await;
+            });
+        }
+    }
 
     // Read both pipes concurrently: waiting first would deadlock on large output.
     let mut stdout_pipe = child
@@ -1290,7 +1317,8 @@ pub async fn discard(root: &str, paths: &[String]) -> GResult<RepoState> {
 // ---------------------------------------------------------------------------
 
 /// Files above this size are shown read-only; the editor is not a hex viewer.
-const MAX_EDIT_BYTES: u64 = 1_000_000;
+const MAX_EDIT_BYTES: u64 = 2_000_000;
+/// A folder with more entries is cut off, but the UI is told the real total.
 const MAX_DIR_ENTRIES: usize = 2000;
 
 #[derive(Serialize, Clone, Debug)]
@@ -1300,6 +1328,14 @@ pub struct DirEntry {
     pub path: String,
     pub is_dir: bool,
     pub size: u64,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct DirListing {
+    pub entries: Vec<DirEntry>,
+    pub total: usize,
+    pub truncated: bool,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -1357,7 +1393,64 @@ fn refuse_symlink(full: &Path, rel: &str) -> GResult<()> {
     Ok(())
 }
 
-pub fn list_dir(root: &str, path: Option<&str>) -> GResult<Vec<DirEntry>> {
+/// The first path segment below `rel` for a repository-relative `path`.
+fn immediate_child(rel: &str, path: &str) -> Option<String> {
+    let rest = if rel.is_empty() {
+        path
+    } else {
+        path.strip_prefix(&format!("{rel}/"))?
+    };
+    let first = rest.split('/').next()?;
+    if first.is_empty() {
+        return None;
+    }
+    Some(if rel.is_empty() {
+        first.to_string()
+    } else {
+        format!("{rel}/{first}")
+    })
+}
+
+/// Child paths that `.gitignore` (and friends) hide. Tracked files always win:
+/// a force-added file is never hidden just because a pattern matches it.
+async fn ignored_children(root: &str, rel: &str, entries: &[DirEntry]) -> GResult<HashSet<String>> {
+    let mut ignored = HashSet::new();
+    if entries.is_empty() {
+        return Ok(ignored);
+    }
+
+    let mut input = Vec::new();
+    for entry in entries {
+        input.extend_from_slice(entry.path.as_bytes());
+        input.push(0);
+    }
+    let out = run_raw_input(root, &["check-ignore", "-z", "--stdin"], &input).await?;
+    // Exit code 1 simply means "nothing is ignored".
+    if out.code != 0 && out.code != 1 {
+        return Err(GitError::Failed(format!(
+            "git check-ignore failed: {}",
+            out.stderr.trim()
+        )));
+    }
+    for path in out.stdout.split('\0').filter(|p| !p.is_empty()) {
+        ignored.insert(path.to_string());
+    }
+    if ignored.is_empty() {
+        return Ok(ignored);
+    }
+
+    // A tracked path inside an ignored folder must keep that folder visible.
+    let spec = if rel.is_empty() { "." } else { rel };
+    let tracked = run_raw(root, &["ls-files", "-z", "--cached", "--", spec]).await?;
+    for path in tracked.stdout.split('\0').filter(|p| !p.is_empty()) {
+        if let Some(child) = immediate_child(rel, path) {
+            ignored.remove(&child);
+        }
+    }
+    Ok(ignored)
+}
+
+pub async fn list_dir(root: &str, path: Option<&str>, show_ignored: bool) -> GResult<DirListing> {
     let rel = path.unwrap_or("").trim_matches('/').to_string();
     let full = if rel.is_empty() {
         PathBuf::from(root)
@@ -1376,7 +1469,7 @@ pub fn list_dir(root: &str, path: Option<&str>) -> GResult<Vec<DirEntry>> {
         .map_err(|e| GitError::Message(format!("cannot read {rel}: {e}")))?;
     for entry in dir.flatten() {
         let name = entry.file_name().to_string_lossy().to_string();
-        if name == ".git" {
+        if name.eq_ignore_ascii_case(".git") {
             continue;
         }
         let Ok(file_type) = entry.file_type() else {
@@ -1387,22 +1480,37 @@ pub fn list_dir(root: &str, path: Option<&str>) -> GResult<Vec<DirEntry>> {
         } else {
             format!("{rel}/{name}")
         };
+        let size = if file_type.is_dir() {
+            0
+        } else {
+            entry.metadata().map(|m| m.len()).unwrap_or(0)
+        };
         entries.push(DirEntry {
             name,
             path: child,
             is_dir: file_type.is_dir(),
-            size: entry.metadata().map(|m| m.len()).unwrap_or(0),
+            size,
         });
-        if entries.len() >= MAX_DIR_ENTRIES {
-            break;
-        }
     }
+
+    if !show_ignored {
+        let hidden = ignored_children(root, &rel, &entries).await?;
+        entries.retain(|entry| !hidden.contains(&entry.path));
+    }
+
     entries.sort_by(|a, b| {
         b.is_dir
             .cmp(&a.is_dir)
             .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
     });
-    Ok(entries)
+    let total = entries.len();
+    let truncated = total > MAX_DIR_ENTRIES;
+    entries.truncate(MAX_DIR_ENTRIES);
+    Ok(DirListing {
+        entries,
+        total,
+        truncated,
+    })
 }
 
 pub fn read_file(root: &str, path: &str) -> GResult<FileText> {
@@ -2866,10 +2974,31 @@ mod tests {
         assert!(!text.binary);
         assert!(!text.truncated);
 
-        let top = list_dir(&root, None).unwrap();
-        assert!(top.iter().any(|e| e.name == "src" && e.is_dir));
-        let inner = list_dir(&root, Some("src")).unwrap();
-        assert!(inner.iter().any(|e| e.name == "app.js" && !e.is_dir));
+        let top = list_dir(&root, None, false).await.unwrap();
+        assert!(top.entries.iter().any(|e| e.name == "src" && e.is_dir));
+        assert!(!top.truncated);
+        assert_eq!(top.total, top.entries.len());
+        let inner = list_dir(&root, Some("src"), false).await.unwrap();
+        assert!(inner
+            .entries
+            .iter()
+            .any(|e| e.name == "app.js" && !e.is_dir));
+
+        // Ignored paths are hidden by default and shown on request.
+        fs::write(dir.path().join(".gitignore"), "logs/\nignored.txt\n").unwrap();
+        fs::write(dir.path().join("kept.txt"), "x\n").unwrap();
+        fs::write(dir.path().join("ignored.txt"), "x\n").unwrap();
+        create_dir(&root, "logs").await.unwrap();
+        fs::write(dir.path().join("logs").join("a.txt"), "x\n").unwrap();
+
+        let hidden = list_dir(&root, None, false).await.unwrap();
+        assert!(hidden.entries.iter().any(|e| e.name == "kept.txt"));
+        assert!(!hidden.entries.iter().any(|e| e.name == "ignored.txt"));
+        assert!(!hidden.entries.iter().any(|e| e.name == "logs"));
+
+        let all = list_dir(&root, None, true).await.unwrap();
+        assert!(all.entries.iter().any(|e| e.name == "ignored.txt"));
+        assert!(all.entries.iter().any(|e| e.name == "logs" && e.is_dir));
 
         create_dir(&root, "docs").await.unwrap();
         rename_path(&root, "src/app.js", "docs/app.js")

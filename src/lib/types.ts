@@ -41,6 +41,12 @@ export interface DirEntry {
   size: number;
 }
 
+export interface DirListing {
+  entries: DirEntry[];
+  total: number;
+  truncated: boolean;
+}
+
 export interface FileText {
   path: string;
   text: string;

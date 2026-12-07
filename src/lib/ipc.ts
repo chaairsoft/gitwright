@@ -13,7 +13,7 @@ import type {
   CommitResult,
   CompareResult,
   DiffPayload,
-  DirEntry,
+  DirListing,
   FileText,
   GhStatus,
   MergeStrategy,
@@ -57,8 +57,8 @@ export const api = {
   listRecent: () => call<Settings>("get_settings"),
   fileDiff: (repo: string, file: string, staged: boolean) =>
     call<DiffPayload>("file_diff", { repo, file, staged }),
-  listDir: (repo: string, path: string | null) =>
-    call<DirEntry[]>("list_dir", { repo, path }),
+  listDir: (repo: string, path: string | null, showIgnored: boolean) =>
+    call<DirListing>("list_dir", { repo, path, showIgnored }),
   readFile: (repo: string, path: string) =>
     call<FileText>("read_file", { repo, path }),
   writeFile: (repo: string, path: string, text: string) =>
