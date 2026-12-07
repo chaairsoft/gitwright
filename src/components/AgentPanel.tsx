@@ -102,11 +102,12 @@ function stepText(
 function PlanCard({ msg }: { msg: Extract<AgentMessage, { role: "plan" }> }) {
   const runPlan = useStore((s) => s.runPlan);
   const { t } = useI18n();
-  const protectedBranch = useStore((s) => s.state?.summary.protectedBranch ?? false);
+  const onProtectedBranch = useStore((s) => s.state?.summary.protectedBranch ?? false);
+  const protectMain = useStore((s) => s.settings?.protectMain ?? true);
   const [allowProtected, setAllowProtected] = useState(false);
 
   const touchesProtected =
-    protectedBranch && msg.plan.steps.some((s) => s.kind === "commit");
+    onProtectedBranch && protectMain && msg.plan.steps.some((s) => s.kind === "commit");
   const running = msg.status === "running";
   const finished = msg.status === "done" || msg.status === "failed";
 

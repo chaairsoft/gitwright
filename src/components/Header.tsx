@@ -26,6 +26,7 @@ function HeaderBase() {
   const state = useStore((s) => s.state);
   const busy = useStore((s) => s.busy);
   const refresh = useStore((s) => s.refresh);
+  const protectMain = useStore((s) => s.settings?.protectMain ?? true);
   const push = useStore((s) => s.push);
   const pull = useStore((s) => s.pull);
   const fetchRemote = useStore((s) => s.fetchRemote);
@@ -82,7 +83,9 @@ function HeaderBase() {
         <GitBranch className="size-2.5" />
         {summary.branch}
       </Badge>
-      {summary.protectedBranch ? <Badge variant="warning">{t("header.protected")}</Badge> : null}
+      {summary.protectedBranch && protectMain ? (
+        <Badge variant="warning">{t("header.protected")}</Badge>
+      ) : null}
       {summary.detached ? <Badge variant="destructive">{t("header.detached")}</Badge> : null}
 
       {summary.upstream ? (

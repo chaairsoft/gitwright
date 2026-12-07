@@ -386,13 +386,16 @@ export const useStore = create<Store>((set, get) => {
         toast("info", tr("toast.needMessage"));
         return;
       }
+      // Turning the setting off removes the guard entirely, not just its UI.
+      const guarding = get().settings?.protectMain ?? true;
+      const override = overrideProtected || !guarding;
       await guard(tr("busy.committing"), async () => {
         try {
           const result = await api.commit(
             state.summary.root,
             message,
             amend,
-            overrideProtected,
+            override,
           );
           set({
             state: result.state,
@@ -406,7 +409,7 @@ export const useStore = create<Store>((set, get) => {
         } catch (err) {
           // Match the stable code, not the sentence: the message is translated
           // before it reaches this point, so the English literal never matches.
-          if (errorCode(err) === "protected" && !overrideProtected) {
+          if (guarding && !override && errorCode(err) === "protected") {
             set({ protectedPrompt: true });
           } else {
             throw err;
@@ -732,11 +735,14 @@ export const useStore = create<Store>((set, get) => {
         ),
       }));
 
+      // With the guard disabled there is nothing to ask for: let the plan write.
+      const allow =
+        allowProtected || !(store.settings?.protectMain ?? true);
       try {
         const result = await api.executePlan(
           state.summary.root,
           msg.plan.steps,
-          allowProtected,
+          allow,
         );
         set((s) => ({
           agent: s.agent.map((m) =>

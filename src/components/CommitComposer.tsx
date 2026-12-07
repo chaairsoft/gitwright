@@ -26,6 +26,7 @@ function CommitComposerBase() {
   const generate = useStore((s) => s.generateMessage);
   const commit = useStore((s) => s.commit);
   const stagePaths = useStore((s) => s.stagePaths);
+  const protectMain = useStore((s) => s.settings?.protectMain ?? true);
   const [stageAllPrompt, setStageAllPrompt] = useState(false);
   const { t } = useI18n();
   const composerHeight = usePrefs((s) => s.composerHeight);
@@ -107,7 +108,7 @@ function CommitComposerBase() {
       >
         <span className="h-px w-12 rounded bg-border transition-colors group-hover:bg-primary/60" />
       </div>
-      {state.summary.protectedBranch ? (
+      {state.summary.protectedBranch && protectMain ? (
         <div className="mb-2 flex items-center gap-1.5 rounded-md border border-warning/25 bg-warning/10 px-2 py-1 text-[10.5px] text-warning">
           <ShieldAlert className="size-3" />
           {t("composer.protected", { branch: state.summary.branch })}
