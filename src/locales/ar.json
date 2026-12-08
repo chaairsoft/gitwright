@@ -698,5 +698,7 @@
   "conflictModal.fileIncoming": "الكل لصالح الوارد",
   "conflictModal.chooseAll": "اختر طرفًا لكل تعارض.",
   "pulls.mergedLocallyPush": "دُمج محليًا — ادفع {branch} لتحديث طلب السحب.",
-  "pulls.headDiverged": "فرعك المحلي {head} وorigin/{head} متشعّبان. اسحب أو أعد الضبط ثم حاول مجددًا."
+  "pulls.headDiverged": "فرعك المحلي {head} وorigin/{head} متشعّبان. اسحب أو أعد الضبط ثم حاول مجددًا.",
+  "history.unpushed": "لم يُدفع إلى البعيد بعد",
+  "history.unpushedShort": "غير مدفوع"
 }

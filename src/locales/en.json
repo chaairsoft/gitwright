@@ -698,5 +698,7 @@
   "conflictModal.fileIncoming": "All incoming",
   "conflictModal.chooseAll": "Choose a side for every conflict.",
   "pulls.mergedLocallyPush": "Merged locally — push {branch} to update the pull request.",
-  "pulls.headDiverged": "Local {head} and origin/{head} have diverged. Pull or reset it, then try again."
+  "pulls.headDiverged": "Local {head} and origin/{head} have diverged. Pull or reset it, then try again.",
+  "history.unpushed": "Not pushed to the remote yet",
+  "history.unpushedShort": "unpushed"
 }

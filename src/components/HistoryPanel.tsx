@@ -1,5 +1,5 @@
 import { useState, memo } from "react";
-import { History, Loader2, Search, X } from "lucide-react";
+import { ArrowUp, History, Loader2, Search, X } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useI18n } from "@/lib/i18n";
 import { usePrefs } from "@/lib/prefs";
@@ -125,6 +125,15 @@ function HistoryPanelBase() {
               </span>
             </p>
           </div>
+          {commit.ahead ? (
+            <span
+              className="flex shrink-0 items-center gap-0.5 rounded bg-primary/10 px-1 text-[9px] uppercase tracking-wide text-primary"
+              title={t("history.unpushed")}
+            >
+              <ArrowUp className="size-2.5" />
+              {t("history.unpushedShort")}
+            </span>
+          ) : null}
           <span className="shrink-0 rounded border border-border px-1 font-mono text-[10px] text-muted-foreground">
             {commit.shortId}
           </span>

@@ -105,6 +105,8 @@ pub struct CommitInfo {
     pub summary: String,
     pub author: String,
     pub time: u64,
+    /// Not reachable from the upstream branch yet.
+    pub ahead: bool,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -787,6 +789,7 @@ async fn read_commits(root: &str) -> GResult<Vec<CommitInfo>> {
                 summary,
                 author,
                 time,
+                ahead: false,
             })
         })
         .collect())
@@ -802,12 +805,21 @@ pub async fn state(root: &str) -> GResult<RepoState> {
     let summary = summary?;
     let branches = branches?;
     let remote_branches = read_remote_branches(root, &summary.remotes, &branches).await?;
+    let mut commits = commits?;
+    if summary.upstream.is_some() {
+        if let Ok(out) = run_ok(root, &["rev-list", "@{upstream}..HEAD"]).await {
+            let ahead: HashSet<&str> = out.lines().filter(|line| !line.is_empty()).collect();
+            for commit in &mut commits {
+                commit.ahead = ahead.contains(commit.id.as_str());
+            }
+        }
+    }
     Ok(RepoState {
         summary,
         files: files?,
         branches,
         remote_branches,
-        commits: commits?,
+        commits,
     })
 }
 
@@ -2264,6 +2276,7 @@ pub async fn compare(root: &str, base: &str, head: &str) -> GResult<CompareResul
                 author: f.next()?.to_string(),
                 time: f.next().and_then(|t| t.parse().ok()).unwrap_or(0),
                 summary: f.next().unwrap_or("").to_string(),
+                ahead: false,
             })
         })
         .collect();
@@ -2332,6 +2345,7 @@ pub async fn file_history(root: &str, path: &str, limit: usize) -> GResult<Vec<C
                 author: f.next()?.to_string(),
                 time: f.next().and_then(|t| t.parse().ok()).unwrap_or(0),
                 summary: f.next().unwrap_or("").to_string(),
+                ahead: false,
             })
         })
         .collect())
@@ -2373,6 +2387,7 @@ pub async fn search_commits(root: &str, query: &str, limit: usize) -> GResult<Ve
                 author: f.next()?.to_string(),
                 time: f.next().and_then(|t| t.parse().ok()).unwrap_or(0),
                 summary: f.next().unwrap_or("").to_string(),
+                ahead: false,
             })
         })
         .collect())

@@ -85,6 +85,8 @@ export interface CommitInfo {
   summary: string;
   author: string;
   time: number;
+  /** Not reachable from the upstream branch yet. */
+  ahead: boolean;
 }
 
 export interface RepoState {
