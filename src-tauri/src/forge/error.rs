@@ -4,6 +4,8 @@
 //! one of these variants so the interface can show one actionable sentence.
 use thiserror::Error;
 
+use crate::errors::ApiError;
+
 #[derive(Debug, Error)]
 pub enum ForgeError {
     #[error("authentication is required")]
@@ -40,5 +42,22 @@ impl ForgeError {
             Self::Git(_) => "git",
             Self::Message(_) => "message",
         }
+    }
+}
+
+impl From<ForgeError> for ApiError {
+    fn from(error: ForgeError) -> Self {
+        let detail = error.to_string();
+        let code = match &error {
+            ForgeError::Unauthorized => "forgeAuth",
+            ForgeError::Forbidden(_) => "forgeForbidden",
+            ForgeError::NotFound(_) => "forgeNotFound",
+            ForgeError::Conflict(_) => "conflict",
+            ForgeError::RateLimited { .. } => "forgeRateLimit",
+            ForgeError::Unsupported => "forgeUnsupported",
+            ForgeError::Network(_) => "network",
+            ForgeError::Git(_) | ForgeError::Message(_) => "unknown",
+        };
+        ApiError::new(code, detail)
     }
 }

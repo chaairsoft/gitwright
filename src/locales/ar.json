@@ -813,5 +813,13 @@
   "settings.hosts.createToken": "إنشاء توكن",
   "settings.hosts.tokenSaved": "حُفظ التوكن.",
   "settings.hosts.tokenCleared": "أُزيل التوكن.",
-  "settings.hosts.soon": "دعم هذا المزوّد لاحقًا."
+  "settings.hosts.soon": "دعم هذا المزوّد لاحقًا.",
+  "settings.hosts.connectedAs": "متصل باسم @{login}.",
+  "settings.hosts.verify": "تحقق",
+  "error.forgeAuth": "رفض المضيف التوكن. تحقق من صلاحيته ومن النطاق المطلوب.",
+  "error.forgeForbidden": "لا يملك التوكن صلاحية لهذا الإجراء.",
+  "error.forgeNotFound": "لم يجد المضيف هذا المورد. تحقق من صلاحيات التوكن.",
+  "error.forgeRateLimit": "بلغت حدّ المعدّل للمضيف. انتظر دقائق ثم أعد المحاولة.",
+  "error.forgeUnsupported": "هذا المزوّد غير مدعوم بعد.",
+  "error.forgeHost": "اسم المضيف غير صالح."
 }

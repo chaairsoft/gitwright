@@ -813,5 +813,13 @@
   "settings.hosts.createToken": "Create token",
   "settings.hosts.tokenSaved": "Token saved.",
   "settings.hosts.tokenCleared": "Token removed.",
-  "settings.hosts.soon": "Provider support comes later."
+  "settings.hosts.soon": "Provider support comes later.",
+  "settings.hosts.connectedAs": "Connected as @{login}.",
+  "settings.hosts.verify": "Verify",
+  "error.forgeAuth": "The host rejected the token. Check that it is valid and has the required scope.",
+  "error.forgeForbidden": "The token does not have permission for this action.",
+  "error.forgeNotFound": "The host could not find that resource. Check the token's access.",
+  "error.forgeRateLimit": "The host rate limit was reached. Wait a few minutes, then retry.",
+  "error.forgeUnsupported": "This provider is not supported yet.",
+  "error.forgeHost": "The host name is not valid."
 }

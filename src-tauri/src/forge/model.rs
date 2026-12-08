@@ -110,6 +110,18 @@ pub struct HostOverride {
     pub kind: ForgeKind,
 }
 
+/// The account a token belongs to, as the host reports it.
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ForgeAccount {
+    pub host: String,
+    pub kind: ForgeKind,
+    pub login: String,
+    pub name: Option<String>,
+    pub url: Option<String>,
+    pub avatar_url: Option<String>,
+}
+
 /// One remote of the open repository, ready for the interface.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]

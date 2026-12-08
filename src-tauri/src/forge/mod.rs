@@ -6,12 +6,15 @@ pub mod error;
 pub mod host;
 pub mod model;
 pub mod registry;
+pub mod service;
 pub mod tokens;
 
 use crate::git;
 
 pub use error::ForgeError;
-pub use model::{ForgeKind, HostOverride, HostProfile, RemoteHost, RepoId, Transport};
+pub use model::{
+    ForgeAccount, ForgeKind, HostOverride, HostProfile, RemoteHost, RepoId, Transport,
+};
 
 /// Lists the open repository's remotes with the host they point at. Display
 /// URLs are stripped of credentials before they leave Rust.

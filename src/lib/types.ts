@@ -294,6 +294,15 @@ export type ForgeKind =
 
 export type ForgeTransport = "https" | "http" | "ssh" | "git" | "other";
 
+export interface ForgeAccount {
+  host: string;
+  kind: ForgeKind;
+  login: string;
+  name: string | null;
+  url: string | null;
+  avatarUrl: string | null;
+}
+
 export interface RemoteHost {
   remote: string;
   /** Credentials are stripped in Rust before this reaches the interface. */

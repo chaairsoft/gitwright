@@ -1020,6 +1020,38 @@ fn clear_forge_token(app: AppHandle, host: String) -> Result<forge::tokens::Toke
     forge::tokens::clear(&app, &host).map_err(e)
 }
 
+/// Validates a token against the provider without storing it.
+#[tauri::command]
+async fn forge_test_token(
+    host: String,
+    kind: forge::ForgeKind,
+    token: String,
+) -> Result<forge::ForgeAccount, ApiError> {
+    let host = forge::host::normalize_host(&host)
+        .ok_or_else(|| ApiError::new("forgeHost", "invalid host name"))?;
+    let profile = forge::HostProfile::for_host(&host, kind);
+    forge::service::viewer(&profile, &token)
+        .await
+        .map_err(ApiError::from)
+}
+
+/// Reads the account behind the token already stored for a host.
+#[tauri::command]
+async fn forge_verify(
+    app: AppHandle,
+    host: String,
+    kind: forge::ForgeKind,
+) -> Result<forge::ForgeAccount, ApiError> {
+    let host = forge::host::normalize_host(&host)
+        .ok_or_else(|| ApiError::new("forgeHost", "invalid host name"))?;
+    let token = forge::tokens::read(&app, &host)
+        .ok_or_else(|| ApiError::new("forgeAuth", "no token is stored for this host"))?;
+    let profile = forge::HostProfile::for_host(&host, kind);
+    forge::service::viewer(&profile, &token)
+        .await
+        .map_err(ApiError::from)
+}
+
 /// Classifies one host by hand: GitHub Enterprise, self-hosted GitLab or Gitea.
 #[tauri::command]
 fn set_forge_host(app: AppHandle, host: String, kind: forge::ForgeKind) -> Result<(), ApiError> {
@@ -1320,6 +1352,8 @@ pub fn run() {
             clear_forge_host,
             set_forge_token,
             clear_forge_token,
+            forge_test_token,
+            forge_verify,
             git_identity,
             set_git_identity,
             git_auth_info,

@@ -375,11 +375,14 @@ function SettingsDialogBase({
     if (!host.host || !tokenValue.trim()) return;
     setTokenSaving(true);
     try {
-      await api.setForgeToken(host.host, tokenValue.trim());
+      const token = tokenValue.trim();
+      // Validate before storing, so a wrong token is never persisted.
+      const account = await api.forgeTestToken(host.host, host.kind, token);
+      await api.setForgeToken(host.host, token);
       setTokenHost(null);
       setTokenValue("");
       loadHosts();
-      toast("success", t("settings.hosts.tokenSaved"));
+      toast("success", t("settings.hosts.connectedAs", { login: account.login }));
     } catch (err) {
       toast("error", errorText(err));
     } finally {
@@ -393,6 +396,16 @@ function SettingsDialogBase({
       await api.clearForgeToken(host.host);
       loadHosts();
       toast("success", t("settings.hosts.tokenCleared"));
+    } catch (err) {
+      toast("error", errorText(err));
+    }
+  };
+
+  const verifyHostToken = async (host: RemoteHost) => {
+    if (!host.host) return;
+    try {
+      const account = await api.forgeVerify(host.host, host.kind);
+      toast("success", t("settings.hosts.connectedAs", { login: account.login }));
     } catch (err) {
       toast("error", errorText(err));
     }
@@ -1110,6 +1123,14 @@ function SettingsDialogBase({
                                         variant="ghost"
                                         size="sm"
                                         className="ms-auto h-5 px-1 text-[9.5px]"
+                                        onClick={() => void verifyHostToken(host)}
+                                      >
+                                        {t("settings.hosts.verify")}
+                                      </Button>
+                                      <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        className="h-5 px-1 text-[9.5px]"
                                         onClick={() => void clearHostToken(host)}
                                       >
                                         {t("settings.hosts.signOut")}
