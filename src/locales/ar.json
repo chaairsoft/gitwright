@@ -703,5 +703,9 @@
   "history.unpushedShort": "غير مدفوع",
   "pulls.draftWarn": "طلب السحب هذا مسودة. اجعله جاهزًا للمراجعة قبل الدمج.",
   "pulls.markedReady": "طلب السحب #{number} أصبح جاهزًا للمراجعة.",
-  "error.prDraft": "طلب السحب ما زال مسودة. اجعله جاهزًا للمراجعة ثم ادمجه."
+  "error.prDraft": "طلب السحب ما زال مسودة. اجعله جاهزًا للمراجعة ثم ادمجه.",
+  "error.pushRejected": "المستودع البعيد فيه commits أحدث. اجلبها وادمجها قبل الدفع.",
+  "pushRejected.title": "رُفض الدفع",
+  "pushRejected.body": "المستودع البعيد فيه commits ليست عندك. يمكن لـGitwright جلبها ودمجها في {branch} ثم الدفع مجددًا.",
+  "pushRejected.integrate": "جلب ودمج ثم دفع"
 }

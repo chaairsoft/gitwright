@@ -703,5 +703,9 @@
   "history.unpushedShort": "unpushed",
   "pulls.draftWarn": "This pull request is a draft. Mark it ready for review before merging.",
   "pulls.markedReady": "Pull request #{number} is ready for review.",
-  "error.prDraft": "This pull request is still a draft. Mark it ready for review, then merge."
+  "error.prDraft": "This pull request is still a draft. Mark it ready for review, then merge.",
+  "error.pushRejected": "The remote has newer commits. Fetch and merge them before pushing.",
+  "pushRejected.title": "Push rejected",
+  "pushRejected.body": "The remote has commits that you don't have yet. Gitwright can fetch them, merge them into {branch}, and push again.",
+  "pushRejected.integrate": "Fetch, merge, and push"
 }

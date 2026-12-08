@@ -109,6 +109,9 @@ fn classify(text: &str) -> &'static str {
     if has("rate limit") || has("abuse detection") {
         return "rateLimit";
     }
+    if has("fetch first") || has("non-fast-forward") || has("updates were rejected") {
+        return "pushRejected";
+    }
     if has("not installed or not on path") || has("gh: command not found") {
         return "ghMissing";
     }

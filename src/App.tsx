@@ -22,6 +22,7 @@ import {
   MessageSquare,
   PanelRight,
   ShieldAlert,
+  Upload,
   Wrench,
 } from "lucide-react";
 import { useStore, type TabKey } from "@/lib/store";
@@ -77,6 +78,9 @@ export default function App() {
   const initPrompt = useStore((s) => s.initPrompt);
   const initRepo = useStore((s) => s.initRepo);
   const dismissInit = useStore((s) => s.dismissInit);
+  const pushRejected = useStore((s) => s.pushRejected);
+  const dismissPushRejected = useStore((s) => s.dismissPushRejected);
+  const integrateAndPush = useStore((s) => s.integrateAndPush);
   const commit = useStore((s) => s.commit);
   const busy = useStore((s) => s.busy);
 
@@ -400,6 +404,36 @@ export default function App() {
             >
               <GitBranch className="size-3.5" />
               {t("app.protected.confirm", { branch: state?.summary.branch ?? "" })}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={pushRejected}
+        onOpenChange={(open) => !open && dismissPushRejected()}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Upload className="size-4" />
+              {t("pushRejected.title")}
+            </DialogTitle>
+            <DialogDescription className="break-words">
+              {t("pushRejected.body", { branch: state?.summary.branch ?? "" })}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="ghost" onClick={dismissPushRejected}>
+              {t("common.cancel")}
+            </Button>
+            <Button
+              disabled={!!busy}
+              className="gap-1.5"
+              onClick={() => void integrateAndPush()}
+            >
+              <Upload className="size-3.5" />
+              {t("pushRejected.integrate")}
             </Button>
           </DialogFooter>
         </DialogContent>

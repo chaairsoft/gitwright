@@ -71,6 +71,10 @@ interface Store {
   busy: string | null;
   tab: TabKey;
   setTab: (tab: TabKey) => void;
+  /** A push was rejected because the remote has newer commits. */
+  pushRejected: boolean;
+  dismissPushRejected: () => void;
+  integrateAndPush: () => Promise<void>;
   /** Conflicted file open in the merge window, if any. */
   conflictPath: string | null;
   openConflict: (path: string) => void;
@@ -222,6 +226,7 @@ export const useStore = create<Store>((set, get) => {
     booted: false,
     busy: null,
     tab: "changes",
+    pushRejected: false,
     conflictPath: null,
     selected: null,
     diff: null,
@@ -267,6 +272,7 @@ export const useStore = create<Store>((set, get) => {
         stashes: [],
         initPrompt: null,
         conflictPath: null,
+        pushRejected: false,
       });
       try {
         const state = await api.openRepo(path);
@@ -337,6 +343,54 @@ export const useStore = create<Store>((set, get) => {
     setTab: (tab) => set({ tab }),
     openConflict: (conflictPath) => set({ conflictPath }),
     closeConflict: () => set({ conflictPath: null }),
+
+    dismissPushRejected: () => set({ pushRejected: false }),
+
+    integrateAndPush: async () => {
+      const initial = get().state;
+      if (!initial) return;
+      set({ pushRejected: false });
+      const root = initial.summary.root;
+      const remote = initial.summary.defaultRemote;
+      const branch = initial.summary.branch;
+
+      let fetched = false;
+      await guard(tr("busy.fetching"), async () => {
+        applyState(await api.fetch(root));
+        fetched = true;
+      });
+      if (!fetched) return;
+
+      let current = get().state;
+      if (!current) return;
+
+      // Only behind: a fast-forward is enough.
+      if (current.summary.ahead === 0 && current.summary.behind > 0) {
+        let pulled = false;
+        await guard(tr("busy.pulling"), async () => {
+          applyState(await api.pull(root));
+          pulled = true;
+        });
+        if (!pulled) return;
+        await get().push();
+        return;
+      }
+
+      // Diverged: merge the upstream branch, then push when it is clean.
+      const upstream =
+        current.summary.upstream ??
+        (current.remoteBranches.some(
+          (ref) => ref.remote === remote && ref.branch === branch,
+        )
+          ? `${remote}/${branch}`
+          : null);
+      if (!upstream) {
+        toast("error", tr("error.pushRejected"));
+        return;
+      }
+      const result = await get().mergeBranch(upstream, false, null, false);
+      if (result && result.conflicts === 0) await get().push();
+    },
 
     refresh: async () => {
       const state = get().state;
@@ -472,10 +526,16 @@ export const useStore = create<Store>((set, get) => {
         return;
       }
       await guard(tr("busy.pushing"), async () => {
-        applyState(
-          await api.push(state.summary.root, defaultRemote, branch, !upstream),
-        );
-        toast("success", tr("toast.pushed", { branch, remote: defaultRemote }));
+        try {
+          applyState(
+            await api.push(state.summary.root, defaultRemote, branch, !upstream),
+          );
+          toast("success", tr("toast.pushed", { branch, remote: defaultRemote }));
+        } catch (err) {
+          // A rejected push is a flow, not an error dump: offer to integrate.
+          if (errorCode(err) === "pushRejected") set({ pushRejected: true });
+          else throw err;
+        }
       });
     },
 
