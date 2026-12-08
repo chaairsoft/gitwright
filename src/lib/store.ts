@@ -9,6 +9,7 @@ import type {
   MergeStrategy,
   Plan,
   PrSpec,
+  PublishSpec,
   PullRequest,
   PullsFilter,
   ReleaseSpec,
@@ -105,6 +106,7 @@ interface Store {
   renameBranch: (from: string, to: string) => Promise<boolean>;
   deleteRemoteBranch: (remote: string, branch: string) => Promise<void>;
   pushTag: (tag: string) => Promise<void>;
+  publishRepo: (spec: PublishSpec) => Promise<boolean>;
   deleteBranch: (name: string) => Promise<void>;
   writeFile: (path: string, text: string) => Promise<boolean>;
   createDir: (path: string) => Promise<boolean>;
@@ -506,6 +508,19 @@ export const useStore = create<Store>((set, get) => {
         applyState(await api.deleteRemoteBranch(state.summary.root, remote, branch));
         toast("success", tr("toast.remoteBranchDeleted", { name: branch }));
       });
+    },
+
+    publishRepo: async (spec) => {
+      const state = get().state;
+      if (!state) return false;
+      let ok = false;
+      await guard(tr("busy.publishing"), async () => {
+        const result = await api.publishRepo(state.summary.root, spec);
+        applyState(result.state);
+        ok = true;
+        toast("success", tr("toast.published", { url: result.url }));
+      });
+      return ok;
     },
 
     pushTag: async (tag) => {

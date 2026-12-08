@@ -620,5 +620,21 @@
   "settings.pickColor": "اختر لونًا",
   "agent.stop": "إيقاف التوليد",
   "error.cancelled": "أُلغي.",
-  "header.cancel": "إيقاف"
+  "header.cancel": "إيقاف",
+  "header.openFolder": "فتح مجلد المستودع",
+  "header.publish": "نشر",
+  "publish.title": "النشر على GitHub",
+  "publish.body": "إنشاء مستودع على GitHub ودفع {branch} إليه.",
+  "publish.owner": "المالك",
+  "publish.currentAccount": "حسابك",
+  "publish.name": "اسم المستودع",
+  "publish.description": "الوصف (اختياري)",
+  "publish.private": "مستودع خاص",
+  "publish.privateHint": "لا يراه إلا أنت ومن تدعوه.",
+  "publish.publicHint": "يمكن لأي شخص على الإنترنت رؤيته.",
+  "publish.noCommits": "يحتاج GitHub إلى commit واحد على الأقل. اعمل commit أولًا.",
+  "publish.hasOrigin": "هذا المستودع لديه remote باسم origin. استخدم Push بدلًا من ذلك.",
+  "publish.submit": "إنشاء ودفع",
+  "busy.publishing": "جارٍ إنشاء مستودع GitHub…",
+  "toast.published": "نُشر {url}"
 }

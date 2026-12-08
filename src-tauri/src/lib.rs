@@ -19,7 +19,10 @@ use git::{
     BlameResult, CommitResult, CompareResult, DiffPayload, ReflogEntry, RemoteInfo, RepoState,
     StashEntry, TagInfo,
 };
-use remote::{GhStatus, MergeStrategy, PrDetails, PrRef, PrSpec, PullRequest, ReleaseSpec};
+use remote::{
+    GhStatus, MergeStrategy, PrDetails, PrRef, PrSpec, PublishResult, PublishSpec, PullRequest,
+    ReleaseSpec,
+};
 
 fn e(err: impl ToString) -> ApiError {
     ApiError::from_text(err.to_string())
@@ -620,6 +623,27 @@ async fn gh_status(repo: String) -> GhStatus {
 }
 
 #[tauri::command]
+async fn publish_owners(repo: String) -> Result<Vec<String>, ApiError> {
+    remote::owners(&repo).await.map_err(e)
+}
+
+#[tauri::command]
+async fn publish_repo(
+    app: AppHandle,
+    repo: String,
+    spec: PublishSpec,
+) -> Result<PublishResult, ApiError> {
+    let detail = serde_json::json!({
+        "repo": &repo,
+        "owner": &spec.owner,
+        "name": &spec.name,
+        "private": spec.private,
+    });
+    let res = remote::publish(&repo, spec).await.map_err(e);
+    audit(&app, "publish_repo", detail, res)
+}
+
+#[tauri::command]
 async fn list_prs(repo: String, state: String) -> Result<Vec<PullRequest>, ApiError> {
     remote::list_prs(&repo, &state).await.map_err(e)
 }
@@ -1090,6 +1114,8 @@ pub fn run() {
             commit_details,
             commit_file_diff,
             gh_status,
+            publish_owners,
+            publish_repo,
             list_prs,
             create_pr,
             merge_pr,

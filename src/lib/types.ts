@@ -41,6 +41,18 @@ export interface DirEntry {
   size: number;
 }
 
+export interface PublishSpec {
+  name: string;
+  owner: string;
+  description: string;
+  private: boolean;
+}
+
+export interface PublishResult {
+  url: string;
+  state: RepoState;
+}
+
 export interface DirListing {
   entries: DirEntry[];
   total: number;

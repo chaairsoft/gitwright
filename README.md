@@ -121,6 +121,7 @@ fully bilingual (English/Arabic with true RTL).
 | ✅ Remotes | Add, edit URL, remove, multiple remotes |
 | ✅ Files | Browse a `.gitignore`-aware tree, create/rename/delete files and folders, edit in a CodeMirror editor (syntax highlighting, search, ⌘S) |
 | ✅ Initialize | Create a repository in any folder, then open it |
+| ✅ Repository folder | Open the working copy in your file manager |
 | ✅ Undo | Undo the last commit via reflog, safely |
 
 ### Inspect
@@ -145,6 +146,7 @@ fully bilingual (English/Arabic with true RTL).
 | ✅ Merge | Merge / squash / rebase, optional branch deletion |
 | ✅ Auto-merge | Where the repository allows it |
 | ✅ Releases | Create a release with AI-drafted notes |
+| ✅ Publish | Create a public or private repository and push the branch |
 | ✅ Auth status | Detects the account, protocol and token scopes |
 
 ### Clone and remotes
@@ -236,7 +238,7 @@ These are deliberate or known gaps — not marketing omissions.
 
 ### Testing and security limits
 
-- **53 Rust tests and 15 frontend tests, but no E2E yet.** End-to-end coverage is still missing.
+- **55 Rust tests and 15 frontend tests, but no E2E yet.** End-to-end coverage is still missing.
 - Secret redaction before sending context to the model is **heuristic** (markers and
   patterns). Very short or unlabelled secrets can slip through.
 - The app inherits your Git identity: it can reach anything your credentials can. There are
@@ -519,7 +521,7 @@ reset from `Settings → Appearance`.
 ## Tests and CI
 
 ```bash
-cargo test --manifest-path src-tauri/Cargo.toml     # 53 tests
+cargo test --manifest-path src-tauri/Cargo.toml     # 55 tests
 npm test                                            # 15 frontend tests
 npm run build                                       # typecheck + bundle
 npm test                                            # Vitest

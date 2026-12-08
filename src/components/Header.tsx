@@ -1,10 +1,12 @@
-import { memo } from "react";
+import { memo, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
   CloudDownload,
   ExternalLink,
+  FolderOpen,
   GitBranch,
+  CloudUpload,
   Loader2,
   Moon,
   PanelLeft,
@@ -13,7 +15,7 @@ import {
   Sun,
   Upload,
 } from "lucide-react";
-import { openUrl } from "@tauri-apps/plugin-opener";
+import { openPath, openUrl } from "@tauri-apps/plugin-opener";
 import { useStore } from "@/lib/store";
 import { useI18n } from "@/lib/i18n";
 import { usePrefs } from "@/lib/prefs";
@@ -21,6 +23,7 @@ import { repoWebUrl } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tip } from "@/components/ui/tooltip";
+import { PublishDialog } from "@/components/PublishDialog";
 
 function HeaderBase() {
   const state = useStore((s) => s.state);
@@ -33,6 +36,7 @@ function HeaderBase() {
   const cancelGit = useStore((s) => s.cancelGit);
   const toast = useStore((s) => s.toast);
   const { t } = useI18n();
+  const [publishOpen, setPublishOpen] = useState(false);
   const cancelable =
     busy === t("busy.fetching") ||
     busy === t("busy.pulling") ||
@@ -78,6 +82,20 @@ function HeaderBase() {
       <span className="truncate text-[13px] font-semibold tracking-tight">
         {summary.name}
       </span>
+      <Tip label={t("header.openFolder")}>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="text-muted-foreground"
+          onClick={() =>
+            void openPath(summary.root).catch((err) =>
+              toast("error", String(err)),
+            )
+          }
+        >
+          <FolderOpen className="size-3.5" />
+        </Button>
+      </Tip>
       <span className="text-muted-foreground/30">/</span>
       <Badge variant="primary" className="gap-1 font-mono">
         <GitBranch className="size-2.5" />
@@ -180,16 +198,30 @@ function HeaderBase() {
           <ArrowDown className="size-3.5" />
           {t("header.pull")}
         </Button>
-        <Button
-          size="sm"
-          className="gap-1.5"
-          onClick={push}
-          disabled={!!busy || summary.remotes.length === 0}
-        >
-          <Upload className="size-3.5" />
-          {t("header.push")}
-        </Button>
+        {summary.remotes.length === 0 ? (
+          <Button
+            size="sm"
+            className="gap-1.5"
+            onClick={() => setPublishOpen(true)}
+            disabled={!!busy}
+          >
+            <CloudUpload className="size-3.5" />
+            {t("header.publish")}
+          </Button>
+        ) : (
+          <Button
+            size="sm"
+            className="gap-1.5"
+            onClick={push}
+            disabled={!!busy || summary.remotes.length === 0}
+          >
+            <Upload className="size-3.5" />
+            {t("header.push")}
+          </Button>
+        )}
       </div>
+
+      <PublishDialog open={publishOpen} onOpenChange={setPublishOpen} />
     </header>
   );
 }

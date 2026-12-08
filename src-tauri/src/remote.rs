@@ -42,6 +42,26 @@ pub struct PrRef {
     pub number: Option<u64>,
 }
 
+#[derive(Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct PublishSpec {
+    pub name: String,
+    /// Empty means the authenticated account.
+    #[serde(default)]
+    pub owner: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub private: bool,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct PublishResult {
+    pub url: String,
+    pub state: git::RepoState,
+}
+
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct PullRequest {
@@ -119,6 +139,168 @@ async fn run_gh(repo: &str, args: &[String]) -> Result<String, String> {
     }
 
     Ok(stdout)
+}
+
+fn repo_name_error(name: &str) -> Option<String> {
+    if name.is_empty() || name.len() > 100 {
+        return Some("Repository names must be 1-100 characters.".into());
+    }
+    if name.starts_with('.') || name.starts_with('-') || name.ends_with('.') {
+        return Some("A repository name cannot start with '.' or '-' or end with '.'.".into());
+    }
+    if !name
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+    {
+        return Some("Use letters, numbers, '-', '_' and '.' only.".into());
+    }
+    None
+}
+
+fn owner_error(owner: &str) -> Option<String> {
+    if owner.is_empty() || owner.len() > 39 {
+        return Some("Owner names must be 1-39 characters.".into());
+    }
+    if !owner.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+        return Some("Owner names use letters, numbers and '-' only.".into());
+    }
+    if owner.starts_with('-') || owner.ends_with('-') {
+        return Some("An owner name cannot start or end with '-'.".into());
+    }
+    None
+}
+
+/// Creates a GitHub repository from an existing local one and pushes the
+/// current branch. Refuses before touching the network when the repository is
+/// not ready, so a failed attempt cannot leave a half-linked remote behind.
+pub async fn publish(repo: &str, spec: PublishSpec) -> Result<PublishResult, String> {
+    let name = spec.name.trim().to_string();
+    if let Some(error) = repo_name_error(&name) {
+        return Err(error);
+    }
+    let description = spec.description.trim();
+    if description.chars().count() > 350 {
+        return Err("Keep the description under 350 characters.".into());
+    }
+
+    let before = git::state(repo).await.map_err(|e| e.to_string())?;
+    if before.summary.detached {
+        return Err("Check out a branch before publishing.".into());
+    }
+    if !before.summary.has_commits {
+        return Err("Commit something before publishing: GitHub needs at least one commit.".into());
+    }
+    if before
+        .summary
+        .remotes
+        .iter()
+        .any(|remote| remote == "origin")
+    {
+        return Err(
+            "This repository already has an `origin` remote. Use Push, or remove it in Repo → Remotes first."
+                .into(),
+        );
+    }
+
+    let login = run_gh(
+        repo,
+        &["api".into(), "user".into(), "--jq".into(), ".login".into()],
+    )
+    .await?
+    .trim()
+    .to_string();
+    let owner = {
+        let requested = spec.owner.trim();
+        if requested.is_empty() {
+            login.clone()
+        } else {
+            requested.to_string()
+        }
+    };
+    if let Some(error) = owner_error(&owner) {
+        return Err(error);
+    }
+
+    let target = if owner == login {
+        name.clone()
+    } else {
+        format!("{owner}/{name}")
+    };
+
+    let mut args: Vec<String> = vec![
+        "repo".into(),
+        "create".into(),
+        target.clone(),
+        if spec.private {
+            "--private".into()
+        } else {
+            "--public".into()
+        },
+        "--source=.".into(),
+        "--remote=origin".into(),
+    ];
+    if !description.is_empty() {
+        args.push(format!("--description={description}"));
+    }
+    run_gh(repo, &args).await?;
+
+    // Push through git rather than `gh --push`: it keeps the existing timeout
+    // and cancellation path, and a failed push leaves a retryable repository
+    // with origin configured instead of a half-finished gh run.
+    git::push(repo, "origin", &before.summary.branch, true)
+        .await
+        .map_err(|e| e.to_string())?;
+
+    let url = run_gh(
+        repo,
+        &[
+            "repo".into(),
+            "view".into(),
+            target,
+            "--json".into(),
+            "url".into(),
+            "--jq".into(),
+            ".url".into(),
+        ],
+    )
+    .await
+    .map(|out| out.trim().to_string())
+    .unwrap_or_else(|_| format!("https://github.com/{owner}/{name}"));
+
+    let state = git::state(repo).await.map_err(|e| e.to_string())?;
+    Ok(PublishResult { url, state })
+}
+
+/// Accounts the user can publish under: themselves, then their organizations.
+pub async fn owners(repo: &str) -> Result<Vec<String>, String> {
+    let login = run_gh(
+        repo,
+        &["api".into(), "user".into(), "--jq".into(), ".login".into()],
+    )
+    .await?
+    .trim()
+    .to_string();
+
+    let mut owners = vec![login];
+    if let Ok(out) = run_gh(
+        repo,
+        &[
+            "api".into(),
+            "user/orgs".into(),
+            "--jq".into(),
+            ".[].login".into(),
+        ],
+    )
+    .await
+    {
+        for line in out.lines() {
+            let name = line.trim();
+            if !name.is_empty() && !owners.iter().any(|owner| owner == name) {
+                owners.push(name.to_string());
+            }
+        }
+    }
+    Ok(owners)
 }
 
 pub async fn status(repo: &str) -> GhStatus {
@@ -814,6 +996,74 @@ mod tests {
         assert_eq!(d.reviews[0].author, "omar");
         assert_eq!(d.commits[0].short_oid, "abcdef1");
         assert_eq!(d.files[0].path, "src/login.ts");
+    }
+
+    #[test]
+    fn publish_names_are_validated_before_any_network_call() {
+        assert!(repo_name_error("my-repo").is_none());
+        assert!(repo_name_error("My.Repo_2").is_none());
+        assert!(repo_name_error("").is_some());
+        assert!(repo_name_error("bad name").is_some());
+        assert!(repo_name_error("-leading").is_some());
+        assert!(repo_name_error("trailing.").is_some());
+
+        assert!(owner_error("chaairsoft").is_none());
+        assert!(owner_error("my-org").is_none());
+        assert!(owner_error("").is_some());
+        assert!(owner_error("bad_owner").is_some());
+        assert!(owner_error("-org").is_some());
+    }
+
+    async fn sh(dir: &std::path::Path, args: &[&str]) {
+        let out = tokio::process::Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args(args)
+            .env("GIT_AUTHOR_NAME", "Test")
+            .env("GIT_AUTHOR_EMAIL", "test@example.com")
+            .env("GIT_COMMITTER_NAME", "Test")
+            .env("GIT_COMMITTER_EMAIL", "test@example.com")
+            .output()
+            .await
+            .expect("run git");
+        assert!(
+            out.status.success(),
+            "git {args:?} failed: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+
+    fn publish_spec() -> PublishSpec {
+        PublishSpec {
+            name: "demo".into(),
+            owner: String::new(),
+            description: String::new(),
+            private: true,
+        }
+    }
+
+    #[tokio::test]
+    async fn publish_refuses_unready_repositories_before_calling_gh() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().to_str().unwrap();
+        sh(dir.path(), &["init", "-q", "-b", "main"]).await;
+
+        let err = publish(root, publish_spec()).await.unwrap_err();
+        assert!(err.contains("Commit something"), "unexpected: {err}");
+
+        sh(dir.path(), &["config", "user.name", "Test"]).await;
+        sh(dir.path(), &["config", "user.email", "test@example.com"]).await;
+        std::fs::write(dir.path().join("a.txt"), "one\n").unwrap();
+        sh(dir.path(), &["add", "."]).await;
+        sh(dir.path(), &["commit", "-q", "-m", "feat: first"]).await;
+        sh(
+            dir.path(),
+            &["remote", "add", "origin", "https://example.invalid/x.git"],
+        )
+        .await;
+
+        let err = publish(root, publish_spec()).await.unwrap_err();
+        assert!(err.contains("origin"), "unexpected: {err}");
     }
 
     #[test]

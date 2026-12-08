@@ -26,6 +26,8 @@ import type {
   RemoteBranch,
   ReviewVerdict,
   RemoteInfo,
+  PublishResult,
+  PublishSpec,
   TagInfo,
   PrRef,
   PrSpec,
@@ -53,6 +55,9 @@ export const api = {
   cancelClone: () => call<void>("cancel_clone"),
   remoteBranches: (url: string) =>
     call<RemoteBranch[]>("remote_branches", { url }),
+  publishOwners: (repo: string) => call<string[]>("publish_owners", { repo }),
+  publishRepo: (repo: string, spec: PublishSpec) =>
+    call<PublishResult>("publish_repo", { repo, spec }),
   refresh: (repo: string) => call<RepoState>("refresh", { repo }),
   listRecent: () => call<Settings>("get_settings"),
   fileDiff: (repo: string, file: string, staged: boolean) =>

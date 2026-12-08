@@ -620,5 +620,21 @@
   "settings.pickColor": "Pick a color",
   "agent.stop": "Stop generating",
   "error.cancelled": "Cancelled.",
-  "header.cancel": "Stop"
+  "header.cancel": "Stop",
+  "header.openFolder": "Open repository folder",
+  "header.publish": "Publish",
+  "publish.title": "Publish to GitHub",
+  "publish.body": "Create a GitHub repository and push {branch} to it.",
+  "publish.owner": "Owner",
+  "publish.currentAccount": "Your account",
+  "publish.name": "Repository name",
+  "publish.description": "Description (optional)",
+  "publish.private": "Private repository",
+  "publish.privateHint": "Only you and the people you invite can see it.",
+  "publish.publicHint": "Anyone on the internet can see it.",
+  "publish.noCommits": "GitHub needs at least one commit. Commit something first.",
+  "publish.hasOrigin": "This repository already has an origin remote. Use Push instead.",
+  "publish.submit": "Create and push",
+  "busy.publishing": "Creating the GitHub repository…",
+  "toast.published": "Published {url}"
 }
