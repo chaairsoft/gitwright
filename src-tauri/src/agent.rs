@@ -374,9 +374,9 @@ pub async fn execute(
                             .await
                             .map_err(|error| error.to_string())
                         }
-                        _ => github::cli::create_pull_request(root, spec).await,
+                        _ => Err("A GitHub token is required to open a pull request.".to_string()),
                     },
-                    None => github::cli::create_pull_request(root, spec).await,
+                    None => Err("A GitHub token is required to open a pull request.".to_string()),
                 };
                 match created {
                     Ok(pr) => {

@@ -80,7 +80,7 @@ Every feature of Gitwright with its current status. For the user-facing overview
 | Fork-aware PR creation and checkout | 💤 | M |
 | GitHub Enterprise and SSO-aware error handling | 💤 | M |
 | GitLab merge requests, approvals and pipelines | 💤 | L |
-| GitHub REST/GraphQL without `gh` (reviews, drafts, auto-merge, releases) | 🚧 | L |
+| GitHub REST/GraphQL without `gh` (reviews, drafts, auto-merge, releases) | ✅ | — |
 | Bitbucket, Gitea and Azure DevOps providers | 💤 | L |
 
 ## Diffs and inspection
@@ -115,7 +115,7 @@ Every feature of Gitwright with its current status. For the user-facing overview
 | Accessibility modes (high contrast, colour-blind, `forced-colors`), theme import/export | 🚧 | M |
 | Font size/density and a live preview in Appearance | 🚧 | S |
 | List virtualization and remote-branch pagination for very large repositories | 🚧 | M |
-| System check with git/gh detection, per-platform install commands and a gh warning banner | ✅ | — |
+| System check with Git and optional gh detection, per-platform install commands | ✅ | — |
 | Git identity editor (name, email) with a missing-identity banner | ✅ | — |
 | Single-instance guard so two windows cannot share a repository | 🚧 | S |
 | Multi-repository tabs and detached diff windows | 💤 | L |
@@ -135,7 +135,7 @@ Every feature of Gitwright with its current status. For the user-facing overview
 | Log levels and an exportable diagnostics bundle | 🚧 | S |
 | Stronger secret redaction (entropy detection, file denylist) | 🚧 | M |
 | Windows runtime testing (CRLF, long paths, `git.exe`) and a manual macOS pass | 🚧 | M |
-| `gh` retry/backoff and one network timeout policy | 🚧 | S |
+| GitHub request retry/backoff and one network timeout policy | 🚧 | S |
 | Pin Node and Rust toolchains; add CHANGELOG, SECURITY and issue/PR templates | 🚧 | S |
 | Publish v0.1.0 and make the repository public so the updater can serve it | 🚧 | S |
 | Code signing and notarization (Authenticode, Apple) | 💤 | M |

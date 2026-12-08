@@ -1,11 +1,11 @@
 //! GitHub integration. This is the only hosting provider implemented.
 pub mod account;
-pub mod cli;
 pub mod client;
 pub mod credentials;
 pub mod error;
 pub mod models;
 pub mod pull_requests;
+pub mod releases;
 pub mod remote;
 pub mod repositories;
 pub mod token;
@@ -79,6 +79,21 @@ pub async fn remotes(app: &AppHandle, root: &str) -> Result<Vec<GitHubRemote>, G
             host: parsed.host,
             owner: parsed.owner,
             repo: parsed.repo,
+            has_token: status.has_token,
+            token_storage: status.storage,
+        });
+    }
+
+    // A new repository has no remote yet, but publishing still needs a token.
+    // Expose the default host so Settings can manage it.
+    if !result.iter().any(|remote| remote.host == "github.com") {
+        let status = token::status(app, "github.com");
+        result.push(GitHubRemote {
+            remote: "github.com".into(),
+            url: "https://github.com".into(),
+            host: "github.com".into(),
+            owner: String::new(),
+            repo: String::new(),
             has_token: status.has_token,
             token_storage: status.storage,
         });

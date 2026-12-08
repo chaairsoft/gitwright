@@ -196,13 +196,6 @@ export interface PromptSuggestion {
   label: string;
 }
 
-export interface GhStatus {
-  installed: boolean;
-  authenticated: boolean;
-  version: string | null;
-  account: string | null;
-  message: string;
-}
 
 export interface PullRequest {
   number: number;
@@ -235,7 +228,11 @@ export interface PullRequestLink {
   number: number | null;
 }
 
-export interface ReleaseSpec {
+export interface ReleaseLink {
+  url: string;
+}
+
+export interface NewRelease {
   tag: string;
   title: string;
   notes: string;

@@ -67,9 +67,7 @@ export function PullRequestDetailsDialog({
   onChanged: () => void;
 }) {
   const state = useStore((s) => s.state);
-  const gh = useStore((s) => s.gh);
   const toast = useStore((s) => s.toast);
-  const ghReady = Boolean(gh?.authenticated);
   const { t } = useI18n();
 
   const [details, setDetails] = useState<PullRequestDetails | null>(null);
@@ -219,7 +217,7 @@ export function PullRequestDetailsDialog({
                   <Button variant="ghost" size="sm" onClick={() => setEditing(false)}>
                     {t("common.cancel")}
                   </Button>
-                  <Button size="sm" onClick={saveEdit} disabled={!!action || !ghReady}>
+                  <Button size="sm" onClick={saveEdit} disabled={!!action}>
                     {t("common.save")}
                   </Button>
                 </div>
@@ -315,7 +313,7 @@ export function PullRequestDetailsDialog({
                     size="xs"
                     variant="outline"
                     className="gap-1"
-                    disabled={!!action || !ghReady}
+                    disabled={!!action}
                     onClick={() => submitReview("approve")}
                   >
                     <ThumbsUp className="size-3" />
@@ -325,7 +323,7 @@ export function PullRequestDetailsDialog({
                     size="xs"
                     variant="outline"
                     className="gap-1 text-destructive"
-                    disabled={!!action || !body.trim() || !ghReady}
+                    disabled={!!action || !body.trim()}
                     onClick={() => submitReview("requestChanges")}
                   >
                     <AlertTriangle className="size-3" />
@@ -335,7 +333,7 @@ export function PullRequestDetailsDialog({
                     size="xs"
                     variant="ghost"
                     className="gap-1"
-                    disabled={!!action || !body.trim() || !ghReady}
+                    disabled={!!action || !body.trim()}
                     onClick={() => submitReview("comment")}
                   >
                     <MessageSquare className="size-3" />
@@ -351,18 +349,11 @@ export function PullRequestDetailsDialog({
               </section>
             ) : null}
 
-            {!ghReady ? (
-              <p className="text-[9.5px] leading-relaxed text-muted-foreground/70">
-                {t("prd.actionsNeedGh")}
-              </p>
-            ) : null}
-
             <DialogFooter className="flex-wrap">
               <Button
                 variant="ghost"
                 size="sm"
                 className="me-auto gap-1"
-                disabled={!ghReady}
                 onClick={() => setEditing((v) => !v)}
               >
                 <Pencil className="size-3" />
@@ -373,7 +364,7 @@ export function PullRequestDetailsDialog({
                   <Button
                     variant="outline"
                     size="sm"
-                    disabled={!!action || !ghReady}
+                    disabled={!!action}
                     onClick={() =>
                       repo &&
                       number &&
@@ -387,7 +378,7 @@ export function PullRequestDetailsDialog({
                   <Button
                     variant="destructive"
                     size="sm"
-                    disabled={!!action || !ghReady}
+                    disabled={!!action}
                     onClick={() =>
                       repo &&
                       number &&
@@ -403,7 +394,7 @@ export function PullRequestDetailsDialog({
               ) : (
                 <Button
                   size="sm"
-                  disabled={!!action || !ghReady}
+                  disabled={!!action}
                   onClick={() =>
                     repo &&
                     number &&

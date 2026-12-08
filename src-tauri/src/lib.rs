@@ -22,15 +22,30 @@ use git::{
     BlameResult, CommitResult, CompareResult, DiffPayload, ReflogEntry, RemoteInfo, RepoState,
     StashEntry, TagInfo,
 };
-use github::cli::{GhStatus, ReleaseSpec};
 use github::models::{
     GitHubAccount, GitHubHost, GitHubRemote, MergeStrategy, NewPullRequest, NewRepository,
     PublishResult, PullRequest, PullRequestDetails, PullRequestLink,
 };
+use github::models::{NewRelease, ReleaseLink};
 use github::token::GitHubTokenStatus;
 
 fn e(err: impl ToString) -> ApiError {
     ApiError::from_text(err.to_string())
+}
+
+/// The GitHub context and token required by API commands.
+async fn github_context(app: &AppHandle, repo: &str) -> Result<github::GitHubContext, ApiError> {
+    let context = github::context(app, repo)
+        .await
+        .map_err(ApiError::from)?
+        .ok_or_else(|| ApiError::new("githubNoRemote", "no GitHub remote is configured"))?;
+    if context.token.is_none() {
+        return Err(ApiError::new(
+            "githubNoToken",
+            "no token is stored for this host",
+        ));
+    }
+    Ok(context)
 }
 
 /// Records every write operation, successful or not, in the append-only log.
@@ -659,11 +674,6 @@ async fn execute_plan(
 // GitHub
 // ---------------------------------------------------------------------------
 
-#[tauri::command]
-async fn gh_status(repo: String) -> GhStatus {
-    github::cli::status(&repo).await
-}
-
 /// Accounts available for publishing: the user first, then organizations.
 #[tauri::command]
 async fn github_owners(app: AppHandle, host: String) -> Result<Vec<String>, ApiError> {
@@ -690,13 +700,9 @@ async fn publish_repository(
         "private": spec.private,
     });
     let host = GitHubHost::for_host(&host);
-    let res = if github::token::read(&app, &host.host).is_some() {
-        github::publish(&app, &repo, &host, spec)
-            .await
-            .map_err(ApiError::from)
-    } else {
-        github::cli::publish(&repo, spec).await.map_err(e)
-    };
+    let res = github::publish(&app, &repo, &host, spec)
+        .await
+        .map_err(ApiError::from);
     audit(&app, "publish_repository", detail, res)
 }
 
@@ -706,16 +712,15 @@ async fn list_pull_requests(
     repo: String,
     state: String,
 ) -> Result<Vec<PullRequest>, ApiError> {
-    if let Some(ctx) = github::context(&app, &repo).await.map_err(ApiError::from)? {
-        if let Some(token) = ctx.token.as_deref() {
-            return github::pull_requests::pull_requests(&ctx.host, token, &ctx.repo, &state)
-                .await
-                .map_err(ApiError::from);
-        }
-    }
-    github::cli::list_pull_requests(&repo, &state)
-        .await
-        .map_err(e)
+    let ctx = github_context(&app, &repo).await?;
+    github::pull_requests::pull_requests(
+        &ctx.host,
+        ctx.token.as_deref().unwrap_or_default(),
+        &ctx.repo,
+        &state,
+    )
+    .await
+    .map_err(ApiError::from)
 }
 
 #[tauri::command]
@@ -727,21 +732,15 @@ async fn create_pull_request(
     let detail = serde_json::json!({
         "repo": &repo, "title": &spec.title, "base": &spec.base, "head": &spec.head
     });
-    let res = match github::context(&app, &repo).await.map_err(ApiError::from)? {
-        Some(ctx) => match ctx.token.as_deref() {
-            Some(token) => {
-                github::pull_requests::create_pull_request(&ctx.host, token, &ctx.repo, spec)
-                    .await
-                    .map_err(ApiError::from)
-            }
-            None => github::cli::create_pull_request(&repo, spec)
-                .await
-                .map_err(e),
-        },
-        None => github::cli::create_pull_request(&repo, spec)
-            .await
-            .map_err(e),
-    };
+    let ctx = github_context(&app, &repo).await?;
+    let res = github::pull_requests::create_pull_request(
+        &ctx.host,
+        ctx.token.as_deref().unwrap_or_default(),
+        &ctx.repo,
+        spec,
+    )
+    .await
+    .map_err(ApiError::from);
     audit(&app, "create_pull_request", detail, res)
 }
 
@@ -756,26 +755,17 @@ async fn merge_pull_request(
     let detail = serde_json::json!({
         "repo": &repo, "number": number, "strategy": format!("{strategy:?}"), "deleteBranch": delete_branch
     });
-    let res = match github::context(&app, &repo).await.map_err(ApiError::from)? {
-        Some(ctx) => match ctx.token.as_deref() {
-            Some(token) => github::pull_requests::merge_pull_request(
-                &ctx.host,
-                token,
-                &ctx.repo,
-                number,
-                strategy,
-                delete_branch,
-            )
-            .await
-            .map_err(ApiError::from),
-            None => github::cli::merge_pull_request(&repo, number, strategy, delete_branch)
-                .await
-                .map_err(e),
-        },
-        None => github::cli::merge_pull_request(&repo, number, strategy, delete_branch)
-            .await
-            .map_err(e),
-    };
+    let ctx = github_context(&app, &repo).await?;
+    let res = github::pull_requests::merge_pull_request(
+        &ctx.host,
+        ctx.token.as_deref().unwrap_or_default(),
+        &ctx.repo,
+        number,
+        strategy,
+        delete_branch,
+    )
+    .await
+    .map_err(ApiError::from);
     audit(&app, "merge_pull_request", detail, res)
 }
 
@@ -783,10 +773,18 @@ async fn merge_pull_request(
 async fn create_release(
     app: AppHandle,
     repo: String,
-    spec: ReleaseSpec,
-) -> Result<PullRequestLink, ApiError> {
+    spec: NewRelease,
+) -> Result<ReleaseLink, ApiError> {
     let detail = serde_json::json!({ "repo": &repo, "tag": &spec.tag });
-    let res = github::cli::create_release(&repo, spec).await.map_err(e);
+    let ctx = github_context(&app, &repo).await?;
+    let res = github::releases::create(
+        &ctx.host,
+        ctx.token.as_deref().unwrap_or_default(),
+        &ctx.repo,
+        spec,
+    )
+    .await
+    .map_err(ApiError::from);
     audit(&app, "create_release", detail, res)
 }
 
@@ -796,18 +794,15 @@ async fn pull_request_details(
     repo: String,
     number: u64,
 ) -> Result<PullRequestDetails, ApiError> {
-    if let Some(ctx) = github::context(&app, &repo).await.map_err(ApiError::from)? {
-        if let Some(token) = ctx.token.as_deref() {
-            return github::pull_requests::pull_request_details(
-                &ctx.host, token, &ctx.repo, number,
-            )
-            .await
-            .map_err(ApiError::from);
-        }
-    }
-    github::cli::pull_request_details(&repo, number)
-        .await
-        .map_err(e)
+    let ctx = github_context(&app, &repo).await?;
+    github::pull_requests::pull_request_details(
+        &ctx.host,
+        ctx.token.as_deref().unwrap_or_default(),
+        &ctx.repo,
+        number,
+    )
+    .await
+    .map_err(ApiError::from)
 }
 
 #[tauri::command]
@@ -821,9 +816,17 @@ async fn review_pull_request(
     let detail = serde_json::json!({
         "repo": &repo, "number": number, "verdict": &verdict, "bodyBytes": body.len()
     });
-    let res = github::cli::review_pull_request(&repo, number, &verdict, &body)
-        .await
-        .map_err(e);
+    let ctx = github_context(&app, &repo).await?;
+    let res = github::pull_requests::review(
+        &ctx.host,
+        ctx.token.as_deref().unwrap_or_default(),
+        &ctx.repo,
+        number,
+        &verdict,
+        &body,
+    )
+    .await
+    .map_err(ApiError::from);
     audit(&app, "review_pull_request", detail, res)
 }
 
@@ -835,9 +838,16 @@ async fn set_pull_request_draft(
     draft: bool,
 ) -> Result<(), ApiError> {
     let detail = serde_json::json!({ "repo": &repo, "number": number, "draft": draft });
-    let res = github::cli::set_pull_request_draft(&repo, number, draft)
-        .await
-        .map_err(e);
+    let ctx = github_context(&app, &repo).await?;
+    let res = github::pull_requests::set_draft(
+        &ctx.host,
+        ctx.token.as_deref().unwrap_or_default(),
+        &ctx.repo,
+        number,
+        draft,
+    )
+    .await
+    .map_err(ApiError::from);
     audit(&app, "set_pull_request_draft", detail, res)
 }
 
@@ -849,9 +859,16 @@ async fn set_pull_request_state(
     action: String,
 ) -> Result<(), ApiError> {
     let detail = serde_json::json!({ "repo": &repo, "number": number, "action": &action });
-    let res = github::cli::set_pull_request_state(&repo, number, &action)
-        .await
-        .map_err(e);
+    let ctx = github_context(&app, &repo).await?;
+    let res = github::pull_requests::set_state(
+        &ctx.host,
+        ctx.token.as_deref().unwrap_or_default(),
+        &ctx.repo,
+        number,
+        &action,
+    )
+    .await
+    .map_err(ApiError::from);
     audit(&app, "set_pull_request_state", detail, res)
 }
 
@@ -864,9 +881,17 @@ async fn edit_pull_request(
     body: Option<String>,
 ) -> Result<(), ApiError> {
     let detail = serde_json::json!({ "repo": &repo, "number": number });
-    let res = github::cli::edit_pull_request(&repo, number, title, body)
-        .await
-        .map_err(e);
+    let ctx = github_context(&app, &repo).await?;
+    let res = github::pull_requests::edit(
+        &ctx.host,
+        ctx.token.as_deref().unwrap_or_default(),
+        &ctx.repo,
+        number,
+        title,
+        body,
+    )
+    .await
+    .map_err(ApiError::from);
     audit(&app, "edit_pull_request", detail, res)
 }
 
@@ -883,10 +908,17 @@ async fn set_pull_request_auto_merge(
         "repo": &repo, "number": number, "strategy": format!("{strategy:?}"),
         "enabled": enabled, "deleteBranch": delete_branch
     });
-    let res =
-        github::cli::set_pull_request_auto_merge(&repo, number, strategy, enabled, delete_branch)
-            .await
-            .map_err(e);
+    let ctx = github_context(&app, &repo).await?;
+    let res = github::pull_requests::set_auto_merge(
+        &ctx.host,
+        ctx.token.as_deref().unwrap_or_default(),
+        &ctx.repo,
+        number,
+        strategy,
+        enabled,
+    )
+    .await
+    .map_err(ApiError::from);
     audit(&app, "set_pull_request_auto_merge", detail, res)
 }
 
@@ -1385,7 +1417,6 @@ pub fn run() {
             updater::download_update,
             updater::install_downloaded,
             updater::cancel_update,
-            gh_status,
             github_owners,
             publish_repository,
             list_pull_requests,

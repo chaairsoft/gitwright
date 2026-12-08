@@ -189,6 +189,27 @@ pub struct PullRequestLink {
     pub number: Option<u64>,
 }
 
+/// A release created from the UI.
+#[derive(Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct NewRelease {
+    pub tag: String,
+    pub title: String,
+    pub notes: String,
+    #[serde(default)]
+    pub draft: bool,
+    #[serde(default)]
+    pub prerelease: bool,
+    #[serde(default)]
+    pub target: Option<String>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct ReleaseLink {
+    pub url: String,
+}
+
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub enum MergeStrategy {

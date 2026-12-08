@@ -17,7 +17,6 @@ import type {
   DiffPayload,
   DirListing,
   FileText,
-  GhStatus,
   MergeStrategy,
   MergeOutcome,
   Plan,
@@ -26,6 +25,7 @@ import type {
   PullRequestDetails,
   PullRequestDraft,
   ReflogEntry,
+  ReleaseLink,
   RemoteBranch,
   GitHubRemote,
   ReviewVerdict,
@@ -37,7 +37,7 @@ import type {
   NewPullRequest,
   PullRequest,
   PullsFilter,
-  ReleaseSpec,
+  NewRelease,
   RepoState,
   Settings,
   StashEntry,
@@ -145,7 +145,6 @@ export const api = {
   clearRecentRepos: () => call<Settings>("clear_recent_repos"),
   testLlm: (baseUrl: string, model: string, apiKey: string) =>
     call<string>("test_llm", { baseUrl, model, apiKey }),
-  ghStatus: (repo: string) => call<GhStatus>("gh_status", { repo }),
   listPullRequests: (repo: string, state: PullsFilter) =>
     call<PullRequest[]>("list_pull_requests", { repo, state }),
   createPullRequest: (repo: string, spec: NewPullRequest) =>
@@ -156,8 +155,8 @@ export const api = {
     strategy: MergeStrategy,
     deleteBranch: boolean,
   ) => call<void>("merge_pull_request", { repo, number, strategy, deleteBranch }),
-  createRelease: (repo: string, spec: ReleaseSpec) =>
-    call<PullRequestLink>("create_release", { repo, spec }),
+  createRelease: (repo: string, spec: NewRelease) =>
+    call<ReleaseLink>("create_release", { repo, spec }),
   fetch: (repo: string) => call<RepoState>("fetch", { repo }),
   discard: (repo: string, paths: string[]) =>
     call<RepoState>("discard", { repo, paths }),

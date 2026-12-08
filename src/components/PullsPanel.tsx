@@ -7,7 +7,6 @@ import {
   Loader2,
   RefreshCw,
   Rocket,
-  Terminal,
 } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useStore } from "@/lib/store";
@@ -169,7 +168,7 @@ function MergeDialog({
   );
   const busy = useStore((s) => s.busy);
   const state = useStore((s) => s.state);
-  const gh = useStore((s) => s.gh);
+  const pullsError = useStore((s) => s.pullsError);
   const toast = useStore((s) => s.toast);
   const [strategy, setStrategy] = useState<MergeStrategy>("squash");
   const [deleteBranch, setDeleteBranch] = useState(true);
@@ -267,7 +266,6 @@ function MergeDialog({
             <Switch
               checked={auto}
               onCheckedChange={setAuto}
-              disabled={!gh?.authenticated}
             />
           </label>
 
@@ -279,7 +277,7 @@ function MergeDialog({
               <Button
                 size="xs"
                 variant="outline"
-                disabled={marking || !!busy || !gh?.authenticated}
+                disabled={marking || !!busy}
                 onClick={() => void markReady()}
               >
                 {marking ? t("common.loading") : t("prd.markReady")}
@@ -352,7 +350,7 @@ function MergeDialog({
 
 function PullsPanelBase() {
   const state = useStore((s) => s.state);
-  const gh = useStore((s) => s.gh);
+  const pullsError = useStore((s) => s.pullsError);
   const pulls = useStore((s) => s.pulls);
   const loading = useStore((s) => s.pullsLoading);
   const filter = useStore((s) => s.pullsFilter);
@@ -374,7 +372,6 @@ function PullsPanelBase() {
 
   if (!state) return null;
 
-  const blocked = gh && (!gh.installed || !gh.authenticated);
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -414,7 +411,7 @@ function PullsPanelBase() {
             size="sm"
             className="gap-1.5"
             onClick={() => setReleaseOpen(true)}
-            disabled={!!busy || !!blocked || !gh?.authenticated}
+            disabled={!!busy}
           >
             <Rocket className="size-3.5" />
             {t("pulls.release")}
@@ -423,7 +420,7 @@ function PullsPanelBase() {
             size="sm"
             className="gap-1.5"
             onClick={() => setCreateOpen(true)}
-            disabled={!!busy || !!blocked}
+            disabled={!!busy}
           >
             <GitPullRequest className="size-3.5" />
             {t("pulls.new")}
@@ -432,21 +429,17 @@ function PullsPanelBase() {
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
-        {blocked ? (
+        {pullsError ? (
           <div className="mx-auto mt-6 max-w-md rounded-lg border border-warning/25 bg-warning/[0.07] p-4">
             <p className="flex items-center gap-2 text-[12px] font-medium text-warning">
               <AlertTriangle className="size-3.5" />
-              {gh?.installed ? t("pulls.ghUnauth") : t("pulls.ghMissing")}
+              {t("pulls.githubRequired")}
             </p>
             <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
-              {gh?.message}
+              {pullsError}
             </p>
-            <div className="mt-2.5 flex items-center gap-1.5 rounded border border-border bg-background/60 px-2 py-1.5 font-mono text-[11px] text-foreground/80">
-              <Terminal className="size-3 shrink-0 text-muted-foreground" />
-              {gh?.installed ? "gh auth login" : t("pulls.ghInstall")}
-            </div>
             <p className="mt-2 text-[10.5px] leading-relaxed text-muted-foreground/70">
-              {t("pulls.ghHint")}
+              {t("pulls.tokenHint")}
             </p>
           </div>
         ) : loading && pulls.length === 0 ? (
@@ -479,13 +472,6 @@ function PullsPanelBase() {
           </div>
         )}
       </div>
-
-      {gh?.authenticated ? (
-        <div className="border-t border-border px-3 py-2 text-[10px] text-muted-foreground/60">
-          {gh.version ?? "gh"}{" "}
-          {gh.account ? `· ${t("pulls.signedIn", { account: gh.account })}` : null}
-        </div>
-      ) : null}
 
       <CreatePullRequestDialog open={createOpen} onOpenChange={setCreateOpen} />
       <ReleaseDialog open={releaseOpen} onOpenChange={setReleaseOpen} />

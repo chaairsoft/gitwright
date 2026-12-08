@@ -85,7 +85,7 @@ Gitwright takes a third path:
 2. The model returns a **plan** made of typed steps (`commit`, `push`, `openPullRequest`…),
    never free-form commands.
 3. You review, edit or reject each step.
-4. Rust re-validates the plan and runs real `git`/`gh` through argv.
+4. Rust re-validates the plan and runs real `git` or a validated GitHub request.
 
 It is desktop-native (Tauri 2), offline-friendly for everything except the model call, and
 fully bilingual (English/Arabic with true RTL).
@@ -138,7 +138,7 @@ fully bilingual (English/Arabic with true RTL).
 | ✅ History search | By message, author or path |
 | ✅ Reflog | Recent HEAD movements in-app |
 
-### GitHub (through `gh`)
+### GitHub
 
 | | |
 |---|---|
@@ -180,8 +180,8 @@ fully bilingual (English/Arabic with true RTL).
 |---|---|
 | ✅ API key storage | OS keychain (Secret Service / Keychain / Credential Manager), `0600` file fallback |
 | ✅ Audit log | Append-only JSONL for every write operation, viewable in-app, 0600, rotated at 2 MB |
-| ✅ Git status | Effective HTTPS helper, SSH agent, gh account/scopes and a live `ls-remote` test |
-| ✅ System check | Git and gh versions, the package manager and the exact install command for this OS |
+| ✅ Git status | Effective HTTPS helper, SSH agent, optional gh account/scopes and a live `ls-remote` test |
+| ✅ System check | Git and optional gh versions, the package manager and the Git install command for this OS |
 | ✅ Git identity | Name and email globally or per repository; a banner warns before a commit can fail |
 | ✅ About tab | Version, author, license, links, one-click diagnostics and the update check |
 | ✅ Recent repositories | Remove one entry or clear the list; removing the open repository (or the last entry) returns to the start screen. Repositories on disk are untouched |
@@ -210,14 +210,13 @@ These are deliberate or known gaps — not marketing omissions.
 
 ### GitHub
 
-- **GitHub only for now.** Repository, publish, pull requests and checks use the GitHub API with a
-  token. GitLab, Bitbucket, Gitea and Azure DevOps are not implemented yet; GitLab is the next
-  provider after GitHub reaches parity. Reviews, drafts, auto-merge and releases still use `gh`
-  during the migration.
+- **GitHub only for now.** Repository, publish, pull requests, reviews, drafts, auto-merge and
+  releases use the GitHub API with a token stored in the OS keychain. GitLab, Bitbucket, Gitea and
+  Azure DevOps are not implemented yet; GitLab is the next provider after GitHub parity.
 - **No PR diffs or inline comments** inside the app; use GitHub for full review. CI results
   are shown but cannot be re-run yet.
-- **Rate limits, SSO and scope errors** are surfaced as raw `gh` messages, without retry or
-  backoff.
+- **Rate limits, SSO and scope errors** come from the GitHub API as actionable messages; retries
+  and backoff are not automatic yet.
 
 ### Platform
 
@@ -243,7 +242,7 @@ These are deliberate or known gaps — not marketing omissions.
 
 ### Testing and security limits
 
-- **90 Rust tests and 18 frontend tests, but no E2E yet.** End-to-end coverage is still missing; the
+- **82 Rust tests and 18 frontend tests, but no E2E yet.** End-to-end coverage is still missing; the
   manual release checklist is in [TESTING.md](TESTING.md).
 - Secret redaction before sending context to the model is **heuristic** (markers and
   patterns). Very short or unlabelled secrets can slip through.
@@ -262,15 +261,16 @@ What is shipped, what comes next, what is later and what is out of scope lives i
 | | |
 |---|---|
 | Git | 2.23 or newer (2.30+ recommended) |
-| `gh` | Optional; required for PRs and releases |
+| `gh` | Optional; Gitwright no longer needs it for GitHub features |
 | Node.js | 22.22+ |
 | Rust | 1.82+ (stable toolchain) |
 | Linux libs | `libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `patchelf` |
 | macOS | 10.15+ |
 | Windows | WebView2 (installed by the installer if missing) |
 
-Gitwright checks both tools on launch and in **Settings → About → System check**, and shows
-the install command for the package manager it finds (apt, dnf, pacman, zypper, winget, brew).
+Gitwright checks Git (and the optional `gh` helper) on launch and in
+**Settings → About → System check**, and shows the Git install command for the package manager
+it finds (apt, dnf, pacman, zypper, winget, brew).
 
 The model is any OpenAI-compatible endpoint:
 
@@ -359,7 +359,7 @@ header while an update waits, and **Settings → About → Check now** runs the 
 ## Architecture
 
 ```
-React (WebView)  ──invoke──▶  Rust commands  ──argv──▶  git / gh
+React (WebView)  ──invoke──▶  Rust commands  ──argv/HTTP──▶  git / GitHub API
    │                              │
    │                              ├── reqwest (rustls) ──▶ LLM API
    └── no direct network          └── JSON + keychain (settings, audit)
@@ -370,7 +370,7 @@ React (WebView)  ──invoke──▶  Rust commands  ──argv──▶  git 
 | `src-tauri/src/git.rs` | All Git operations. argv only, no shell, path/ref validation |
 | `src-tauri/src/agent.rs` | Step schema, planner, executor, commit/PR/release prompts |
 | `src-tauri/src/llm.rs` | OpenAI-compatible client and output cleanup |
-| `src-tauri/src/remote.rs` | `gh` commands: PRs, reviews, merges, releases, auth state |
+| `src-tauri/src/github/` | GitHub API client, tokens, repositories, pull requests, releases |
 | `src-tauri/src/auth.rs` | Detects how git authenticates; read-only `ls-remote` test |
 | `src-tauri/src/settings.rs` | Settings, keychain with `0600` fallback |
 | `src-tauri/src/audit.rs` | Append-only JSONL audit trail |
@@ -388,7 +388,7 @@ does in the terminal.
 
 ## Security model
 
-1. **No shell.** Every call is `Command::new("git").args([...])` or `gh`; never `sh -c`.
+1. **No shell.** Every call is `Command::new("git").args([...])` or a typed HTTP request; never `sh -c`.
 2. **Closed schema.** The model picks from a fixed set of actions; no field carries a command.
 3. **Human approval.** Nothing runs before *Run plan*.
 4. **Double validation.** `execute_plan` re-validates each step in Rust; the UI is untrusted.
@@ -444,7 +444,7 @@ reset from `Settings → Appearance`.
 ## Tests and CI
 
 ```bash
-cargo test --manifest-path src-tauri/Cargo.toml     # 90 tests
+cargo test --manifest-path src-tauri/Cargo.toml     # 82 tests
 npm test                                            # 18 frontend tests
 npm run build                                       # typecheck + bundle
 npm test                                            # Vitest
@@ -478,4 +478,4 @@ Open an issue before large features so the design can be discussed first.
 
 Built by [Mouhssine Ech-Chaair (ChaairSoft)](https://github.com/chaairsoft).
 
-Gitwright drives your existing `git` and `gh`; it is not affiliated with GitHub.
+Gitwright drives your existing `git` and the GitHub API; it is not affiliated with GitHub.

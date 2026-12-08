@@ -90,3 +90,34 @@ pub(crate) async fn get_json<T: DeserializeOwned>(
         .await
         .map_err(|error| GitHubError::Message(format!("could not read the response: {error}")))
 }
+
+/// Runs a GraphQL mutation/query and surfaces GitHub's `errors` array.
+pub(crate) async fn graphql(
+    url: &str,
+    token: &str,
+    query: &str,
+    variables: serde_json::Value,
+) -> Result<serde_json::Value, GitHubError> {
+    let client = client()?;
+    let body = serde_json::json!({ "query": query, "variables": variables });
+    let response = request(&client, reqwest::Method::POST, url.to_string(), token)
+        .json(&body)
+        .send()
+        .await
+        .map_err(|error| GitHubError::Network(error.to_string()))?;
+    let response = ensure_success(response).await?;
+    let value: serde_json::Value = response
+        .json()
+        .await
+        .map_err(|error| GitHubError::Message(format!("could not read the response: {error}")))?;
+    if let Some(errors) = value.get("errors").and_then(|errors| errors.as_array()) {
+        if let Some(message) = errors
+            .first()
+            .and_then(|error| error.get("message"))
+            .and_then(|message| message.as_str())
+        {
+            return Err(GitHubError::Message(message.to_string()));
+        }
+    }
+    Ok(value)
+}

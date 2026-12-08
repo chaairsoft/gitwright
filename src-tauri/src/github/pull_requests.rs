@@ -481,6 +481,181 @@ pub async fn merge_pull_request(
     Ok(())
 }
 
+#[derive(Deserialize)]
+struct RawNodeId {
+    #[serde(default)]
+    node_id: String,
+}
+
+async fn node_id(
+    host: &GitHubHost,
+    token: &str,
+    repo: &GitHubRepo,
+    number: u64,
+) -> Result<String, GitHubError> {
+    let client = client::client()?;
+    let found: RawNodeId = client::get_json(
+        &client,
+        format!("{}/pulls/{number}", repo_base(host, repo)),
+        token,
+    )
+    .await?;
+    if found.node_id.is_empty() {
+        return Err(GitHubError::Message(
+            "GitHub did not return the pull request node id".into(),
+        ));
+    }
+    Ok(found.node_id)
+}
+
+/// Submit an approving, requesting-changes or comment review.
+pub async fn review(
+    host: &GitHubHost,
+    token: &str,
+    repo: &GitHubRepo,
+    number: u64,
+    verdict: &str,
+    body: &str,
+) -> Result<(), GitHubError> {
+    let event = match verdict {
+        "approve" => "APPROVE",
+        "requestChanges" => "REQUEST_CHANGES",
+        _ => "COMMENT",
+    };
+    let client = client::client()?;
+    let response = client::request(
+        &client,
+        reqwest::Method::POST,
+        format!("{}/pulls/{number}/reviews", repo_base(host, repo)),
+        token,
+    )
+    .json(&serde_json::json!({ "body": body, "event": event }))
+    .send()
+    .await
+    .map_err(|error| GitHubError::Network(error.to_string()))?;
+    client::ensure_success(response).await?;
+    Ok(())
+}
+
+/// Edit the title and/or body. `None` leaves a field untouched.
+pub async fn edit(
+    host: &GitHubHost,
+    token: &str,
+    repo: &GitHubRepo,
+    number: u64,
+    title: Option<String>,
+    body: Option<String>,
+) -> Result<(), GitHubError> {
+    let mut payload = serde_json::Map::new();
+    if let Some(title) = title.filter(|title| !title.trim().is_empty()) {
+        payload.insert("title".into(), serde_json::Value::String(title));
+    }
+    if let Some(body) = body {
+        payload.insert("body".into(), serde_json::Value::String(body));
+    }
+    if payload.is_empty() {
+        return Ok(());
+    }
+
+    let client = client::client()?;
+    let response = client::request(
+        &client,
+        reqwest::Method::PATCH,
+        format!("{}/pulls/{number}", repo_base(host, repo)),
+        token,
+    )
+    .json(&serde_json::Value::Object(payload))
+    .send()
+    .await
+    .map_err(|error| GitHubError::Network(error.to_string()))?;
+    client::ensure_success(response).await?;
+    Ok(())
+}
+
+/// Close or reopen a pull request.
+pub async fn set_state(
+    host: &GitHubHost,
+    token: &str,
+    repo: &GitHubRepo,
+    number: u64,
+    action: &str,
+) -> Result<(), GitHubError> {
+    let state = match action {
+        "close" => "closed",
+        "reopen" => "open",
+        _ => return Err(GitHubError::Message("invalid pull request action".into())),
+    };
+    let client = client::client()?;
+    let response = client::request(
+        &client,
+        reqwest::Method::PATCH,
+        format!("{}/pulls/{number}", repo_base(host, repo)),
+        token,
+    )
+    .json(&serde_json::json!({ "state": state }))
+    .send()
+    .await
+    .map_err(|error| GitHubError::Network(error.to_string()))?;
+    client::ensure_success(response).await?;
+    Ok(())
+}
+
+/// Mark a pull request ready for review, or convert it back to draft.
+pub async fn set_draft(
+    host: &GitHubHost,
+    token: &str,
+    repo: &GitHubRepo,
+    number: u64,
+    draft: bool,
+) -> Result<(), GitHubError> {
+    let graphql = host
+        .graphql_base
+        .as_deref()
+        .ok_or(GitHubError::Unsupported)?;
+    let id = node_id(host, token, repo, number).await?;
+    let query = if draft {
+        "mutation($id: ID!) { convertPullRequestToDraft(input: {pullRequestId: $id}) { pullRequest { isDraft } } }"
+    } else {
+        "mutation($id: ID!) { markPullRequestReadyForReview(input: {pullRequestId: $id}) { pullRequest { isDraft } } }"
+    };
+    client::graphql(graphql, token, query, serde_json::json!({ "id": id })).await?;
+    Ok(())
+}
+
+/// Enable or disable auto-merge. GitHub has no delete-branch option here.
+pub async fn set_auto_merge(
+    host: &GitHubHost,
+    token: &str,
+    repo: &GitHubRepo,
+    number: u64,
+    strategy: MergeStrategy,
+    enabled: bool,
+) -> Result<(), GitHubError> {
+    let graphql = host
+        .graphql_base
+        .as_deref()
+        .ok_or(GitHubError::Unsupported)?;
+    let id = node_id(host, token, repo, number).await?;
+    let (query, variables) = if enabled {
+        let method = match strategy {
+            MergeStrategy::Squash => "SQUASH",
+            MergeStrategy::Merge => "MERGE",
+            MergeStrategy::Rebase => "REBASE",
+        };
+        (
+            "mutation($id: ID!, $method: PullRequestMergeMethod!) { enablePullRequestAutoMerge(input: {pullRequestId: $id, mergeMethod: $method}) { pullRequest { autoMergeRequest { enabledAt } } } }",
+            serde_json::json!({ "id": id, "method": method }),
+        )
+    } else {
+        (
+            "mutation($id: ID!) { disablePullRequestAutoMerge(input: {pullRequestId: $id}) { pullRequest { autoMergeRequest { enabledAt } } } }",
+            serde_json::json!({ "id": id }),
+        )
+    };
+    client::graphql(graphql, token, query, variables).await?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -599,6 +774,61 @@ mod tests {
         assert!(request.starts_with("POST /repos/me/demo/pulls"));
         assert!(request.contains("\"head\":\"feat/x\""));
         assert!(request.contains("\"draft\":true"));
+    }
+
+    #[tokio::test]
+    async fn submits_a_review() {
+        let (base, request) = serve(200, "{}");
+
+        review(
+            &host(base),
+            "ghp_test",
+            &repo(),
+            7,
+            "requestChanges",
+            "please fix",
+        )
+        .await
+        .unwrap();
+
+        let request = request.recv().unwrap();
+        assert!(request.starts_with("POST /repos/me/demo/pulls/7/reviews"));
+        assert!(request.contains("\"event\":\"REQUEST_CHANGES\""));
+        assert!(request.contains("please fix"));
+    }
+
+    #[tokio::test]
+    async fn edits_a_pull_request() {
+        let (base, request) = serve(200, "{}");
+
+        edit(
+            &host(base),
+            "ghp_test",
+            &repo(),
+            7,
+            Some("new title".into()),
+            Some("new body".into()),
+        )
+        .await
+        .unwrap();
+
+        let request = request.recv().unwrap();
+        assert!(request.starts_with("PATCH /repos/me/demo/pulls/7"));
+        assert!(request.contains("\"title\":\"new title\""));
+        assert!(request.contains("\"body\":\"new body\""));
+    }
+
+    #[tokio::test]
+    async fn closes_a_pull_request() {
+        let (base, request) = serve(200, "{}");
+
+        set_state(&host(base), "ghp_test", &repo(), 7, "close")
+            .await
+            .unwrap();
+
+        let request = request.recv().unwrap();
+        assert!(request.starts_with("PATCH /repos/me/demo/pulls/7"));
+        assert!(request.contains("\"state\":\"closed\""));
     }
 
     #[tokio::test]

@@ -56,7 +56,6 @@ import { Onboarding } from "@/components/Onboarding";
 import { SettingsDialog } from "@/components/SettingsDialog";
 import { IdentityDialog } from "@/components/IdentityDialog";
 import { IdentityBanner } from "@/components/IdentityBanner";
-import { GhBanner } from "@/components/GhBanner";
 import { GitMissingGate } from "@/components/SystemCheck";
 import { EmptyState } from "@/components/EmptyState";
 import { Toasts } from "@/components/Toasts";
@@ -109,10 +108,6 @@ export default function App() {
   const [setupStep, setSetupStep] = useState(0);
   const openSettings = useCallback(() => {
     setSettingsTab("appearance");
-    setSettingsOpen(true);
-  }, []);
-  const openSystemCheck = useCallback(() => {
-    setSettingsTab("about");
     setSettingsOpen(true);
   }, []);
   const restartSetup = useCallback(() => {
@@ -306,7 +301,6 @@ export default function App() {
             onConfigure={() => setIdentityOpen(true)}
           />
         ) : null}
-        <GhBanner onOpenSystemCheck={openSystemCheck} />
 
         {!state ? (
           <EmptyState />

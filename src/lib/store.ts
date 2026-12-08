@@ -5,7 +5,6 @@ import type {
   ChatTurn,
   CommitDetails,
   DiffPayload,
-  GhStatus,
   MergeStrategy,
   MergeOutcome,
   Plan,
@@ -13,7 +12,7 @@ import type {
   NewRepository,
   PullRequest,
   PullsFilter,
-  ReleaseSpec,
+  NewRelease,
   RepoState,
   Settings,
   StashEntry,
@@ -88,10 +87,10 @@ interface Store {
   protectedPrompt: boolean;
   agent: AgentMessage[];
   agentBusy: boolean;
-  gh: GhStatus | null;
   pulls: PullRequest[];
   pullsFilter: PullsFilter;
   pullsLoading: boolean;
+  pullsError: string | null;
   stashes: StashEntry[];
   agentMode: AskMode;
   selectedCommit: string | null;
@@ -170,7 +169,7 @@ interface Store {
   loadPullRequests: (filter?: PullsFilter) => Promise<void>;
   createPullRequest: (spec: NewPullRequest) => Promise<boolean>;
   mergePullRequest: (number: number, strategy: MergeStrategy, deleteBranch: boolean) => Promise<boolean>;
-  createRelease: (spec: ReleaseSpec) => Promise<boolean>;
+  createRelease: (spec: NewRelease) => Promise<boolean>;
 }
 
 const uid = () =>
@@ -200,7 +199,7 @@ export const useStore = create<Store>((set, get) => {
     stashes: [],
     pulls: [],
     pullsLoading: false,
-    gh: null,
+    pullsError: null,
     selectedCommit: null,
     commitDetails: null,
     commitLoading: false,
@@ -238,10 +237,10 @@ export const useStore = create<Store>((set, get) => {
     initPrompt: null,
     agent: [],
     agentBusy: false,
-    gh: null,
     pulls: [],
     pullsFilter: "open",
     pullsLoading: false,
+    pullsError: null,
     stashes: [],
     agentMode: "plan",
     selectedCommit: null,
@@ -268,8 +267,7 @@ export const useStore = create<Store>((set, get) => {
       set({
         busy: tr("busy.opening"),
         pulls: [],
-        gh: null,
-        stashes: [],
+            stashes: [],
         initPrompt: null,
         conflictPath: null,
         pushRejected: false,
@@ -309,8 +307,7 @@ export const useStore = create<Store>((set, get) => {
         busy: tr("busy.initializing"),
         initPrompt: null,
         pulls: [],
-        gh: null,
-        stashes: [],
+            stashes: [],
       });
       try {
         const state = await api.initRepo(path);
@@ -1005,33 +1002,22 @@ export const useStore = create<Store>((set, get) => {
       const nextFilter = filter ?? get().pullsFilter;
       set({ pullsLoading: true, pullsFilter: nextFilter });
       try {
-        // A stored GitHub token replaces gh entirely for pull requests.
-        let githubReady = false;
-        try {
-          const hosts = await api.githubRemotes(state.summary.root);
-          const remote = hosts.find(
-            (host) => host.remote === state.summary.defaultRemote,
-          );
-          githubReady = Boolean(remote?.host && remote.hasToken);
-        } catch {
-          githubReady = false;
-        }
-        if (githubReady) {
-          const pulls = await api.listPullRequests(state.summary.root, nextFilter);
-          set({ gh: null, pulls });
+        const hosts = await api.githubRemotes(state.summary.root);
+        const remote = hosts.find(
+          (host) => host.remote === state.summary.defaultRemote,
+        );
+        if (!remote) {
+          set({ pulls: [], pullsError: tr("error.githubNoRemote") });
           return;
         }
-
-        const gh = await api.ghStatus(state.summary.root);
-        if (!gh.installed || !gh.authenticated) {
-          set({ gh, pulls: [] });
+        if (!remote.hasToken) {
+          set({ pulls: [], pullsError: tr("error.githubNoToken") });
           return;
         }
         const pulls = await api.listPullRequests(state.summary.root, nextFilter);
-        set({ gh, pulls });
+        set({ pulls, pullsError: null });
       } catch (err) {
-        set({ pulls: [] });
-        toast("error", errorText(err));
+        set({ pulls: [], pullsError: errorText(err) });
       } finally {
         set({ pullsLoading: false });
       }

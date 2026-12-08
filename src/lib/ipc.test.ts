@@ -6,7 +6,7 @@ describe("errorText", () => {
   it("translates a Rust error code", () => {
     usePrefs.setState({ lang: "en" });
     const text = errorText({ code: "gitAuth", detail: "fatal: Authentication failed" });
-    expect(text).toContain("gh auth login");
+    expect(text).toContain("credential helper");
     expect(text).not.toContain("fatal:");
   });
 

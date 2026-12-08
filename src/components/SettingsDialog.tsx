@@ -490,9 +490,6 @@ function SettingsDialogBase({
 
   const authWarnings: string[] = auth ? [] : [];
   if (auth) {
-    if (!auth.gh.installed) authWarnings.push(t("settings.auth.ghMissing"));
-    else if (auth.gh.authenticated && !auth.gh.scopes.includes("repo"))
-      authWarnings.push(t("settings.auth.scopesMissing"));
     if (!auth.ssh.reachable && !auth.httpsReady) authWarnings.push(t("settings.auth.noSocket"));
     if (auth.ssh.reachable && auth.ssh.identities === 0 && auth.recommended !== "https")
       authWarnings.push(t("settings.auth.noIdentities"));
@@ -943,13 +940,15 @@ function SettingsDialogBase({
                                 {host.host}
                               </span>
                             </div>
-                            <p
-                              dir="ltr"
-                              title={`${host.owner}/${host.repo}`}
-                              className="mt-0.5 truncate font-mono text-[9.5px] text-muted-foreground/70"
-                            >
-                              {host.owner}/{host.repo}
-                            </p>
+                            {host.owner && host.repo ? (
+                              <p
+                                dir="ltr"
+                                title={`${host.owner}/${host.repo}`}
+                                className="mt-0.5 truncate font-mono text-[9.5px] text-muted-foreground/70"
+                              >
+                                {host.owner}/{host.repo}
+                              </p>
+                            ) : null}
                             <p
                               dir="ltr"
                               title={host.url}
