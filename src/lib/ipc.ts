@@ -26,6 +26,7 @@ import type {
   PrDraft,
   ReflogEntry,
   RemoteBranch,
+  RemoteHost,
   ReviewVerdict,
   RemoteInfo,
   PublishResult,
@@ -185,6 +186,7 @@ export const api = {
   cancelGit: () => call<void>("cancel_git"),
   auditTail: (limit = 100) => call<AuditEntry[]>("audit_tail", { limit }),
   diagnostics: () => call<DiagnosticsInfo>("diagnostics"),
+  forgeHosts: (repo: string) => call<RemoteHost[]>("forge_hosts", { repo }),
   gitIdentity: (repo: string | null) =>
     call<GitIdentity>("git_identity", { repo }),
   setGitIdentity: (

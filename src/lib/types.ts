@@ -284,6 +284,28 @@ export interface RemoteInfo {
   url: string;
 }
 
+export type ForgeKind =
+  | "gitHub"
+  | "gitLab"
+  | "gitea"
+  | "bitbucket"
+  | "azureDevOps"
+  | "unknown";
+
+export type ForgeTransport = "https" | "http" | "ssh" | "git" | "other";
+
+export interface RemoteHost {
+  remote: string;
+  /** Credentials are stripped in Rust before this reaches the interface. */
+  url: string;
+  host: string | null;
+  path: string | null;
+  kind: ForgeKind;
+  transport: ForgeTransport;
+  webBase: string | null;
+  apiBase: string | null;
+}
+
 export interface FileStat {
   path: string;
   additions: number;

@@ -790,5 +790,16 @@
   "system.ghMissingBody": "النشر وطلبات السحب والإصدارات غير متاحة. أمّا Git المحلي فيعمل.",
   "system.installCommand": "نسخ أمر التثبيت",
   "system.openCheck": "فحص النظام",
-  "system.dismiss": "إخفاء"
+  "system.dismiss": "إخفاء",
+  "settings.hosts.title": "المضيفون البعيدون",
+  "settings.hosts.hint": "مكتشفة من remotes هذا المستودع. إعدادات المزوّد تأتي في المرحلة التالية.",
+  "settings.hosts.noRepo": "افتح مستودعًا لاكتشاف remotes.",
+  "settings.hosts.empty": "لا توجد remotes في هذا المستودع.",
+  "settings.hosts.api": "API",
+  "forge.github": "GitHub",
+  "forge.gitlab": "GitLab",
+  "forge.gitea": "Gitea / Forgejo",
+  "forge.bitbucket": "Bitbucket",
+  "forge.azureDevOps": "Azure DevOps",
+  "forge.unknown": "غير معروف"
 }

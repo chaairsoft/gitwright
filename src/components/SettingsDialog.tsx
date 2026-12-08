@@ -27,7 +27,15 @@ import {
 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { api, errorText } from "@/lib/ipc";
-import type { AuditEntry, DiagnosticsInfo, GitAuthInfo, GitAuthTest, Settings } from "@/lib/types";
+import type {
+  AuditEntry,
+  DiagnosticsInfo,
+  ForgeKind,
+  GitAuthInfo,
+  GitAuthTest,
+  RemoteHost,
+  Settings,
+} from "@/lib/types";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { useUpdater } from "@/lib/updater";
 import { useGitIdentity } from "@/lib/useGitIdentity";
@@ -201,6 +209,15 @@ function NavItem({
   );
 }
 
+const FORGE_LABELS: Record<ForgeKind, MessageKey> = {
+  gitHub: "forge.github",
+  gitLab: "forge.gitlab",
+  gitea: "forge.gitea",
+  bitbucket: "forge.bitbucket",
+  azureDevOps: "forge.azureDevOps",
+  unknown: "forge.unknown",
+};
+
 function SettingsDialogBase({
   open,
   onOpenChange,
@@ -251,6 +268,8 @@ function SettingsDialogBase({
   const [testUrl, setTestUrl] = useState("");
   const [authTesting, setAuthTesting] = useState(false);
   const [testResult, setTestResult] = useState<GitAuthTest | null>(null);
+  const [hosts, setHosts] = useState<RemoteHost[]>([]);
+  const [hostsLoading, setHostsLoading] = useState(false);
   const updatePhase = useUpdater((state) => state.phase);
   const updateVersion = useUpdater((state) => state.version);
   const updateMode = useUpdater((state) => state.mode);
@@ -316,10 +335,26 @@ function SettingsDialogBase({
       .finally(() => setAuthLoading(false));
   };
 
+  const loadHosts = () => {
+    if (!repoRoot) {
+      setHosts([]);
+      return;
+    }
+    setHostsLoading(true);
+    api
+      .forgeHosts(repoRoot)
+      .then(setHosts)
+      .catch((err) => toast("error", errorText(err)))
+      .finally(() => setHostsLoading(false));
+  };
+
   useEffect(() => {
-    if (open && tab === "auth") loadAuth();
+    if (open && tab === "auth") {
+      loadAuth();
+      loadHosts();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, tab]);
+  }, [open, tab, repoRoot]);
 
   useEffect(() => {
     if (tab !== "auth" || testUrl || !repoRemote) return;
@@ -841,6 +876,62 @@ function SettingsDialogBase({
                       {t("identity.desc")}
                     </p>
                   </div>
+
+                  <Section title={t("settings.hosts.title")} hint={t("settings.hosts.hint")}>
+                    {!repoRoot ? (
+                      <p className="text-[10.5px] text-muted-foreground">
+                        {t("settings.hosts.noRepo")}
+                      </p>
+                    ) : hostsLoading ? (
+                      <div className="flex h-10 items-center justify-center">
+                        <Loader2 className="size-3.5 animate-spin text-muted-foreground" />
+                      </div>
+                    ) : hosts.length === 0 ? (
+                      <p className="text-[10.5px] text-muted-foreground">
+                        {t("settings.hosts.empty")}
+                      </p>
+                    ) : (
+                      <div className="space-y-1.5">
+                        {hosts.map((host) => (
+                          <div
+                            key={`${host.remote}:${host.url}`}
+                            className="rounded-md border border-border/70 bg-background/40 px-2.5 py-1.5"
+                          >
+                            <div className="flex items-center gap-2">
+                              <span className="font-mono text-[10.5px] text-foreground/85">
+                                {host.remote}
+                              </span>
+                              <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[9.5px] text-primary">
+                                {t(FORGE_LABELS[host.kind])}
+                              </span>
+                              <span
+                                dir="ltr"
+                                className="ms-auto min-w-0 truncate font-mono text-[10px] text-muted-foreground"
+                              >
+                                {host.host ?? "—"}
+                              </span>
+                            </div>
+                            <p
+                              dir="ltr"
+                              title={host.url}
+                              className="mt-0.5 truncate font-mono text-[9.5px] text-muted-foreground/70"
+                            >
+                              {host.url}
+                            </p>
+                            {host.apiBase ? (
+                              <p
+                                dir="ltr"
+                                title={host.apiBase}
+                                className="mt-0.5 truncate font-mono text-[9.5px] text-muted-foreground/50"
+                              >
+                                {t("settings.hosts.api")}: {host.apiBase}
+                              </p>
+                            ) : null}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </Section>
 
                   {authLoading && !auth ? (
                     <div className="flex h-40 items-center justify-center">

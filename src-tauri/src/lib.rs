@@ -3,6 +3,7 @@ mod audit;
 mod auth;
 mod config;
 mod errors;
+pub mod forge;
 mod git;
 mod llm;
 mod remote;
@@ -988,6 +989,13 @@ async fn test_llm(base_url: String, model: String, api_key: String) -> Result<St
     Ok(reply.chars().take(120).collect())
 }
 
+/// The remotes of the open repository, classified by hosting provider.
+/// Phase 0 is read-only: the adapters that use this information come next.
+#[tauri::command]
+async fn forge_hosts(repo: String) -> Result<Vec<forge::RemoteHost>, ApiError> {
+    forge::remote_hosts(&repo).await.map_err(e)
+}
+
 #[tauri::command]
 async fn git_identity(repo: Option<String>) -> Result<config::GitIdentity, ApiError> {
     config::identity(repo.as_deref()).await.map_err(e)
@@ -1271,6 +1279,7 @@ pub fn run() {
             set_auto_merge,
             show_main_window,
             diagnostics,
+            forge_hosts,
             git_identity,
             set_git_identity,
             git_auth_info,

@@ -1,0 +1,151 @@
+//! Provider-neutral descriptions of a hosting service and a repository.
+//!
+//! Nothing here performs a request: this is the vocabulary the adapters added
+//! in the next phases will share.
+use serde::{Deserialize, Serialize};
+
+/// The hosting platform behind a remote.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum ForgeKind {
+    GitHub,
+    GitLab,
+    Gitea,
+    Bitbucket,
+    AzureDevOps,
+    /// A host the app has not recognised yet; the user can classify it later.
+    Unknown,
+}
+
+/// How the repository is reached.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum Transport {
+    Https,
+    Http,
+    Ssh,
+    Git,
+    Other,
+}
+
+/// Where a host listens, derived from its kind.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct HostProfile {
+    /// Lowercase hostname without a user, port or path.
+    pub host: String,
+    pub kind: ForgeKind,
+    pub web_base: String,
+    /// `None` when the host is not classified and the API path is unknown.
+    pub api_base: Option<String>,
+    pub graphql_base: Option<String>,
+}
+
+impl HostProfile {
+    /// Builds the bases a host usually uses. Self-hosted instances keep the
+    /// same path layout as their upstream product.
+    pub fn for_host(host: &str, kind: ForgeKind) -> Self {
+        let web_base = match kind {
+            ForgeKind::Bitbucket => "https://bitbucket.org".to_string(),
+            ForgeKind::AzureDevOps => "https://dev.azure.com".to_string(),
+            _ => format!("https://{host}"),
+        };
+
+        let (api_base, graphql_base) = match kind {
+            ForgeKind::GitHub if host == "github.com" => (
+                Some("https://api.github.com".to_string()),
+                Some("https://api.github.com/graphql".to_string()),
+            ),
+            ForgeKind::GitHub => (
+                Some(format!("https://{host}/api/v3")),
+                Some(format!("https://{host}/api/graphql")),
+            ),
+            ForgeKind::GitLab => (
+                Some(format!("https://{host}/api/v4")),
+                Some(format!("https://{host}/api/graphql")),
+            ),
+            ForgeKind::Gitea => (Some(format!("https://{host}/api/v1")), None),
+            ForgeKind::Bitbucket => (Some("https://api.bitbucket.org/2.0".to_string()), None),
+            ForgeKind::AzureDevOps => (Some("https://dev.azure.com".to_string()), None),
+            ForgeKind::Unknown => (None, None),
+        };
+
+        Self {
+            host: host.to_string(),
+            kind,
+            web_base,
+            api_base,
+            graphql_base,
+        }
+    }
+}
+
+/// A repository on a host. `path` is opaque on purpose: GitLab nests groups,
+/// Azure DevOps uses `project/repo`, and splitting on the first `/` would break
+/// both.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct RepoId {
+    pub host: String,
+    pub kind: ForgeKind,
+    pub path: String,
+}
+
+/// The result of parsing one remote URL.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct DetectedRemote {
+    pub repo: RepoId,
+    pub profile: HostProfile,
+    pub transport: Transport,
+}
+
+/// One remote of the open repository, ready for the interface.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct RemoteHost {
+    pub remote: String,
+    /// The URL with any userinfo removed, so a password or token embedded in a
+    /// remote can never reach the interface.
+    pub url: String,
+    pub host: Option<String>,
+    pub path: Option<String>,
+    pub kind: ForgeKind,
+    pub transport: Transport,
+    pub web_base: Option<String>,
+    pub api_base: Option<String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn serializes_names_the_frontend_expects() {
+        let value = serde_json::to_value(ForgeKind::GitHub).unwrap();
+        assert_eq!(value, serde_json::json!("gitHub"));
+        assert_eq!(
+            serde_json::to_value(ForgeKind::AzureDevOps).unwrap(),
+            serde_json::json!("azureDevOps")
+        );
+        assert_eq!(
+            serde_json::to_value(Transport::Https).unwrap(),
+            serde_json::json!("https")
+        );
+    }
+
+    #[test]
+    fn builds_api_bases_for_known_hosts() {
+        let github = HostProfile::for_host("github.com", ForgeKind::GitHub);
+        assert_eq!(github.api_base.as_deref(), Some("https://api.github.com"));
+
+        let enterprise = HostProfile::for_host("github.example.com", ForgeKind::GitHub);
+        assert_eq!(
+            enterprise.api_base.as_deref(),
+            Some("https://github.example.com/api/v3")
+        );
+
+        let unknown = HostProfile::for_host("git.internal", ForgeKind::Unknown);
+        assert_eq!(unknown.api_base, None);
+    }
+}

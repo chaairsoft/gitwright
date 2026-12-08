@@ -790,5 +790,16 @@
   "system.ghMissingBody": "Publishing, pull requests and releases are unavailable. Local Git still works.",
   "system.installCommand": "Copy install command",
   "system.openCheck": "System check",
-  "system.dismiss": "Dismiss"
+  "system.dismiss": "Dismiss",
+  "settings.hosts.title": "Remote hosts",
+  "settings.hosts.hint": "Detected from this repository's remotes. Provider settings come in the next phase.",
+  "settings.hosts.noRepo": "Open a repository to detect its remotes.",
+  "settings.hosts.empty": "This repository has no remotes.",
+  "settings.hosts.api": "API",
+  "forge.github": "GitHub",
+  "forge.gitlab": "GitLab",
+  "forge.gitea": "Gitea / Forgejo",
+  "forge.bitbucket": "Bitbucket",
+  "forge.azureDevOps": "Azure DevOps",
+  "forge.unknown": "Unknown"
 }
