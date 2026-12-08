@@ -680,5 +680,21 @@
   "conflict.keep": "احتفظ",
   "conflict.unreadable": "تعذّرت قراءة الملف هنا. اختر نسخة كاملة أو افتحه في محرّرك.",
   "pulls.resolveLocally": "حل التعارضات محليًا",
-  "pulls.resolveLocallyHint": "يدمج {base} في {head} على جهازك ثم يفتح المحلّل. ادفع بعدها لتحديث طلب السحب."
+  "pulls.resolveLocallyHint": "يدمج {base} في {head} على جهازك ثم يفتح المحلّل. ادفع بعدها لتحديث طلب السحب.",
+  "conflictModal.title": "حل تعارضات الدمج",
+  "conflictModal.incoming": "الوارد (نسختهم)",
+  "conflictModal.current": "الحالي (نسختي)",
+  "conflictModal.result": "النتيجة",
+  "conflictModal.takeIncoming": "خذ الوارد",
+  "conflictModal.takeCurrent": "خذ الحالي",
+  "conflictModal.takeBoth": "خذ الاثنين",
+  "conflictModal.accept": "اعتماد الدمج",
+  "conflictModal.prev": "التعارض السابق",
+  "conflictModal.next": "التعارض التالي",
+  "conflictModal.line": "السطر {line}",
+  "conflictModal.notChosen": "لم يُختَر",
+  "conflictModal.wholeFile": "الملف كاملًا:",
+  "conflictModal.fileCurrent": "الكل لصالح الحالي",
+  "conflictModal.fileIncoming": "الكل لصالح الوارد",
+  "conflictModal.chooseAll": "اختر طرفًا لكل تعارض."
 }

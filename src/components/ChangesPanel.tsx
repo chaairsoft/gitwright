@@ -70,6 +70,7 @@ function FileRow({
 }) {
   const selected = useStore((s) => s.selected);
   const selectFile = useStore((s) => s.selectFile);
+  const openConflict = useStore((s) => s.openConflict);
   const stagePaths = useStore((s) => s.stagePaths);
   const unstagePaths = useStore((s) => s.unstagePaths);
   const busy = useStore((s) => s.busy);
@@ -78,6 +79,10 @@ function FileRow({
   const isSelected = selected?.path === file.path && selected?.staged === staged;
   const letter = statusLetter(file);
   const conflicted = file.conflicted;
+  const activate = () => {
+    if (conflicted) openConflict(file.path);
+    else selectFile(file.path, staged);
+  };
   const { dir, name } = splitPath(file.path);
 
   return (
@@ -86,11 +91,11 @@ function FileRow({
         "group flex h-7 cursor-pointer items-center gap-2 rounded-md px-2 text-[11.5px]",
         isSelected ? "bg-accent text-foreground" : "text-muted-foreground hover:bg-accent/50",
       )}
-      onClick={() => selectFile(file.path, staged)}
+      onClick={activate}
       role="button"
       tabIndex={0}
       onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") selectFile(file.path, staged);
+        if (e.key === "Enter" || e.key === " ") activate();
       }}
     >
       <span className={cn("w-3 shrink-0 text-center font-mono text-[10.5px] font-bold", letterClass(letter))}>

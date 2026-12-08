@@ -1,7 +1,6 @@
 import { create } from "zustand";
 import { api, errorCode, errorText, textChannel } from "./ipc";
 import { tr } from "./i18n";
-import { usePrefs } from "./prefs";
 import type {
   ChatTurn,
   CommitDetails,
@@ -72,6 +71,10 @@ interface Store {
   busy: string | null;
   tab: TabKey;
   setTab: (tab: TabKey) => void;
+  /** Conflicted file open in the merge window, if any. */
+  conflictPath: string | null;
+  openConflict: (path: string) => void;
+  closeConflict: () => void;
   selected: { path: string; staged: boolean } | null;
   diff: DiffPayload | null;
   diffLoading: boolean;
@@ -184,6 +187,7 @@ export const useStore = create<Store>((set, get) => {
     agentBusy: false,
     protectedPrompt: false,
     initPrompt: null,
+    conflictPath: null,
     stashes: [],
     pulls: [],
     pullsLoading: false,
@@ -213,6 +217,7 @@ export const useStore = create<Store>((set, get) => {
     booted: false,
     busy: null,
     tab: "changes",
+    conflictPath: null,
     selected: null,
     diff: null,
     diffLoading: false,
@@ -256,6 +261,7 @@ export const useStore = create<Store>((set, get) => {
         gh: null,
         stashes: [],
         initPrompt: null,
+        conflictPath: null,
       });
       try {
         const state = await api.openRepo(path);
@@ -324,6 +330,8 @@ export const useStore = create<Store>((set, get) => {
     dismissInit: () => set({ initPrompt: null }),
 
     setTab: (tab) => set({ tab }),
+    openConflict: (conflictPath) => set({ conflictPath }),
+    closeConflict: () => set({ conflictPath: null }),
 
     refresh: async () => {
       const state = get().state;
@@ -527,11 +535,10 @@ export const useStore = create<Store>((set, get) => {
           if (!get().message.trim() && result.state.summary.mergeMessage) {
             set({ message: result.state.summary.mergeMessage });
           }
-          // Take the user to the resolver instead of leaving them elsewhere.
+          // Open the merge window on the first conflict.
           set({ tab: "changes" });
-          usePrefs.getState().setDiffPanelVisible(true);
           const first = result.state.files.find((file) => file.conflicted);
-          if (first) void get().selectFile(first.path, false);
+          set({ conflictPath: first?.path ?? null });
         } else {
           toast(
             "success",

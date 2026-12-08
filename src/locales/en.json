@@ -680,5 +680,21 @@
   "conflict.keep": "Keep",
   "conflict.unreadable": "The file could not be read here. Take a whole version, or open it in your editor.",
   "pulls.resolveLocally": "Resolve conflicts locally",
-  "pulls.resolveLocallyHint": "Merges {base} into {head} on this computer, then opens the resolver. Push afterwards to update the pull request."
+  "pulls.resolveLocallyHint": "Merges {base} into {head} on this computer, then opens the resolver. Push afterwards to update the pull request.",
+  "conflictModal.title": "Resolve merge conflicts",
+  "conflictModal.incoming": "Incoming (theirs)",
+  "conflictModal.current": "Current (ours)",
+  "conflictModal.result": "Result",
+  "conflictModal.takeIncoming": "Take incoming",
+  "conflictModal.takeCurrent": "Take current",
+  "conflictModal.takeBoth": "Take both",
+  "conflictModal.accept": "Accept merge",
+  "conflictModal.prev": "Previous conflict",
+  "conflictModal.next": "Next conflict",
+  "conflictModal.line": "line {line}",
+  "conflictModal.notChosen": "not chosen",
+  "conflictModal.wholeFile": "Whole file:",
+  "conflictModal.fileCurrent": "All current",
+  "conflictModal.fileIncoming": "All incoming",
+  "conflictModal.chooseAll": "Choose a side for every conflict."
 }

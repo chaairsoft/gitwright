@@ -8,6 +8,8 @@ export type ConflictChoice = "ours" | "theirs" | "both";
 
 export interface ConflictHunk {
   id: number;
+  /** 1-based line of the `<<<<<<<` marker, to show where the conflict is. */
+  line: number;
   oursLabel: string;
   theirsLabel: string;
   ours: string;
@@ -54,6 +56,7 @@ export function parseConflicts(text: string): ParsedConflict {
     }
 
     flush();
+    const markerLine = index + 1;
     const oursLabel = line.slice(7).trim();
     index += 1;
 
@@ -89,6 +92,7 @@ export function parseConflicts(text: string): ParsedConflict {
 
     const hunk: ConflictHunk = {
       id: hunks.length,
+      line: markerLine,
       oursLabel,
       theirsLabel,
       ours: ours.join("\n"),
@@ -121,6 +125,20 @@ export function renderResolved(
       }
       return "";
     })
+    .join("\n");
+}
+
+/** Rebuilds the file from editable per-conflict results. */
+export function renderWithResolutions(
+  parsed: ParsedConflict,
+  results: Record<number, string>,
+): string {
+  return parsed.segments
+    .map((segment) =>
+      segment.kind === "text"
+        ? segment.text
+        : (results[segment.hunk.id] ?? ""),
+    )
     .join("\n");
 }
 
