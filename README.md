@@ -367,7 +367,7 @@ React (WebView)  ──invoke──▶  Rust commands  ──argv/HTTP──▶ 
 
 | Path | Role |
 |---|---|
-| `src-tauri/src/git.rs` | All Git operations. argv only, no shell, path/ref validation |
+| `src-tauri/src/git/` | Git operations in modules (`status/read` core, `write`, `files`, `stash`, `history`, `blame`, `details`, `clone`) |
 | `src-tauri/src/agent.rs` | Step schema, planner, executor, commit/PR/release prompts |
 | `src-tauri/src/llm.rs` | OpenAI-compatible client and output cleanup |
 | `src-tauri/src/github/` | GitHub API client, tokens, repositories, pull requests, releases |

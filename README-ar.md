@@ -359,7 +359,7 @@ React (WebView)  ──invoke──▶  أوامر Rust  ──argv/HTTP──�
 
 | المسار | الدور |
 |---|---|
-| `src-tauri/src/git.rs` | كل عمليات Git. argv فقط، بلا shell، مع تحقق من المسارات والـrefs |
+| `src-tauri/src/git/` | عمليات Git في وحدات (`status/read` الأساس، `write`، `files`، `stash`، `history`، `blame`، `details`، `clone`) |
 | `src-tauri/src/agent.rs` | مخطّط الخطوات، الـplanner، المنفّذ، ومطالبات الكوميت/PR/release |
 | `src-tauri/src/llm.rs` | عميل متوافق مع OpenAI وتنظيف مخرجات النموذج |
 | `src-tauri/src/github/` | عميل GitHub API والتوكنات والمستودعات وطلبات السحب والإصدارات |
