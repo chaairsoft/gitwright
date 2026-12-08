@@ -1,12 +1,26 @@
 import { memo } from "react";
 import { useRef, useState } from "react";
-import { GitCommitHorizontal, Loader2, ShieldAlert, Sparkles } from "lucide-react";
+import {
+  Check,
+  GitCommitHorizontal,
+  Loader2,
+  MoreHorizontal,
+  ShieldAlert,
+  Sparkles,
+} from "lucide-react";
 import { useStore } from "@/lib/store";
 import { usePrefs } from "@/lib/prefs";
 import { useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
+import { Tip } from "@/components/ui/tooltip";
+import {
+  Dropdown,
+  DropdownContent,
+  DropdownItem,
+  DropdownLabel,
+  DropdownTrigger,
+} from "@/components/ui/dropdown";
 import {
   Dialog,
   DialogContent,
@@ -147,10 +161,46 @@ function CommitComposerBase() {
       </div>
 
       <div className="mt-2 flex items-center gap-2">
-        <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-muted-foreground">
-          <Switch checked={amend} onCheckedChange={setAmend} disabled={!!busy} />
-          {t("composer.amend")}
-        </label>
+        <Dropdown>
+          <DropdownTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="size-6 text-muted-foreground"
+              aria-label={t("composer.more")}
+              title={t("composer.more")}
+            >
+              <MoreHorizontal className="size-3.5" />
+            </Button>
+          </DropdownTrigger>
+          <DropdownContent align="start" className="w-72">
+            <DropdownLabel>{t("composer.advanced")}</DropdownLabel>
+            <DropdownItem
+              onSelect={() => setAmend(!amend)}
+              disabled={!!busy}
+            >
+              {amend ? (
+                <Check className="size-3.5 text-primary" />
+              ) : (
+                <GitCommitHorizontal className="size-3.5" />
+              )}
+              <span className="min-w-0">
+                <span className="block">{t("composer.amend")}</span>
+                <span className="block whitespace-normal text-[10px] leading-snug text-muted-foreground">
+                  {t("composer.amendHint")}
+                </span>
+              </span>
+            </DropdownItem>
+          </DropdownContent>
+        </Dropdown>
+
+        {amend ? (
+          <Tip label={t("composer.amendHint")}>
+            <span className="shrink-0 rounded bg-warning/15 px-1 py-0.5 text-[9px] uppercase tracking-wide text-warning">
+              {t("composer.amendBadge")}
+            </span>
+          </Tip>
+        ) : null}
 
         <span className="shrink-0 whitespace-nowrap text-[10.5px] text-muted-foreground/60">
           {subject.length > 72 ? (
@@ -198,7 +248,11 @@ function CommitComposerBase() {
             }
           >
             <GitCommitHorizontal className="size-3.5" />
-            {needsStaging ? t("composer.stageAll") : t("composer.commit")}
+            {amend
+              ? t("composer.amendCommit")
+              : needsStaging
+                ? t("composer.stageAll")
+                : t("composer.commit")}
             <span className="ms-0.5 hidden text-[10px] opacity-60 sm:inline">⌘↵</span>
           </Button>
         </div>

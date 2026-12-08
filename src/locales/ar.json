@@ -709,5 +709,10 @@
   "pushRejected.body": "المستودع البعيد فيه commits ليست عندك. يمكن لـGitwright جلبها ودمجها في {branch} ثم الدفع مجددًا.",
   "pushRejected.integrate": "جلب ودمج ثم دفع",
   "changes.listView": "عرض قائمة",
-  "changes.treeView": "عرض شجرة"
+  "changes.treeView": "عرض شجرة",
+  "composer.more": "خيارات إضافية",
+  "composer.advanced": "متقدّم",
+  "composer.amendHint": "يستبدل آخر commit بدل إضافة واحد جديد. جهّز الملفات لتضمينها؛ وبدون تجهيز تتغيّر الرسالة فقط.",
+  "composer.amendBadge": "تعديل",
+  "composer.amendCommit": "تعديل commit"
 }

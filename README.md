@@ -232,7 +232,6 @@ These are deliberate or known gaps — not marketing omissions.
 ### Performance and scale
 
 - Diffs are capped at **2000 rows** and **1200 characters per line**; patches at 400k chars.
-- No list virtualization, so very large repositories feel heavy.
 - No list virtualization and no remote-branch pagination: thousands of remote branches slow
   the sidebar down.
 - Merging into a protected branch is not blocked: the guard covers commits and the agent,

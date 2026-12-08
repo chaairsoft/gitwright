@@ -709,5 +709,10 @@
   "pushRejected.body": "The remote has commits that you don't have yet. Gitwright can fetch them, merge them into {branch}, and push again.",
   "pushRejected.integrate": "Fetch, merge, and push",
   "changes.listView": "List view",
-  "changes.treeView": "Tree view"
+  "changes.treeView": "Tree view",
+  "composer.more": "More options",
+  "composer.advanced": "Advanced",
+  "composer.amendHint": "Replaces the last commit instead of adding a new one. Stage files to include them; with nothing staged, only the message changes.",
+  "composer.amendBadge": "amend",
+  "composer.amendCommit": "Amend commit"
 }
