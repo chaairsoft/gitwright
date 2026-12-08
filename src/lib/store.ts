@@ -7,6 +7,7 @@ import type {
   DiffPayload,
   GhStatus,
   MergeStrategy,
+  MergeOutcome,
   Plan,
   PrSpec,
   PublishSpec,
@@ -102,7 +103,14 @@ interface Store {
   createBranch: (name: string, checkout: boolean) => Promise<boolean>;
   switchBranch: (name: string) => Promise<void>;
   checkoutRemoteBranch: (remote: string, branch: string) => Promise<void>;
-  mergeBranch: (name: string, noFf: boolean, message: string | null, deleteBranch: boolean) => Promise<boolean>;
+  mergeBranch: (
+    name: string,
+    noFf: boolean,
+    message: string | null,
+    deleteBranch: boolean,
+  ) => Promise<MergeOutcome | null>;
+  abortMerge: () => Promise<void>;
+  resolveConflict: (path: string, side: "ours" | "theirs") => Promise<void>;
   renameBranch: (from: string, to: string) => Promise<boolean>;
   deleteRemoteBranch: (remote: string, branch: string) => Promise<void>;
   pushTag: (tag: string) => Promise<void>;
@@ -254,6 +262,9 @@ export const useStore = create<Store>((set, get) => {
         });
         const settings = await api.getSettings();
         set({ settings });
+        if (state.summary.merging && state.summary.mergeMessage) {
+          set({ message: state.summary.mergeMessage });
+        }
         await get().loadStashes();
       } catch (err) {
         // Not a repository yet: offer to create one instead of failing.
@@ -314,6 +325,11 @@ export const useStore = create<Store>((set, get) => {
     selectFile: async (path, staged) => {
       const state = get().state;
       if (!state) return;
+      // Conflicted files open in the resolver; there is no plain diff to fetch.
+      if (state.files.some((file) => file.path === path && file.conflicted)) {
+        set({ selected: { path, staged }, diff: null, diffLoading: false });
+        return;
+      }
       set({ selected: { path, staged }, diffLoading: true, diff: null });
       try {
         const diff = await api.fileDiff(state.summary.root, path, staged);
@@ -479,8 +495,8 @@ export const useStore = create<Store>((set, get) => {
 
     mergeBranch: async (name, noFf, message, deleteBranch) => {
       const state = get().state;
-      if (!state) return false;
-      let ok = false;
+      if (!state) return null;
+      let outcome: MergeOutcome | null = null;
       await guard(tr("busy.mergingBranch", { name }), async () => {
         const result = await api.mergeBranch(
           state.summary.root,
@@ -490,15 +506,44 @@ export const useStore = create<Store>((set, get) => {
           deleteBranch,
         );
         applyState(result.state);
-        ok = true;
-        toast(
-          "success",
-          result.deleted
-            ? tr("toast.mergedBranchDeleted", { name })
-            : tr("toast.mergedBranch", { name }),
-        );
+        outcome = result;
+        if (result.conflicts > 0) {
+          // The merge is stopped, not finished: the resolver takes over.
+          toast("info", tr("toast.mergeConflicts", { count: result.conflicts }));
+          if (!get().message.trim() && result.state.summary.mergeMessage) {
+            set({ message: result.state.summary.mergeMessage });
+          }
+        } else {
+          toast(
+            "success",
+            result.deleted
+              ? tr("toast.mergedBranchDeleted", { name })
+              : tr("toast.mergedBranch", { name }),
+          );
+        }
       });
-      return ok;
+      return outcome;
+    },
+
+    abortMerge: async () => {
+      const state = get().state;
+      if (!state) return;
+      const prefilled = state.summary.mergeMessage ?? "";
+      await guard(tr("busy.abortingMerge"), async () => {
+        const next = await api.abortMerge(state.summary.root);
+        applyState(next);
+        if (get().message.trim() === prefilled.trim()) set({ message: "" });
+        toast("success", tr("toast.mergeAborted"));
+      });
+    },
+
+    resolveConflict: async (path, side) => {
+      const state = get().state;
+      if (!state) return;
+      await guard(tr("busy.resolvingConflict", { name: path }), async () => {
+        applyState(await api.resolveConflict(state.summary.root, path, side));
+        toast("success", tr("toast.conflictResolved", { name: path }));
+      });
     },
 
     renameBranch: async (from, to) => {

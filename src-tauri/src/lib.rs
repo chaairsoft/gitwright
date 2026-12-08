@@ -346,6 +346,25 @@ async fn merge_branch(
 }
 
 #[tauri::command]
+async fn abort_merge(app: AppHandle, repo: String) -> Result<RepoState, ApiError> {
+    let detail = serde_json::json!({ "repo": &repo });
+    let res = git::abort_merge(&repo).await.map_err(e);
+    audit(&app, "abort_merge", detail, res)
+}
+
+#[tauri::command]
+async fn resolve_conflict(
+    app: AppHandle,
+    repo: String,
+    path: String,
+    side: String,
+) -> Result<RepoState, ApiError> {
+    let detail = serde_json::json!({ "repo": &repo, "path": &path, "side": &side });
+    let res = git::resolve_side(&repo, &path, &side).await.map_err(e);
+    audit(&app, "resolve_conflict", detail, res)
+}
+
+#[tauri::command]
 async fn rename_branch(
     app: AppHandle,
     repo: String,
@@ -1082,6 +1101,8 @@ pub fn run() {
             switch_branch,
             checkout_remote_branch,
             merge_branch,
+            abort_merge,
+            resolve_conflict,
             rename_branch,
             delete_remote_branch,
             push_tag,

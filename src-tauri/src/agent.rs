@@ -429,6 +429,8 @@ fn empty_state() -> git::RepoState {
             default_branch: "main".into(),
             protected_branch: false,
             has_commits: false,
+            merging: false,
+            merge_message: None,
         },
         files: Vec::new(),
         branches: Vec::new(),

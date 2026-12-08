@@ -45,12 +45,22 @@ function CommitComposerBase() {
   if (!state) return null;
 
   const stagedCount = state.files.filter((f) => f.staged).length;
-  const changedCount = state.files.filter((f) => !f.staged).length;
+  const conflictedCount = state.files.filter((f) => f.conflicted).length;
+  const changedCount = state.files.filter(
+    (f) => !f.staged && !f.conflicted,
+  ).length;
+  const merging = state.summary.merging;
   // With nothing staged, Commit offers to stage the changes instead of doing
   // nothing: a disabled button with no explanation is a dead end.
-  const needsStaging = stagedCount === 0 && !amend && changedCount > 0;
+  const needsStaging =
+    stagedCount === 0 && !amend && changedCount > 0 && conflictedCount === 0;
+  // A merge with every conflict resolved can be committed even when taking
+  // "ours" left the index identical to HEAD.
   const canCommit =
-    message.trim().length > 0 && (stagedCount > 0 || amend || needsStaging) && !busy;
+    message.trim().length > 0 &&
+    conflictedCount === 0 &&
+    (stagedCount > 0 || amend || needsStaging || merging) &&
+    !busy;
   const lines = message.split("\n");
   const subject = lines[0] ?? "";
 
@@ -65,7 +75,9 @@ function CommitComposerBase() {
 
   const stageAllAndCommit = async () => {
     setStageAllPrompt(false);
-    const paths = state.files.filter((file) => !file.staged).map((file) => file.path);
+    const paths = state.files
+      .filter((file) => !file.staged && !file.conflicted)
+      .map((file) => file.path);
     await stagePaths(paths);
     const staged = useStore.getState().state?.files.some((file) => file.staged);
     if (staged) await commit();
@@ -143,6 +155,10 @@ function CommitComposerBase() {
         <span className="shrink-0 whitespace-nowrap text-[10.5px] text-muted-foreground/60">
           {subject.length > 72 ? (
             <span className="text-warning">{t("composer.subject", { count: subject.length })}</span>
+          ) : conflictedCount > 0 ? (
+            <span className="text-destructive">
+              {t("composer.conflicts", { count: conflictedCount })}
+            </span>
           ) : changedCount > 0 ? (
             t("composer.counts", { staged: stagedCount, changed: changedCount })
           ) : (
@@ -172,11 +188,13 @@ function CommitComposerBase() {
             onClick={submit}
             disabled={!canCommit}
             title={
-              !message.trim()
-                ? t("toast.needMessage")
-                : changedCount === 0 && stagedCount === 0 && !amend
-                  ? t("composer.noChanges")
-                  : undefined
+              conflictedCount > 0
+                ? t("composer.conflicts", { count: conflictedCount })
+                : !message.trim()
+                  ? t("toast.needMessage")
+                  : changedCount === 0 && stagedCount === 0 && !amend && !merging
+                    ? t("composer.noChanges")
+                    : undefined
             }
           >
             <GitCommitHorizontal className="size-3.5" />

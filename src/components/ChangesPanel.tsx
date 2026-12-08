@@ -1,5 +1,5 @@
 import { useState, memo } from "react";
-import { CheckCheck, Minus, Plus, Trash2 } from "lucide-react";
+import { CheckCheck, GitMerge, Minus, Plus, Trash2 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useI18n } from "@/lib/i18n";
 import type { FileStatus } from "@/lib/types";
@@ -77,6 +77,7 @@ function FileRow({
 
   const isSelected = selected?.path === file.path && selected?.staged === staged;
   const letter = statusLetter(file);
+  const conflicted = file.conflicted;
   const { dir, name } = splitPath(file.path);
 
   return (
@@ -104,7 +105,12 @@ function FileRow({
           ← {file.origPath}
         </span>
       ) : null}
-      {!staged && onDiscard ? (
+      {conflicted ? (
+        <span className="shrink-0 rounded bg-destructive/10 px-1 text-[9px] uppercase tracking-wide text-destructive">
+          {t("changes.resolve")}
+        </span>
+      ) : null}
+      {!staged && onDiscard && !conflicted ? (
         <Tip label={t("changes.discard")}>
           <button
             className="shrink-0 rounded p-0.5 text-muted-foreground opacity-0 transition-opacity hover:bg-destructive/15 hover:text-destructive group-hover:opacity-100"
@@ -118,6 +124,7 @@ function FileRow({
           </button>
         </Tip>
       ) : null}
+      {!conflicted ? (
       <Tip label={staged ? t("changes.unstage") : t("changes.stage")}>
         <button
           className="shrink-0 rounded p-0.5 text-muted-foreground opacity-0 transition-opacity hover:bg-background hover:text-foreground group-hover:opacity-100"
@@ -131,6 +138,7 @@ function FileRow({
           {staged ? <Minus className="size-3" /> : <Plus className="size-3" />}
         </button>
       </Tip>
+      ) : null}
     </div>
   );
 }
@@ -150,6 +158,8 @@ function Group({
   const unstagePaths = useStore((s) => s.unstagePaths);
   const busy = useStore((s) => s.busy);
   const { t } = useI18n();
+  // Conflicted files are staged by the resolver once they are clean.
+  const bulk = files.filter((file) => !file.conflicted);
 
   if (files.length === 0) return null;
 
@@ -166,8 +176,8 @@ function Group({
               variant="ghost"
               size="xs"
               className="h-5 px-1.5 text-[10px] text-muted-foreground hover:text-destructive"
-              disabled={!!busy}
-              onClick={() => onDiscard(files)}
+              disabled={!!busy || bulk.length === 0}
+              onClick={() => onDiscard(bulk)}
             >
               {t("changes.discardAll")}
             </Button>
@@ -176,11 +186,11 @@ function Group({
             variant="ghost"
             size="xs"
             className="h-5 px-1.5 text-[10px] text-muted-foreground"
-            disabled={!!busy || files.length === 0}
+            disabled={!!busy || (staged ? files.length === 0 : bulk.length === 0)}
             onClick={() =>
               staged
                 ? unstagePaths(files.map((f) => f.path))
-                : stagePaths(files.map((f) => f.path))
+                : stagePaths(bulk.map((f) => f.path))
             }
           >
             {staged ? t("changes.unstageAll") : t("changes.stageAll")}
@@ -203,10 +213,14 @@ function Group({
 
 function ChangesPanelBase() {
   const files = useStore((s) => s.state?.files ?? []);
+  const summary = useStore((s) => s.state?.summary ?? null);
   const discardPaths = useStore((s) => s.discardPaths);
+  const abortMerge = useStore((s) => s.abortMerge);
   const { t } = useI18n();
   const busy = useStore((s) => s.busy);
   const [discardTarget, setDiscardTarget] = useState<FileStatus[] | null>(null);
+  const [abortOpen, setAbortOpen] = useState(false);
+  const conflicts = files.filter((f) => f.conflicted).length;
   const staged = files.filter((f) => f.staged);
   const unstaged = files.filter((f) => f.unstaged || f.untracked || f.conflicted);
 
@@ -218,6 +232,26 @@ function ChangesPanelBase() {
 
   return (
     <div className="p-2">
+      {summary?.merging ? (
+        <div className="mb-2 flex items-center gap-2 rounded-md border border-warning/25 bg-warning/10 px-2 py-1.5 text-[10.5px] text-warning">
+          <GitMerge className="size-3 shrink-0" />
+          <span className="min-w-0 flex-1 leading-relaxed">
+            {conflicts > 0
+              ? t("merge.banner", { count: conflicts })
+              : t("merge.bannerResolved")}
+          </span>
+          <Button
+            variant="outline"
+            size="xs"
+            className="h-5 shrink-0 px-1.5 text-[10px]"
+            disabled={!!busy}
+            onClick={() => setAbortOpen(true)}
+          >
+            {t("merge.abort")}
+          </Button>
+        </div>
+      ) : null}
+
       {files.length === 0 ? (
         <div className="flex flex-col items-center gap-2 py-10 text-center">
           <div className="grid size-9 place-items-center rounded-full bg-success/10 ring-1 ring-success/25">
@@ -239,6 +273,33 @@ function ChangesPanelBase() {
           />
         </>
       )}
+
+      <Dialog open={abortOpen} onOpenChange={setAbortOpen}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-destructive">
+              <GitMerge className="size-4" />
+              {t("merge.abortTitle")}
+            </DialogTitle>
+            <DialogDescription>{t("merge.abortBody")}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setAbortOpen(false)}>
+              {t("common.cancel")}
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={!!busy}
+              onClick={() => {
+                setAbortOpen(false);
+                void abortMerge();
+              }}
+            >
+              {t("merge.abort")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={!!discardTarget} onOpenChange={(v) => !v && setDiscardTarget(null)}>
         <DialogContent className="max-w-sm">

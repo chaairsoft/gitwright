@@ -94,6 +94,9 @@ export const api = {
     message: string | null,
     deleteBranch: boolean,
   ) => call<MergeOutcome>("merge_branch", { repo, name, noFf, message, deleteBranch }),
+  abortMerge: (repo: string) => call<RepoState>("abort_merge", { repo }),
+  resolveConflict: (repo: string, path: string, side: "ours" | "theirs") =>
+    call<RepoState>("resolve_conflict", { repo, path, side }),
   renameBranch: (repo: string, from: string, to: string) =>
     call<RepoState>("rename_branch", { repo, from, to }),
   deleteRemoteBranch: (repo: string, remote: string, branch: string) =>

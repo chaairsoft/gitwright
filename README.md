@@ -112,7 +112,8 @@ fully bilingual (English/Arabic with true RTL).
 |---|---|
 | ✅ Stage / unstage | Whole files **and individual hunks** (`git apply --cached`, reversed for unstage) |
 | ✅ Commit / amend | Protected-branch guard on `main`/`master`, with an explicit override |
-| ✅ Merge | Into the current branch, with an optional merge commit and branch cleanup; a conflicting merge is aborted |
+| ✅ Merge | Into the current branch, with an optional merge commit and branch cleanup |
+| ✅ Conflicts | Merge stops on conflicts; resolve per hunk (ours/theirs/both) or per file, abort, then commit |
 | ✅ Branches | Create, switch, rename, delete, compare; check out remote branches; default-branch badge |
 | ✅ Fetch / pull / push | Upstream setup, ahead/behind counts, clear errors |
 | ✅ Stash | Push (incl. untracked), list, apply, pop, drop |
@@ -192,9 +193,9 @@ These are deliberate or known gaps — not marketing omissions.
 
 ### Git behaviour
 
-- **No conflict resolution.** Conflicted files are marked `U`; resolving happens in your
-  editor or terminal. A three-way merge UI is the largest remaining feature, so a merge that
-  conflicts is aborted instead of left in progress.
+- **Conflicts are resolved per hunk or per file, not in a three-way editor.** Merges stop on
+  conflicts and the resolver offers ours/theirs/both (plus the base section when git writes
+  it) or a whole-file side. There is no line-level editing of the result or a three-pane view.
 - **No rebase, reset, revert or force-push.** Interactive rebase and history rewriting are
   out of scope for the agent, by design.
 - **No worktrees, submodules or LFS management.** They are not detected or displayed either.
@@ -238,7 +239,7 @@ These are deliberate or known gaps — not marketing omissions.
 
 ### Testing and security limits
 
-- **56 Rust tests and 15 frontend tests, but no E2E yet.** End-to-end coverage is still missing.
+- **57 Rust tests and 15 frontend tests, but no E2E yet.** End-to-end coverage is still missing.
 - Secret redaction before sending context to the model is **heuristic** (markers and
   patterns). Very short or unlabelled secrets can slip through.
 - The app inherits your Git identity: it can reach anything your credentials can. There are
@@ -320,7 +321,7 @@ Legend: ✅ shipped · 🚧 in progress · ⬜ planned · effort: S (days), M (1
 
 | Task | Effort |
 |---|---|
-| Conflict resolution with a three-way merge editor | XL |
+| Three-way conflict editor with a base pane and line-level choices | L |
 | Interactive rebase (squash / fixup / reorder) | L |
 | Worktrees, plus submodule and LFS status | L |
 | Commit signing (GPG/SSH) and verification badges | M |
@@ -521,7 +522,7 @@ reset from `Settings → Appearance`.
 ## Tests and CI
 
 ```bash
-cargo test --manifest-path src-tauri/Cargo.toml     # 56 tests
+cargo test --manifest-path src-tauri/Cargo.toml     # 57 tests
 npm test                                            # 15 frontend tests
 npm run build                                       # typecheck + bundle
 npm test                                            # Vitest

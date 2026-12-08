@@ -56,6 +56,10 @@ pub struct RepoSummary {
     pub default_branch: String,
     pub protected_branch: bool,
     pub has_commits: bool,
+    /// A merge is in progress (MERGE_HEAD exists).
+    pub merging: bool,
+    /// Default message git prepared for the merge, e.g. "Merge branch 'x'".
+    pub merge_message: Option<String>,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -130,6 +134,8 @@ pub struct MergeOutcome {
     pub state: RepoState,
     /// The merged branch was removed afterwards (local only).
     pub deleted: bool,
+    /// Non-zero when the merge stopped on conflicts and is left in progress.
+    pub conflicts: usize,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -597,6 +603,16 @@ async fn read_summary(root: &str) -> GResult<RepoSummary> {
 
     let protected_branch = !detached && (branch == "main" || branch == "master");
 
+    let merging = run_raw(root, &["rev-parse", "-q", "--verify", "MERGE_HEAD"])
+        .await?
+        .code
+        == 0;
+    let merge_message = if merging {
+        read_merge_message(root).await
+    } else {
+        None
+    };
+
     Ok(RepoSummary {
         root: root.to_string(),
         name,
@@ -612,7 +628,31 @@ async fn read_summary(root: &str) -> GResult<RepoSummary> {
         default_branch,
         protected_branch,
         has_commits,
+        merging,
+        merge_message,
     })
+}
+
+/// First line of `.git/MERGE_MSG`, the message git would use for the merge.
+async fn read_merge_message(root: &str) -> Option<String> {
+    let out = run_raw(root, &["rev-parse", "--git-path", "MERGE_MSG"])
+        .await
+        .ok()?;
+    if out.code != 0 {
+        return None;
+    }
+    let path = out.stdout.trim();
+    if path.is_empty() {
+        return None;
+    }
+    let full = if Path::new(path).is_absolute() {
+        PathBuf::from(path)
+    } else {
+        Path::new(root).join(path)
+    };
+    let text = std::fs::read_to_string(full).ok()?;
+    let first = text.lines().next().unwrap_or("").trim();
+    (!first.is_empty()).then(|| first.to_string())
 }
 
 async fn read_branches(root: &str) -> GResult<Vec<BranchInfo>> {
@@ -1171,8 +1211,16 @@ pub async fn merge_branch(
             .filter(|l| !l.trim().is_empty())
             .collect();
         let in_progress = Path::new(root).join(".git/MERGE_HEAD").exists();
+        if in_progress && !files.is_empty() {
+            // Keep the merge: the resolver finishes it, or the user aborts.
+            return Ok(MergeOutcome {
+                state: state(root).await?,
+                deleted: false,
+                conflicts: files.len(),
+            });
+        }
         if in_progress {
-            // Abort so the repository is never left mid-merge without a conflict UI.
+            // A merge that failed without conflicts cannot be finished here.
             run_ok(root, &["merge", "--abort"]).await?;
         }
         let detail = out.stderr.trim();
@@ -1200,7 +1248,58 @@ pub async fn merge_branch(
     Ok(MergeOutcome {
         state: state(root).await?,
         deleted,
+        conflicts: 0,
     })
+}
+
+/// Finishes nothing: it restores the pre-merge worktree and index.
+pub async fn abort_merge(root: &str) -> GResult<RepoState> {
+    let _guard = lock_repo(root).await;
+    run_ok(root, &["merge", "--abort"]).await?;
+    state(root).await
+}
+
+/// Resolves one conflicted file by taking a whole side (ours/theirs) and
+/// staging it. When that side deleted the file, the resolution is a deletion.
+pub async fn resolve_side(root: &str, path: &str, side: &str) -> GResult<RepoState> {
+    let _guard = lock_repo(root).await;
+    let rel = safe_rel_path(path)?;
+    if rel.trim().is_empty() {
+        return msg("invalid path");
+    }
+    let flag = match side {
+        "ours" => "--ours",
+        "theirs" => "--theirs",
+        _ => return msg("side must be ours or theirs"),
+    };
+
+    let out = run_ok(root, &["ls-files", "-u", "-z", "--", &rel]).await?;
+    let mut stages = [false; 4];
+    let mut conflicted = false;
+    for record in out.split('\0').filter(|record| !record.is_empty()) {
+        conflicted = true;
+        if let Some(stage) = record
+            .split_whitespace()
+            .nth(2)
+            .and_then(|stage| stage.parse::<usize>().ok())
+        {
+            if stage < stages.len() {
+                stages[stage] = true;
+            }
+        }
+    }
+    if !conflicted {
+        return msg(format!("{rel} is not conflicted"));
+    }
+
+    let present = if side == "ours" { stages[2] } else { stages[3] };
+    if present {
+        run_ok(root, &["checkout", flag, "--", &rel]).await?;
+        run_ok(root, &["add", "--", &rel]).await?;
+    } else {
+        run_ok(root, &["rm", "-f", "--", &rel]).await?;
+    }
+    state(root).await
 }
 
 pub async fn rename_branch(root: &str, from: &str, to: &str) -> GResult<RepoState> {
@@ -3263,26 +3362,6 @@ mod tests_clone {
         assert!(st.branches.iter().any(|b| b.name == "feat/y"));
         assert!(!st.branches.iter().any(|b| b.name == "feat/x"));
 
-        // Conflicting merges are aborted instead of leaving a half-merge behind.
-        sh(
-            Path::new(&root),
-            &["switch", "-q", "-c", "conflict", "main"],
-        );
-        fs::write(Path::new(&root).join("b.txt"), "from conflict\n").unwrap();
-        sh(
-            Path::new(&root),
-            &["commit", "-q", "-am", "conflict: change b"],
-        );
-        sh(Path::new(&root), &["switch", "-q", "feat/y"]);
-        fs::write(Path::new(&root).join("b.txt"), "from feat/y\n").unwrap();
-        sh(Path::new(&root), &["commit", "-q", "-am", "feat: change b"]);
-        let err = merge_branch(&root, "conflict", false, None, true)
-            .await
-            .unwrap_err()
-            .to_string();
-        assert!(err.contains("merge aborted"), "unexpected: {err}");
-        assert!(!Path::new(&root).join(".git/MERGE_HEAD").exists());
-
         // Tags and remote branches travel through the remote.
         sh(Path::new(&root), &["tag", "v9.9.9"]);
         push_tag(&root, "origin", "v9.9.9").await.unwrap();
@@ -3297,6 +3376,65 @@ mod tests_clone {
             .is_err());
         assert!(rename_branch(&root, "feat/y", "bad name").await.is_err());
         assert!(delete_remote_branch(&root, "nope", "feat/y").await.is_err());
+    }
+
+    #[tokio::test]
+    async fn merge_conflicts_stay_open_until_resolved() {
+        let src = source_repo();
+        let root = src.path().to_str().unwrap().to_string();
+
+        sh(src.path(), &["switch", "-q", "-c", "topic"]);
+        fs::write(src.path().join("a.txt"), "theirs\n").unwrap();
+        sh(src.path(), &["commit", "-q", "-am", "topic: change a"]);
+
+        sh(src.path(), &["switch", "-q", "main"]);
+        fs::write(src.path().join("a.txt"), "ours\n").unwrap();
+        sh(src.path(), &["commit", "-q", "-am", "main: change a"]);
+
+        let out = merge_branch(&root, "topic", false, None, true)
+            .await
+            .unwrap();
+        assert_eq!(out.conflicts, 1);
+        assert!(!out.deleted);
+        assert!(out.state.summary.merging);
+        assert!(out.state.summary.merge_message.is_some());
+        assert!(src.path().join(".git/MERGE_HEAD").exists());
+
+        // Take our whole file: resolved, but the merge is still open.
+        let st = resolve_side(&root, "a.txt", "ours").await.unwrap();
+        assert!(st.files.iter().all(|file| !file.conflicted));
+        assert!(st.summary.merging);
+        assert_eq!(
+            fs::read_to_string(src.path().join("a.txt")).unwrap(),
+            "ours\n"
+        );
+
+        // Abort restores the pre-merge state.
+        let st = abort_merge(&root).await.unwrap();
+        assert!(!st.summary.merging);
+        assert!(!src.path().join(".git/MERGE_HEAD").exists());
+
+        // Resolve the other way and let the normal commit finish the merge.
+        let out = merge_branch(&root, "topic", false, None, false)
+            .await
+            .unwrap();
+        assert_eq!(out.conflicts, 1);
+        let st = resolve_side(&root, "a.txt", "theirs").await.unwrap();
+        assert!(st
+            .files
+            .iter()
+            .any(|file| file.path == "a.txt" && file.staged));
+        let done = commit(&root, "Merge branch 'topic'", false, true)
+            .await
+            .unwrap();
+        assert!(!done.state.summary.merging);
+        assert_eq!(
+            fs::read_to_string(src.path().join("a.txt")).unwrap(),
+            "theirs\n"
+        );
+
+        assert!(resolve_side(&root, "a.txt", "ours").await.is_err());
+        assert!(resolve_side(&root, "a.txt", "mine").await.is_err());
     }
 
     #[tokio::test]

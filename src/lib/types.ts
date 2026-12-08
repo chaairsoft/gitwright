@@ -13,6 +13,9 @@ export interface RepoSummary {
   defaultBranch: string;
   protectedBranch: boolean;
   hasCommits: boolean;
+  /** A merge is in progress (MERGE_HEAD exists). */
+  merging: boolean;
+  mergeMessage: string | null;
 }
 
 export interface FileStatus {
@@ -105,6 +108,8 @@ export interface MergeOutcome {
   state: RepoState;
   /** The merged branch was removed afterwards. */
   deleted: boolean;
+  /** Non-zero when the merge stopped on conflicts and is left in progress. */
+  conflicts: number;
 }
 
 export interface CommitResult {

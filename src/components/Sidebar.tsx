@@ -629,18 +629,19 @@ function SidebarBase({ onOpenSettings }: { onOpenSettings: () => void }) {
               e.preventDefault();
               if (!mergeTarget) return;
               const target = mergeTarget;
-              const ok = await mergeBranch(
+              const result = await mergeBranch(
                 target,
                 mergeNoFf,
                 mergeMessage.trim() || null,
                 mergeDelete,
               );
-              if (ok) {
+              if (result) {
                 setMergeTarget(null);
                 setMergeMessage("");
               }
-              // After the dialog closes: a failed push must not undo the merge.
-              if (ok && mergeDeleteRemote && mergeRemote) {
+              // Only a finished merge touches the remote; a stopped one is
+              // resolved first. A failed push must not undo the merge.
+              if (result && result.conflicts === 0 && mergeDeleteRemote && mergeRemote) {
                 await deleteRemoteBranch(mergeRemote.remote, target);
               }
             }}

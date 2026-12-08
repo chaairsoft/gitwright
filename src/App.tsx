@@ -36,6 +36,7 @@ import { CommitDetailsPanel } from "@/components/CommitDetailsPanel";
 import { CommitComposer } from "@/components/CommitComposer";
 import { HistoryPanel } from "@/components/HistoryPanel";
 import { AgentPanel } from "@/components/AgentPanel";
+import { ConflictResolver } from "@/components/ConflictResolver";
 
 /** CodeMirror and its grammars load on the first visit to the Files tab. */
 const FilesPanel = lazy(() =>
@@ -71,6 +72,7 @@ export default function App() {
   const booted = useStore((s) => s.booted);
   const state = useStore((s) => s.state);
   const files = useStore((s) => s.state?.files ?? NO_FILES);
+  const selected = useStore((s) => s.selected);
   const protectedPrompt = useStore((s) => s.protectedPrompt);
   const dismissProtected = useStore((s) => s.dismissProtected);
   const initPrompt = useStore((s) => s.initPrompt);
@@ -176,6 +178,10 @@ export default function App() {
   const fullscreen = panelSupported && diffFullscreen;
   const showPanel = panelSupported && (diffPanelVisible || fullscreen);
   const repoRoot = state?.summary.root ?? null;
+  const selectedFile = selected
+    ? files.find((file) => file.path === selected.path)
+    : undefined;
+  const resolvingConflict = !!selectedFile?.conflicted;
 
   useEffect(() => {
     if (tab === "files") setFilesOpened(true);
@@ -343,7 +349,13 @@ export default function App() {
                   }
                   style={{ width: fullscreen ? "100%" : `${diffPanelWidth}%` }}
                 >
-                  {tab === "history" && selectedCommit ? <CommitDetailsPanel /> : <DiffView />}
+                  {tab === "history" && selectedCommit ? (
+                    <CommitDetailsPanel />
+                  ) : resolvingConflict ? (
+                    <ConflictResolver />
+                  ) : (
+                    <DiffView />
+                  )}
                 </div>
               </>
             ) : null}
