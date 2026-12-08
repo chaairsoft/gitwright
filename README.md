@@ -23,7 +23,7 @@ plan, then run it against real `git`.
 - [Why](#why)
 - [Features](#features)
 - [Limitations](#limitations)
-- [Task list and roadmap](#task-list-and-roadmap)
+- [Roadmap](roadmap.md)
 - [Requirements](#requirements)
 - [Run from source](#run-from-source)
 - [Build and release](#build-and-release)
@@ -247,104 +247,10 @@ These are deliberate or known gaps — not marketing omissions.
 
 ---
 
-## Task list and roadmap
+## Roadmap
 
-Legend: ✅ shipped · 🚧 in progress · ⬜ planned · effort: S (days), M (1–2 weeks), L (a month), XL (project).
-
-### Shipped
-
-**Agent**
-
-- ✅ Plan and execute with a closed action schema and explicit approval
-- ✅ Explain/diagnose mode and multi-turn context, with streamed answers and a stop button
-- ✅ AI commit messages, PR descriptions and release notes
-- ✅ Repository conventions from `.gitwright/rules.md`
-- ✅ Append-only audit log for every write operation
-
-**Git**
-
-- ✅ File and hunk staging, commit/amend, protected-branch guard
-- ✅ Branches (incl. remote checkout, rename, remote delete), merges, tags, stash, remotes,
-  fetch/pull/push, discard, undo via reflog
-- ✅ Unified and split diffs, wrap, full screen, per-repository layout memory
-- ✅ Commit details, blame, file history, history search, reflog viewer
-- ✅ Clone with branch discovery, shallow depth, live progress and cancel
-
-**GitHub**
-
-- ✅ PR list, details, checks and review state
-- ✅ Approve / request changes / comment, edit, close/reopen, draft toggle
-- ✅ Merge (merge/squash/rebase), auto-merge, releases
-- ✅ Account, protocol and scope detection
-
-**Platform and quality**
-
-- ✅ English and Arabic UI with RTL, 7 accents, 4 neutrals, custom hex with WCAG check
-- ✅ Bundled OFL fonts, reduce-motion switch
-- ✅ Onboarding, shortcuts dialog, collapsible/resizable panels
-- ✅ Keychain storage with `0600` fallback, Git status panel with a live `ls-remote` test
-- ✅ Per-repository write mutex; fetch, pull, push and the model call can be stopped
-- ✅ About tab with diagnostics, UI preferences reset
-- ✅ Signed auto-update from GitHub Releases
-- ✅ Full icon set (`.ico`, `.icns`, store assets), MIT license
-- ✅ Typed Rust error codes translated in the UI, so failures read as actions
-- ✅ Frontend tests (Vitest) for translations, error mapping and preferences
-- ✅ CI: `cargo fmt --check`, `clippy -D warnings`, tests on Linux and macOS, Windows compile
-  check, `tsc` + Vite build, Dependabot
-
-### Next
-
-| Area | Task | Effort |
-|---|---|---|
-| Agent | Optional "run approved checks after the plan" step | M |
-| Agent | Prompt templates per task, and an in-app `.gitwright/rules.md` editor | S |
-| Git | Minimum Git version check at startup with a clear message | S |
-| Git | Selective stash (chosen files, or stash into a new branch) | S |
-| Git | Command history with one-click undo of the last write | M |
-| Review | PR diffs, inline comments, threads and resolve | L |
-| Review | Re-run CI checks and show the full logs | S |
-| Review | File tree with a read-only viewer wired to blame and history | M |
-| Diff | Syntax highlighting, word-level diff, image diff | M |
-| Diff | Line-level staging, ignore-whitespace toggle | M |
-| Platform | Window state persistence, file watcher, command palette (`⌘K`) | S |
-| Platform | Open in external editor at the selected line; desktop notifications; tray icon | M |
-| Platform | Accessibility modes (high contrast, colour-blind, `forced-colors`), theme import/export | M |
-| Platform | Font size/density and a live preview in Appearance | S |
-| Quality | E2E tests via `tauri-driver` (unit-level frontend tests exist) | M |
-| Quality | Log levels and an exportable diagnostics bundle | S |
-| Quality | Stronger secret redaction (entropy detection, file denylist) | M |
-| Quality | Windows runtime testing (CRLF, long paths, `git.exe`) | M |
-| Quality | `gh` retry/backoff and one network timeout policy | S |
-| Quality | Single-instance guard so two windows cannot share a repository | S |
-
-### Later
-
-| Task | Effort |
-|---|---|
-| Three-way conflict editor with a base pane and line-level choices | L |
-| Interactive rebase (squash / fixup / reorder) | L |
-| Worktrees, plus submodule and LFS status | L |
-| Commit signing (GPG/SSH) and verification badges | M |
-| Second provider: GitLab / Bitbucket / Gitea | L |
-| Commit graph (DAG) and comparing any two commits or tags | L |
-| Global search across files, branches and tags | M |
-| Multi-repository tabs and detached diff windows | L |
-| Local model presets (Ollama / LM Studio), provider profiles, proxy support | M |
-| Cost and rate limits with usage display | M |
-| Code signing and notarization (Authenticode, Apple) | M |
-
-### Out of scope
-
-- Force-push from the UI; use the terminal when you need it.
-- Managing LFS or submodules (status display is planned, management is not).
-- A complete in-app code review experience; GitHub does that better.
-- Splash screens, a theme marketplace or a plugin system.
-- Loading fonts from the internet (breaks CSP and offline use).
-- A full IDE (syntax highlighting, language servers, multi-file tabs). The built-in editor is
-  plain text; "open in your editor" stays the intended path for real work.
-
-Effort estimates are rough. Every item above must keep the security invariants: argv only, a
-closed action schema, explicit approval, and an audit line for each write.
+What is shipped, what comes next, what is later and what is out of scope lives in
+[roadmap.md](roadmap.md) ([العربية](roadmap-ar.md)).
 
 ## Requirements
 
@@ -535,7 +441,6 @@ Continuous integration runs on every push and pull request:
 - `npm test` (Vitest) on the frontend job
 - Windows compile check
 - `tsc --noEmit` + Vite production build
-- Dependabot for Cargo, npm and GitHub Actions
 
 ---
 

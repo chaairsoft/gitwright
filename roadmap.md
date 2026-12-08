@@ -1,0 +1,145 @@
+# Roadmap
+
+Every feature of Gitwright with its current status. For the user-facing overview, see
+[README.md](README.md). Arabic version: [roadmap-ar.md](roadmap-ar.md).
+
+**Status**
+
+- ✅ **Available now** — shipped and covered by tests where it matters
+- 🚧 **Coming next** — designed and planned, not started or in progress
+- 💤 **Later** — wanted, but after the next list
+- 🚫 **Out of scope** — deliberately not built
+
+**Effort** for pending work: S (days), M (1–2 weeks), L (a month), XL (a project).
+
+## Agent
+
+| Feature | Status | Effort |
+|---|---|---|
+| Plan and execute with a closed action schema and explicit approval | ✅ | — |
+| Explain/diagnose mode, multi-turn context, streamed answers and a stop button | ✅ | — |
+| AI commit messages, PR descriptions and release notes | ✅ | — |
+| Repository conventions from `.gitwright/rules.md` | ✅ | — |
+| Append-only audit log for every write operation | ✅ | — |
+| Optional "run approved checks after the plan" step | 🚧 | M |
+| Prompt templates per task, and an in-app `.gitwright/rules.md` editor | 🚧 | S |
+
+## Git
+
+| Feature | Status | Effort |
+|---|---|---|
+| File and hunk staging, commit/amend, protected-branch guard | ✅ | — |
+| Branches: create, switch, rename, delete, compare, check out remote branches | ✅ | — |
+| Merge with an optional merge commit, branch cleanup, a three-pane conflict window, abort and completion | ✅ | — |
+| A rejected push becomes fetch → merge `origin/<branch>` → push | ✅ | — |
+| Remote-tracking base merges for pull-request conflicts, after a fetch and head sync | ✅ | — |
+| Tags: create, list, delete, push one | ✅ | — |
+| Stash: push (incl. untracked), list, apply, pop, drop | ✅ | — |
+| Remotes: add, edit URL, remove, multiple remotes | ✅ | — |
+| Fetch, pull, push, upstream setup, ahead/behind counts | ✅ | — |
+| Discard changes, undo the last commit via reflog | ✅ | — |
+| Initialize a repository in any folder | ✅ | — |
+| Minimum Git version check at startup with a clear message | 🚧 | S |
+| Selective stash (chosen files, or stash into a new branch) | 🚧 | S |
+| Command history with one-click undo of the last write | 🚧 | M |
+| Merge a remote-tracking branch (`origin/x`) from the UI | 🚧 | S |
+| Revert a commit and soft/mixed reset, with confirmation | 🚧 | M |
+| Non-interactive rebase onto the upstream branch, with abort | 🚧 | M |
+| Push all tags, and an optional guard when merging into a protected branch | 🚧 | S |
+| History pagination beyond the newest 60 commits | 🚧 | S |
+| Interactive rebase (squash / fixup / reorder) | 💤 | L |
+| Worktrees, submodule and LFS status | 💤 | L |
+| Commit signing (GPG/SSH) and verification badges | 💤 | M |
+
+## Files and editor
+
+| Feature | Status | Effort |
+|---|---|---|
+| `.gitignore`-aware worktree tree, with a show-ignored toggle | ✅ | — |
+| Create, rename and delete files and folders | ✅ | — |
+| CodeMirror editor: highlighting, search, ⌘S, 2 MB/binary read-only limits | ✅ | — |
+| Open the repository or a file in the default app | ✅ | — |
+| Line-level three-way conflict editor with a base pane | 💤 | L |
+| A full IDE (language servers, diagnostics, multi-file tabs) | 🚫 | — |
+
+## GitHub and review
+
+| Feature | Status | Effort |
+|---|---|---|
+| PR list, details, checks and review state | ✅ | — |
+| Approve / request changes / comment, edit, close/reopen, draft toggle | ✅ | — |
+| Merge (squash / merge / rebase), auto-merge, delete the head branch | ✅ | — |
+| Releases, with AI-drafted notes | ✅ | — |
+| Publish a repository (owner, name, description, public/private) | ✅ | — |
+| Resolve PR conflicts locally from the merge dialog | ✅ | — |
+| Draft detection and "mark ready for review" | ✅ | — |
+| Account, protocol and scope detection | ✅ | — |
+| PR diffs, inline comments, threads and resolve | 🚧 | L |
+| Re-run CI checks and show the full logs | 🚧 | S |
+| File tree with a read-only viewer wired to blame and history | 🚧 | M |
+| Fork-aware PR creation and checkout | 💤 | M |
+| GitHub Enterprise and SSO-aware error handling | 💤 | M |
+| Second provider: GitLab / Bitbucket / Gitea | 💤 | L |
+
+## Diffs and inspection
+
+| Feature | Status | Effort |
+|---|---|---|
+| Unified and split diffs, wrap, full screen, per-repository layout memory | ✅ | — |
+| Commit details, blame, file history, history search, reflog viewer | ✅ | — |
+| History marks commits that are not pushed yet | ✅ | — |
+| Syntax highlighting, word-level diff and image diff | 🚧 | M |
+| Line-level staging and an ignore-whitespace toggle | 🚧 | M |
+| Commit graph (DAG) and comparing any two commits or tags | 💤 | L |
+| Global search across files, branches and tags | 💤 | M |
+
+## Platform
+
+| Feature | Status | Effort |
+|---|---|---|
+| English and Arabic UI with RTL, 7 accents, 4 neutrals, custom hex with WCAG check | ✅ | — |
+| Bundled OFL fonts, reduce-motion switch | ✅ | — |
+| Onboarding, shortcuts dialog, collapsible/resizable panels | ✅ | — |
+| Keychain storage with `0600` fallback, Git status panel with a live `ls-remote` test | ✅ | — |
+| Per-repository write mutex; fetch, pull, push and the model call can be stopped | ✅ | — |
+| About tab with diagnostics, UI preferences reset | ✅ | — |
+| Signed auto-update from GitHub Releases | ✅ | — |
+| Full icon set (`.ico`, `.icns`, store assets), MIT license | ✅ | — |
+| Typed Rust error codes translated in the UI | ✅ | — |
+| Window state persistence, file watcher, command palette (`⌘K`) | 🚧 | S |
+| Open in external editor at the selected line; desktop notifications; tray icon | 🚧 | M |
+| Accessibility modes (high contrast, colour-blind, `forced-colors`), theme import/export | 🚧 | M |
+| Font size/density and a live preview in Appearance | 🚧 | S |
+| List virtualization and remote-branch pagination for very large repositories | 🚧 | M |
+| Single-instance guard so two windows cannot share a repository | 🚧 | S |
+| Multi-repository tabs and detached diff windows | 💤 | L |
+| Local model presets (Ollama / LM Studio), provider profiles, proxy support | 💤 | M |
+| Cost and rate limits with usage display | 💤 | M |
+
+## Quality and release
+
+| Feature | Status | Effort |
+|---|---|---|
+| Frontend tests (Vitest) for translations, error mapping and preferences | ✅ | — |
+| CI: `cargo fmt --check`, `clippy -D warnings`, tests on Linux and macOS, Windows compile check, `tsc` + Vite build | ✅ | — |
+| E2E tests via `tauri-driver` | 🚧 | M |
+| Log levels and an exportable diagnostics bundle | 🚧 | S |
+| Stronger secret redaction (entropy detection, file denylist) | 🚧 | M |
+| Windows runtime testing (CRLF, long paths, `git.exe`) and a manual macOS pass | 🚧 | M |
+| `gh` retry/backoff and one network timeout policy | 🚧 | S |
+| Pin Node and Rust toolchains; add CHANGELOG, SECURITY and issue/PR templates | 🚧 | S |
+| Publish v0.1.0 and make the repository public so the updater can serve it | 🚧 | S |
+| Code signing and notarization (Authenticode, Apple) | 💤 | M |
+| Sandboxed packaging (Flatpak/Snap) that still reaches git config, the SSH agent and the keychain | 💤 | L |
+
+## Out of scope
+
+- Force-push from the UI; use the terminal when you need it.
+- Managing LFS or submodules (status display is planned, management is not).
+- A complete in-app code review experience; GitHub does that better.
+- Splash screens, a theme marketplace or a plugin system.
+- Loading fonts from the internet (breaks CSP and offline use).
+- A full code editor; "open in your editor" is the intended path for real work.
+
+Every item above must keep the security invariants: argv only, a closed action schema, explicit
+approval, and an audit line for each write.
