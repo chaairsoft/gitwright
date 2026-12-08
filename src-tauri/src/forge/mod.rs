@@ -5,15 +5,19 @@
 pub mod error;
 pub mod host;
 pub mod model;
+pub mod registry;
 
 use crate::git;
 
 pub use error::ForgeError;
-pub use model::{ForgeKind, HostProfile, RemoteHost, RepoId, Transport};
+pub use model::{ForgeKind, HostOverride, HostProfile, RemoteHost, RepoId, Transport};
 
 /// Lists the open repository's remotes with the host they point at. Display
 /// URLs are stripped of credentials before they leave Rust.
-pub async fn remote_hosts(root: &str) -> Result<Vec<RemoteHost>, ForgeError> {
+pub async fn remote_hosts(
+    root: &str,
+    overrides: &[HostOverride],
+) -> Result<Vec<RemoteHost>, ForgeError> {
     let remotes = git::remotes(root)
         .await
         .map_err(|error| ForgeError::Git(error.to_string()))?;
@@ -23,16 +27,23 @@ pub async fn remote_hosts(root: &str) -> Result<Vec<RemoteHost>, ForgeError> {
         .map(|remote| {
             let url = host::sanitize_url(&remote.url);
             match host::detect(&remote.url) {
-                Some(found) => RemoteHost {
-                    remote: remote.name,
-                    url,
-                    host: Some(found.repo.host),
-                    path: Some(found.repo.path),
-                    kind: found.repo.kind,
-                    transport: found.transport,
-                    web_base: Some(found.profile.web_base),
-                    api_base: found.profile.api_base,
-                },
+                Some(found) => {
+                    let detected_host = found.repo.host;
+                    let saved = overrides.iter().find(|entry| entry.host == detected_host);
+                    let kind = saved.map(|entry| entry.kind).unwrap_or(found.repo.kind);
+                    let profile = HostProfile::for_host(&detected_host, kind);
+                    RemoteHost {
+                        remote: remote.name,
+                        url,
+                        host: Some(detected_host),
+                        path: Some(found.repo.path),
+                        kind,
+                        transport: found.transport,
+                        overridden: saved.is_some(),
+                        web_base: Some(profile.web_base),
+                        api_base: profile.api_base,
+                    }
+                }
                 None => RemoteHost {
                     remote: remote.name,
                     url,
@@ -40,6 +51,7 @@ pub async fn remote_hosts(root: &str) -> Result<Vec<RemoteHost>, ForgeError> {
                     path: None,
                     kind: ForgeKind::Unknown,
                     transport: Transport::Other,
+                    overridden: false,
                     web_base: None,
                     api_base: None,
                 },
@@ -83,12 +95,41 @@ mod tests {
             ],
         );
 
-        let hosts = remote_hosts(root).await.unwrap();
+        let hosts = remote_hosts(root, &[]).await.unwrap();
         assert_eq!(hosts.len(), 1);
         assert_eq!(hosts[0].remote, "origin");
         assert_eq!(hosts[0].kind, ForgeKind::GitHub);
         assert_eq!(hosts[0].path.as_deref(), Some("owner/repo"));
         assert_eq!(hosts[0].url, "https://github.com/owner/repo.git");
         assert!(!hosts[0].url.contains("secret"));
+    }
+
+    #[tokio::test]
+    async fn applies_a_saved_host_override() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().to_str().unwrap();
+        git(dir.path(), &["init", "-b", "main"]);
+        git(
+            dir.path(),
+            &[
+                "remote",
+                "add",
+                "origin",
+                "https://git.company.com/team/repo.git",
+            ],
+        );
+
+        let overrides = [HostOverride {
+            host: "git.company.com".into(),
+            kind: ForgeKind::GitLab,
+        }];
+        let hosts = remote_hosts(root, &overrides).await.unwrap();
+        assert_eq!(hosts.len(), 1);
+        assert_eq!(hosts[0].kind, ForgeKind::GitLab);
+        assert!(hosts[0].overridden);
+        assert_eq!(
+            hosts[0].api_base.as_deref(),
+            Some("https://git.company.com/api/v4")
+        );
     }
 }

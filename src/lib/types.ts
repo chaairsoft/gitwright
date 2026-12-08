@@ -302,6 +302,8 @@ export interface RemoteHost {
   path: string | null;
   kind: ForgeKind;
   transport: ForgeTransport;
+  /** True when the kind comes from a saved override. */
+  overridden: boolean;
   webBase: string | null;
   apiBase: string | null;
 }

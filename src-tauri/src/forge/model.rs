@@ -100,6 +100,16 @@ pub struct DetectedRemote {
     pub transport: Transport,
 }
 
+/// A provider the user chose for a host the app could not classify, or chose
+/// to correct. Only the kind is stored; the bases are derived again so they
+/// follow the kind.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct HostOverride {
+    pub host: String,
+    pub kind: ForgeKind,
+}
+
 /// One remote of the open repository, ready for the interface.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -112,6 +122,8 @@ pub struct RemoteHost {
     pub path: Option<String>,
     pub kind: ForgeKind,
     pub transport: Transport,
+    /// True when the kind comes from a saved override rather than detection.
+    pub overridden: bool,
     pub web_base: Option<String>,
     pub api_base: Option<String>,
 }

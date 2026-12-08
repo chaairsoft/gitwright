@@ -801,5 +801,9 @@
   "forge.gitea": "Gitea / Forgejo",
   "forge.bitbucket": "Bitbucket",
   "forge.azureDevOps": "Azure DevOps",
-  "forge.unknown": "Unknown"
+  "forge.unknown": "Unknown",
+  "settings.hosts.choose": "Choose provider",
+  "settings.hosts.saved": "Provider saved for this host.",
+  "settings.hosts.cleared": "Provider reset to automatic detection.",
+  "settings.hosts.reset": "Reset to automatic detection"
 }

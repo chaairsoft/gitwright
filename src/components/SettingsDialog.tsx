@@ -218,6 +218,14 @@ const FORGE_LABELS: Record<ForgeKind, MessageKey> = {
   unknown: "forge.unknown",
 };
 
+const FORGE_KINDS: ForgeKind[] = [
+  "gitHub",
+  "gitLab",
+  "gitea",
+  "bitbucket",
+  "azureDevOps",
+];
+
 function SettingsDialogBase({
   open,
   onOpenChange,
@@ -346,6 +354,28 @@ function SettingsDialogBase({
       .then(setHosts)
       .catch((err) => toast("error", errorText(err)))
       .finally(() => setHostsLoading(false));
+  };
+
+  const saveHostKind = async (host: RemoteHost, kind: ForgeKind) => {
+    if (!host.host) return;
+    try {
+      await api.setForgeHost(host.host, kind);
+      loadHosts();
+      toast("success", t("settings.hosts.saved"));
+    } catch (err) {
+      toast("error", errorText(err));
+    }
+  };
+
+  const resetHostKind = async (host: RemoteHost) => {
+    if (!host.host) return;
+    try {
+      await api.clearForgeHost(host.host);
+      loadHosts();
+      toast("success", t("settings.hosts.cleared"));
+    } catch (err) {
+      toast("error", errorText(err));
+    }
   };
 
   useEffect(() => {
@@ -897,13 +927,58 @@ function SettingsDialogBase({
                             key={`${host.remote}:${host.url}`}
                             className="rounded-md border border-border/70 bg-background/40 px-2.5 py-1.5"
                           >
-                            <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-1.5">
                               <span className="font-mono text-[10.5px] text-foreground/85">
                                 {host.remote}
                               </span>
-                              <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[9.5px] text-primary">
-                                {t(FORGE_LABELS[host.kind])}
-                              </span>
+                              {host.host ? (
+                                <Select
+                                  value={host.kind}
+                                  onValueChange={(value) =>
+                                    void saveHostKind(host, value as ForgeKind)
+                                  }
+                                >
+                                  <SelectTrigger className="h-6 w-[128px] gap-1 px-1.5 text-[10px]">
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {host.kind === "unknown" ? (
+                                      <SelectItem
+                                        value="unknown"
+                                        disabled
+                                        className="text-[11px]"
+                                      >
+                                        {t("settings.hosts.choose")}
+                                      </SelectItem>
+                                    ) : null}
+                                    {FORGE_KINDS.map((kind) => (
+                                      <SelectItem
+                                        key={kind}
+                                        value={kind}
+                                        className="text-[11px]"
+                                      >
+                                        {t(FORGE_LABELS[kind])}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                              ) : (
+                                <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[9.5px] text-primary">
+                                  {t(FORGE_LABELS[host.kind])}
+                                </span>
+                              )}
+                              {host.overridden ? (
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="size-5 shrink-0 text-muted-foreground"
+                                  title={t("settings.hosts.reset")}
+                                  aria-label={t("settings.hosts.reset")}
+                                  onClick={() => void resetHostKind(host)}
+                                >
+                                  <RotateCcw className="size-3" />
+                                </Button>
+                              ) : null}
                               <span
                                 dir="ltr"
                                 className="ms-auto min-w-0 truncate font-mono text-[10px] text-muted-foreground"

@@ -101,6 +101,11 @@ fn split_scp(url: &str) -> Option<(&str, &str)> {
     (!host.is_empty()).then_some((host, right))
 }
 
+/// Normalizes a hostname from the interface: lowercase, no port, no brackets.
+pub fn normalize_host(value: &str) -> Option<String> {
+    clean_host(value)
+}
+
 fn clean_host(value: &str) -> Option<String> {
     let value = value.trim();
     let stripped = if let Some(rest) = value.strip_prefix('[') {

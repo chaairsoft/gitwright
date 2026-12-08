@@ -8,6 +8,7 @@ import type {
   CommitDetails,
   CommitInfo,
   DiagnosticsInfo,
+  ForgeKind,
   GitAuthInfo,
   GitAuthTest,
   GitIdentity,
@@ -187,6 +188,9 @@ export const api = {
   auditTail: (limit = 100) => call<AuditEntry[]>("audit_tail", { limit }),
   diagnostics: () => call<DiagnosticsInfo>("diagnostics"),
   forgeHosts: (repo: string) => call<RemoteHost[]>("forge_hosts", { repo }),
+  setForgeHost: (host: string, kind: ForgeKind) =>
+    call<void>("set_forge_host", { host, kind }),
+  clearForgeHost: (host: string) => call<void>("clear_forge_host", { host }),
   gitIdentity: (repo: string | null) =>
     call<GitIdentity>("git_identity", { repo }),
   setGitIdentity: (

@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use tauri::{AppHandle, Manager};
 
+use crate::forge::model::HostOverride;
 use crate::llm::LlmCfg;
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
@@ -30,6 +31,10 @@ pub struct Stored {
     /// Persisted so the boot path never has to touch the OS keychain.
     #[serde(default)]
     pub key_store: String,
+    /// Hosts whose provider the user classified by hand. Detection stays the
+    /// default; an entry only overrides the kind for that host.
+    #[serde(default)]
+    pub host_overrides: Vec<HostOverride>,
 }
 
 impl Default for Stored {
@@ -40,6 +45,7 @@ impl Default for Stored {
             protect_main: true,
             recent_repos: Vec::new(),
             key_store: String::new(),
+            host_overrides: Vec::new(),
         }
     }
 }
@@ -258,4 +264,31 @@ pub fn llm_config(app: &AppHandle) -> Result<LlmCfg, String> {
         model: stored.model,
         api_key,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn loads_host_overrides_and_old_settings_files() {
+        let with_hosts = r#"{
+            "baseUrl": "https://api.example.com/v1",
+            "model": "m",
+            "protectMain": true,
+            "recentRepos": [],
+            "hostOverrides": [{ "host": "git.company.com", "kind": "gitLab" }]
+        }"#;
+        let stored: Stored = serde_json::from_str(with_hosts).unwrap();
+        assert_eq!(stored.host_overrides.len(), 1);
+        assert_eq!(
+            stored.host_overrides[0].kind,
+            crate::forge::ForgeKind::GitLab
+        );
+
+        // A settings.json written before host overrides existed still loads.
+        let old = r#"{ "baseUrl": "", "model": "", "protectMain": true, "recentRepos": [] }"#;
+        let stored: Stored = serde_json::from_str(old).unwrap();
+        assert!(stored.host_overrides.is_empty());
+    }
 }

@@ -801,5 +801,9 @@
   "forge.gitea": "Gitea / Forgejo",
   "forge.bitbucket": "Bitbucket",
   "forge.azureDevOps": "Azure DevOps",
-  "forge.unknown": "غير معروف"
+  "forge.unknown": "غير معروف",
+  "settings.hosts.choose": "اختر المزوّد",
+  "settings.hosts.saved": "حُفظ المزوّد لهذا المضيف.",
+  "settings.hosts.cleared": "أُعيد اكتشاف المزوّد تلقائيًا.",
+  "settings.hosts.reset": "العودة إلى الاكتشاف التلقائي"
 }

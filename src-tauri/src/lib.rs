@@ -990,10 +990,22 @@ async fn test_llm(base_url: String, model: String, api_key: String) -> Result<St
 }
 
 /// The remotes of the open repository, classified by hosting provider.
-/// Phase 0 is read-only: the adapters that use this information come next.
 #[tauri::command]
-async fn forge_hosts(repo: String) -> Result<Vec<forge::RemoteHost>, ApiError> {
-    forge::remote_hosts(&repo).await.map_err(e)
+async fn forge_hosts(app: AppHandle, repo: String) -> Result<Vec<forge::RemoteHost>, ApiError> {
+    let overrides = forge::registry::overrides(&app);
+    forge::remote_hosts(&repo, &overrides).await.map_err(e)
+}
+
+/// Classifies one host by hand: GitHub Enterprise, self-hosted GitLab or Gitea.
+#[tauri::command]
+fn set_forge_host(app: AppHandle, host: String, kind: forge::ForgeKind) -> Result<(), ApiError> {
+    forge::registry::set(&app, &host, kind).map_err(e)
+}
+
+/// Removes an override and returns to automatic detection for that host.
+#[tauri::command]
+fn clear_forge_host(app: AppHandle, host: String) -> Result<(), ApiError> {
+    forge::registry::clear(&app, &host).map_err(e)
 }
 
 #[tauri::command]
@@ -1280,6 +1292,8 @@ pub fn run() {
             show_main_window,
             diagnostics,
             forge_hosts,
+            set_forge_host,
+            clear_forge_host,
             git_identity,
             set_git_identity,
             git_auth_info,
