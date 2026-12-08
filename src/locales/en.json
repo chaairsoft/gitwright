@@ -707,5 +707,7 @@
   "error.pushRejected": "The remote has newer commits. Fetch and merge them before pushing.",
   "pushRejected.title": "Push rejected",
   "pushRejected.body": "The remote has commits that you don't have yet. Gitwright can fetch them, merge them into {branch}, and push again.",
-  "pushRejected.integrate": "Fetch, merge, and push"
+  "pushRejected.integrate": "Fetch, merge, and push",
+  "changes.listView": "List view",
+  "changes.treeView": "Tree view"
 }

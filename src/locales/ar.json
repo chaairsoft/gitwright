@@ -707,5 +707,7 @@
   "error.pushRejected": "المستودع البعيد فيه commits أحدث. اجلبها وادمجها قبل الدفع.",
   "pushRejected.title": "رُفض الدفع",
   "pushRejected.body": "المستودع البعيد فيه commits ليست عندك. يمكن لـGitwright جلبها ودمجها في {branch} ثم الدفع مجددًا.",
-  "pushRejected.integrate": "جلب ودمج ثم دفع"
+  "pushRejected.integrate": "جلب ودمج ثم دفع",
+  "changes.listView": "عرض قائمة",
+  "changes.treeView": "عرض شجرة"
 }

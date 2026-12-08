@@ -130,6 +130,7 @@ fully bilingual (English/Arabic with true RTL).
 
 | | |
 |---|---|
+| ✅ Changes | Staged and unstaged groups, as a flat list or a collapsible tree |
 | ✅ Diffs | Unified **and** split view, wrap/unwrap, full screen, per-hunk staging |
 | ✅ Commit details | Author, parents, message, file list, per-file diff, copy SHA, open on GitHub |
 | ✅ Blame | Full blame with author/time/commit, up to 3000 lines |

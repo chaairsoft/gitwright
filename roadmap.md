@@ -85,6 +85,7 @@ Every feature of Gitwright with its current status. For the user-facing overview
 
 | Feature | Status | Effort |
 |---|---|---|
+| Changes as a flat list or a collapsible tree, grouped by staged/unstaged | ✅ | — |
 | Unified and split diffs, wrap, full screen, per-repository layout memory | ✅ | — |
 | Commit details, blame, file history, history search, reflog viewer | ✅ | — |
 | History marks commits that are not pushed yet | ✅ | — |

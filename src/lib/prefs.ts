@@ -7,6 +7,7 @@ export type Theme = "light" | "dark" | "system";
 export type ResolvedTheme = "light" | "dark";
 export type Lang = "en" | "ar";
 export type DiffLayout = "unified" | "split";
+export type ChangesView = "list" | "tree";
 
 const PREFIX = "gitwright.";
 const THEME_KEY = `${PREFIX}theme`;
@@ -51,6 +52,7 @@ export interface LayoutSnapshot {
   branchSectionOpen: boolean;
   remoteSectionOpen: boolean;
   stashSectionOpen: boolean;
+  changesView: ChangesView;
 }
 
 export const DEFAULT_LAYOUT: LayoutSnapshot = {
@@ -64,6 +66,7 @@ export const DEFAULT_LAYOUT: LayoutSnapshot = {
   branchSectionOpen: true,
   remoteSectionOpen: true,
   stashSectionOpen: true,
+  changesView: "list",
 };
 
 function clamp(value: number, min: number, max: number) {
@@ -176,6 +179,7 @@ function sanitizeLayout(raw: unknown): LayoutSnapshot {
     branchSectionOpen: value.branchSectionOpen !== false,
     remoteSectionOpen: value.remoteSectionOpen !== false,
     stashSectionOpen: value.stashSectionOpen !== false,
+    changesView: value.changesView === "tree" ? "tree" : "list",
   };
 }
 
@@ -195,6 +199,7 @@ function currentLayout(state: PrefsState): LayoutSnapshot {
     branchSectionOpen: state.branchSectionOpen,
     remoteSectionOpen: state.remoteSectionOpen,
     stashSectionOpen: state.stashSectionOpen,
+    changesView: state.changesView,
   };
 }
 
@@ -224,6 +229,7 @@ interface PrefsState {
   branchSectionOpen: boolean;
   remoteSectionOpen: boolean;
   stashSectionOpen: boolean;
+  changesView: ChangesView;
   /** Session-only: full-screen diffs should not surprise you on restart. */
   diffFullscreen: boolean;
 

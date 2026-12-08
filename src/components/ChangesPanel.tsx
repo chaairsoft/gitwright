@@ -1,7 +1,8 @@
 import { useState, memo } from "react";
-import { CheckCheck, GitMerge, Minus, Plus, Trash2 } from "lucide-react";
+import { CheckCheck, ChevronRight, Folder, GitMerge, Minus, Plus, Trash2 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useI18n } from "@/lib/i18n";
+import { usePrefs } from "@/lib/prefs";
 import type { FileStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -52,6 +53,64 @@ function letterClass(letter: string) {
   }
 }
 
+type TreeNode =
+  | { kind: "dir"; name: string; path: string; count: number; children: TreeNode[] }
+  | { kind: "file"; name: string; file: FileStatus };
+
+function countTree(nodes: TreeNode[]): number {
+  return nodes.reduce(
+    (total, node) => total + (node.kind === "file" ? 1 : node.count),
+    0,
+  );
+}
+
+function buildTree(files: FileStatus[]): TreeNode[] {
+  interface Dir {
+    dirs: Map<string, Dir>;
+    files: FileStatus[];
+  }
+  const root: Dir = { dirs: new Map(), files: [] };
+  for (const file of files) {
+    const parts = file.path.split("/");
+    let dir = root;
+    for (const part of parts.slice(0, -1)) {
+      let next = dir.dirs.get(part);
+      if (!next) {
+        next = { dirs: new Map(), files: [] };
+        dir.dirs.set(part, next);
+      }
+      dir = next;
+    }
+    dir.files.push(file);
+  }
+
+  const convert = (dir: Dir, prefix: string): TreeNode[] => {
+    const dirs = [...dir.dirs.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([name, child]) => {
+        const path = prefix ? `${prefix}/${name}` : name;
+        const children = convert(child, path);
+        return {
+          kind: "dir" as const,
+          name,
+          path,
+          count: countTree(children),
+          children,
+        };
+      });
+    const leaves = [...dir.files]
+      .sort((a, b) => a.path.localeCompare(b.path))
+      .map((file) => ({
+        kind: "file" as const,
+        name: file.path.slice(file.path.lastIndexOf("/") + 1),
+        file,
+      }));
+    return [...dirs, ...leaves];
+  };
+
+  return convert(root, "");
+}
+
 function splitPath(path: string) {
   const idx = path.lastIndexOf("/");
   return idx === -1
@@ -63,10 +122,14 @@ function FileRow({
   file,
   staged,
   onDiscard,
+  depth = 0,
+  tree = false,
 }: {
   file: FileStatus;
   staged: boolean;
   onDiscard?: () => void;
+  depth?: number;
+  tree?: boolean;
 }) {
   const selected = useStore((s) => s.selected);
   const selectFile = useStore((s) => s.selectFile);
@@ -88,9 +151,10 @@ function FileRow({
   return (
     <div
       className={cn(
-        "group flex h-7 cursor-pointer items-center gap-2 rounded-md px-2 text-[11.5px]",
+        "group flex h-7 cursor-pointer items-center gap-2 rounded-md pe-2 text-[11.5px]",
         isSelected ? "bg-accent text-foreground" : "text-muted-foreground hover:bg-accent/50",
       )}
+      style={{ paddingInlineStart: 8 + depth * 12 }}
       onClick={activate}
       role="button"
       tabIndex={0}
@@ -102,7 +166,7 @@ function FileRow({
         {letter}
       </span>
       <span className="min-w-0 flex-1 truncate font-mono">
-        <span className="text-muted-foreground/55">{dir}</span>
+        {tree ? null : <span className="text-muted-foreground/55">{dir}</span>}
         <span className="text-foreground/90">{name}</span>
       </span>
       {file.origPath && !staged ? (
@@ -148,6 +212,72 @@ function FileRow({
   );
 }
 
+function TreeNodes({
+  nodes,
+  staged,
+  depth,
+  collapsed,
+  onToggle,
+  onDiscard,
+}: {
+  nodes: TreeNode[];
+  staged: boolean;
+  depth: number;
+  collapsed: Set<string>;
+  onToggle: (path: string) => void;
+  onDiscard?: (file: FileStatus) => void;
+}) {
+  return (
+    <>
+      {nodes.map((node) =>
+        node.kind === "dir" ? (
+          <div key={`d:${node.path}`}>
+            <button
+              type="button"
+              aria-expanded={!collapsed.has(node.path)}
+              title={node.path}
+              onClick={() => onToggle(node.path)}
+              className="flex w-full items-center gap-1.5 rounded-md py-0.5 text-start text-[11.5px] text-muted-foreground hover:bg-accent/50"
+              style={{ paddingInlineStart: 8 + depth * 12 }}
+            >
+              <ChevronRight
+                className={cn(
+                  "size-3 shrink-0 transition-transform",
+                  !collapsed.has(node.path) && "rotate-90",
+                )}
+              />
+              <Folder className="size-3 shrink-0 opacity-60" />
+              <span className="min-w-0 flex-1 truncate">{node.name}</span>
+              <span className="shrink-0 pe-1 text-[10px] text-muted-foreground/50">
+                {node.count}
+              </span>
+            </button>
+            {collapsed.has(node.path) ? null : (
+              <TreeNodes
+                nodes={node.children}
+                staged={staged}
+                depth={depth + 1}
+                collapsed={collapsed}
+                onToggle={onToggle}
+                onDiscard={onDiscard}
+              />
+            )}
+          </div>
+        ) : (
+          <FileRow
+            key={`${node.file.path}:${staged}`}
+            file={node.file}
+            staged={staged}
+            depth={depth}
+            tree
+            onDiscard={onDiscard ? () => onDiscard(node.file) : undefined}
+          />
+        ),
+      )}
+    </>
+  );
+}
+
 function Group({
   title,
   files,
@@ -162,11 +292,21 @@ function Group({
   const stagePaths = useStore((s) => s.stagePaths);
   const unstagePaths = useStore((s) => s.unstagePaths);
   const busy = useStore((s) => s.busy);
+  const view = usePrefs((s) => s.changesView);
   const { t } = useI18n();
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   // Conflicted files are staged by the resolver once they are clean.
   const bulk = files.filter((file) => !file.conflicted);
 
   if (files.length === 0) return null;
+
+  const toggleDir = (path: string) =>
+    setCollapsed((current) => {
+      const next = new Set(current);
+      if (next.has(path)) next.delete(path);
+      else next.add(path);
+      return next;
+    });
 
   return (
     <div className="mb-2">
@@ -203,14 +343,25 @@ function Group({
         </div>
       </div>
       <div className="space-y-px">
-        {files.map((file) => (
-          <FileRow
-            key={`${file.path}:${staged}`}
-            file={file}
+        {view === "tree" ? (
+          <TreeNodes
+            nodes={buildTree(files)}
             staged={staged}
-            onDiscard={staged ? undefined : () => onDiscard(file)}
+            depth={0}
+            collapsed={collapsed}
+            onToggle={toggleDir}
+            onDiscard={staged ? undefined : (file) => onDiscard(file)}
           />
-        ))}
+        ) : (
+          files.map((file) => (
+            <FileRow
+              key={`${file.path}:${staged}`}
+              file={file}
+              staged={staged}
+              onDiscard={staged ? undefined : () => onDiscard(file)}
+            />
+          ))
+        )}
       </div>
     </div>
   );

@@ -16,6 +16,7 @@ import { ShortcutsDialog } from "@/components/ShortcutsDialog";
 import {
   FolderGit2,
   FolderTree,
+  List,
   GitBranch,
   GitCommitHorizontal,
   GitPullRequest,
@@ -177,6 +178,7 @@ export default function App() {
   const sidebarWidth = usePrefs((s) => s.sidebarWidth);
   const updateLayout = usePrefs((s) => s.updateLayout);
   const diffFullscreen = usePrefs((s) => s.diffFullscreen);
+  const changesView = usePrefs((s) => s.changesView);
   const setDiffFullscreen = usePrefs((s) => s.setDiffFullscreen);
   const applyLayoutForRepo = usePrefs((s) => s.applyLayoutForRepo);
   const splitRef = useRef<HTMLDivElement>(null);
@@ -326,6 +328,42 @@ export default function App() {
                 </Tabs>
 
                 <div className="ms-auto flex shrink-0 items-center gap-1.5">
+                  {tab === "changes" ? (
+                    <div className="flex items-center gap-0.5">
+                      <Tip label={t("changes.listView")}>
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-pressed={changesView === "list"}
+                          className={cn(
+                            "size-6",
+                            changesView === "list"
+                              ? "text-foreground"
+                              : "text-muted-foreground",
+                          )}
+                          onClick={() => updateLayout({ changesView: "list" })}
+                        >
+                          <List className="size-3.5" />
+                        </Button>
+                      </Tip>
+                      <Tip label={t("changes.treeView")}>
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-pressed={changesView === "tree"}
+                          className={cn(
+                            "size-6",
+                            changesView === "tree"
+                              ? "text-foreground"
+                              : "text-muted-foreground",
+                          )}
+                          onClick={() => updateLayout({ changesView: "tree" })}
+                        >
+                          <FolderTree className="size-3.5" />
+                        </Button>
+                      </Tip>
+                    </div>
+                  ) : null}
                   <span className="hidden whitespace-nowrap font-mono text-[10px] text-muted-foreground/50 xl:inline">
                     {t("app.counts", { staged, changed })}
                   </span>
