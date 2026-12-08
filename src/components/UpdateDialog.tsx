@@ -1,5 +1,5 @@
 import { Download, Loader2, Rocket } from "lucide-react";
-import { useUpdater, formatBytes } from "@/lib/updater";
+import { useUpdater, formatBytes, formatDuration } from "@/lib/updater";
 import { useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,6 +19,8 @@ export function UpdateDialog() {
   const progress = useUpdater((s) => s.progress);
   const received = useUpdater((s) => s.received);
   const total = useUpdater((s) => s.total);
+  const speed = useUpdater((s) => s.speed);
+  const eta = useUpdater((s) => s.eta);
   const error = useUpdater((s) => s.error);
   const open = useUpdater((s) => s.dialogOpen);
   const close = useUpdater((s) => s.closeDialog);
@@ -71,6 +73,14 @@ export function UpdateDialog() {
                     total: formatBytes(total),
                   })}
             </p>
+            {phase === "downloading" && eta !== null && speed > 0 ? (
+              <p className="text-[10px] text-muted-foreground/70">
+                {t("update.speed", {
+                  speed: `${formatBytes(speed)}/s`,
+                  eta: formatDuration(eta),
+                })}
+              </p>
+            ) : null}
           </div>
         ) : null}
 

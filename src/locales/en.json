@@ -734,5 +734,6 @@
   "settings.update.autoHint": "Once a day, quietly. Signed releases only.",
   "settings.update.lastCheck": "Last checked {when}",
   "settings.update.neverChecked": "Never checked on this device.",
-  "settings.update.dev": "Update checks are disabled in development builds."
+  "settings.update.dev": "Update checks are disabled in development builds.",
+  "update.speed": "{speed} · {eta} left"
 }

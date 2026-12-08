@@ -63,6 +63,14 @@ function friendlyError(err: unknown) {
   return raw || tr("error.unknown");
 }
 
+export function formatDuration(seconds: number) {
+  if (!Number.isFinite(seconds) || seconds < 0) return "";
+  if (seconds < 60) return `${Math.max(1, Math.round(seconds))}s`;
+  const minutes = Math.floor(seconds / 60);
+  const rest = Math.round(seconds % 60);
+  return rest > 0 ? `${minutes}m ${rest}s` : `${minutes}m`;
+}
+
 function formatBytes(bytes: number) {
   if (bytes <= 0) return "0 B";
   const units = ["B", "KB", "MB", "GB"];
@@ -85,6 +93,10 @@ interface UpdaterState {
   progress: number;
   received: number;
   total: number;
+  /** Rolling download speed in bytes per second. */
+  speed: number;
+  /** Seconds left, when the total size is known. */
+  eta: number | null;
   error: string | null;
   dialogOpen: boolean;
   mode: UpdateMode;
@@ -106,6 +118,8 @@ export const useUpdater = create<UpdaterState>((set, get) => ({
   progress: 0,
   received: 0,
   total: 0,
+  speed: 0,
+  eta: null,
   error: null,
   dialogOpen: false,
   mode: "auto",
@@ -184,24 +198,47 @@ export const useUpdater = create<UpdaterState>((set, get) => ({
       progress: 0,
       received: 0,
       total: 0,
+      speed: 0,
+      eta: null,
       error: null,
     });
 
     let received = 0;
     let total = 0;
+    let speed = 0;
+    let lastAt = performance.now();
+    let lastReceived = 0;
     try {
       await pending.downloadAndInstall((event) => {
         if (event.event === "Started") {
           total = event.data.contentLength ?? 0;
-          set({ total });
+          lastAt = performance.now();
+          lastReceived = 0;
+          set({ total, speed: 0, eta: null });
         } else if (event.event === "Progress") {
           received += event.data.chunkLength;
+          const now = performance.now();
+          const elapsed = (now - lastAt) / 1000;
+          if (elapsed >= 0.4) {
+            const instant = (received - lastReceived) / elapsed;
+            speed = speed > 0 ? speed * 0.7 + instant * 0.3 : instant;
+            lastAt = now;
+            lastReceived = received;
+          }
           set({
             received,
-            progress: total > 0 ? Math.min(99, Math.round((received / total) * 100)) : 0,
+            speed,
+            eta:
+              speed > 0 && total > 0
+                ? Math.max(0, Math.round((total - received) / speed))
+                : null,
+            progress:
+              total > 0
+                ? Math.min(99, Math.round((received / total) * 100))
+                : 0,
           });
         } else {
-          set({ progress: 100, received: total || received });
+          set({ progress: 100, received: total || received, eta: 0 });
         }
       });
       set({ phase: "installing", progress: 100 });

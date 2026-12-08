@@ -734,5 +734,6 @@
   "settings.update.autoHint": "مرة يوميًا وبهدوء. الإصدارات الموقّعة فقط.",
   "settings.update.lastCheck": "آخر تحقق {when}",
   "settings.update.neverChecked": "لم يُجرَ تحقق على هذا الجهاز بعد.",
-  "settings.update.dev": "فحص التحديثات معطّل في نسخ التطوير."
+  "settings.update.dev": "فحص التحديثات معطّل في نسخ التطوير.",
+  "update.speed": "{speed} · يتبقى {eta}"
 }
