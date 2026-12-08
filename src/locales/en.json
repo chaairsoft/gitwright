@@ -680,7 +680,7 @@
   "conflict.keep": "Keep",
   "conflict.unreadable": "The file could not be read here. Take a whole version, or open it in your editor.",
   "pulls.resolveLocally": "Resolve conflicts locally",
-  "pulls.resolveLocallyHint": "Merges {base} into {head} on this computer, then opens the resolver. Push afterwards to update the pull request.",
+  "pulls.resolveLocallyHint": "Fetches, merges origin/{base} into {head} on this computer, then opens the resolver. Push afterwards to update the pull request.",
   "conflictModal.title": "Resolve merge conflicts",
   "conflictModal.incoming": "Incoming (theirs)",
   "conflictModal.current": "Current (ours)",
@@ -696,5 +696,7 @@
   "conflictModal.wholeFile": "Whole file:",
   "conflictModal.fileCurrent": "All current",
   "conflictModal.fileIncoming": "All incoming",
-  "conflictModal.chooseAll": "Choose a side for every conflict."
+  "conflictModal.chooseAll": "Choose a side for every conflict.",
+  "pulls.mergedLocallyPush": "Merged locally — push {branch} to update the pull request.",
+  "pulls.headDiverged": "Local {head} and origin/{head} have diverged. Pull or reset it, then try again."
 }

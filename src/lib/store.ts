@@ -125,6 +125,11 @@ interface Store {
   ) => Promise<MergeOutcome | null>;
   abortMerge: () => Promise<void>;
   resolveConflict: (path: string, side: "ours" | "theirs") => Promise<void>;
+  /** Fetch, sync the PR head, then merge the remote base to expose conflicts. */
+  resolvePullRequestConflicts: (
+    head: string,
+    base: string,
+  ) => Promise<MergeOutcome | null>;
   renameBranch: (from: string, to: string) => Promise<boolean>;
   deleteRemoteBranch: (remote: string, branch: string) => Promise<void>;
   pushTag: (tag: string) => Promise<void>;
@@ -561,6 +566,51 @@ export const useStore = create<Store>((set, get) => {
         if (get().message.trim() === prefilled.trim()) set({ message: "" });
         toast("success", tr("toast.mergeAborted"));
       });
+    },
+
+    resolvePullRequestConflicts: async (head, base) => {
+      const initial = get().state;
+      if (!initial) return null;
+      const root = initial.summary.root;
+      const remote = initial.summary.defaultRemote;
+
+      let fetched = false;
+      await guard(tr("busy.fetching"), async () => {
+        applyState(await api.fetch(root));
+        fetched = true;
+      });
+      if (!fetched) return null;
+
+      let current = get().state;
+      if (!current) return null;
+      if (current.summary.branch !== head) {
+        await get().switchBranch(head);
+        current = get().state;
+        if (!current || current.summary.branch !== head) return null;
+      }
+
+      // A stale local head would either hide conflicts or lose commits on push.
+      if (current.summary.upstream && current.summary.behind > 0) {
+        if (current.summary.ahead > 0) {
+          toast("error", tr("pulls.headDiverged", { head }));
+          return null;
+        }
+        let pulled = false;
+        await guard(tr("busy.pulling"), async () => {
+          applyState(await api.pull(root));
+          pulled = true;
+        });
+        if (!pulled) return null;
+        current = get().state;
+        if (!current) return null;
+      }
+
+      // Merge origin/<base>, not a stale local base branch.
+      const ref = current.remoteBranches.find(
+        (item) => item.remote === remote && item.branch === base,
+      );
+      const target = ref ? `${remote}/${base}` : base;
+      return get().mergeBranch(target, false, null, false);
     },
 
     resolveConflict: async (path, side) => {

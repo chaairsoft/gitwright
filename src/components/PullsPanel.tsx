@@ -164,8 +164,9 @@ function MergeDialog({
   onChanged: () => void;
 }) {
   const mergePr = useStore((s) => s.mergePr);
-  const mergeBranch = useStore((s) => s.mergeBranch);
-  const switchBranch = useStore((s) => s.switchBranch);
+  const resolvePullRequestConflicts = useStore(
+    (s) => s.resolvePullRequestConflicts,
+  );
   const busy = useStore((s) => s.busy);
   const state = useStore((s) => s.state);
   const toast = useStore((s) => s.toast);
@@ -179,13 +180,13 @@ function MergeDialog({
     : (pr?.head ?? "");
 
   const resolveLocally = async () => {
-    if (!pr || !state) return;
-    if (state.summary.branch !== headBranch) {
-      await switchBranch(headBranch);
-      if (useStore.getState().state?.summary.branch !== headBranch) return;
+    if (!pr) return;
+    const result = await resolvePullRequestConflicts(headBranch, pr.base);
+    if (!result) return;
+    onClose();
+    if (result.conflicts === 0) {
+      toast("info", t("pulls.mergedLocallyPush", { branch: headBranch }));
     }
-    const result = await mergeBranch(pr.base, false, null, false);
-    if (result) onClose();
   };
 
   useEffect(() => {
