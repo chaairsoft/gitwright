@@ -280,6 +280,7 @@ function FilesPanelBase() {
                     className={cn(
                       "size-3 shrink-0 transition-transform",
                       isOpen && "rotate-90",
+                      !isOpen && "rtl:rotate-180",
                     )}
                   />
                   <Folder className="size-3 shrink-0 opacity-70" />

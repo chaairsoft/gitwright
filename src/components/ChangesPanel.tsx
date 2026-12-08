@@ -244,6 +244,7 @@ function TreeNodes({
                 className={cn(
                   "size-3 shrink-0 transition-transform",
                   !collapsed.has(node.path) && "rotate-90",
+                  collapsed.has(node.path) && "rtl:rotate-180",
                 )}
               />
               <Folder className="size-3 shrink-0 opacity-60" />

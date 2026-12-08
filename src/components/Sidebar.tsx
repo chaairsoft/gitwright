@@ -244,7 +244,11 @@ function SidebarBase({ onOpenSettings }: { onOpenSettings: () => void }) {
           className="rounded p-0.5 text-muted-foreground hover:text-foreground"
         >
           <ChevronRight
-            className={cn("size-3 transition-transform", branchOpen && "rotate-90")}
+            className={cn(
+              "size-3 transition-transform",
+              branchOpen && "rotate-90",
+              !branchOpen && "rtl:rotate-180",
+            )}
           />
         </button>
         <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
@@ -375,7 +379,11 @@ function SidebarBase({ onOpenSettings }: { onOpenSettings: () => void }) {
                 className="rounded p-0.5 text-muted-foreground hover:text-foreground"
               >
                 <ChevronRight
-                  className={cn("size-3 transition-transform", remoteOpen && "rotate-90")}
+                  className={cn(
+                    "size-3 transition-transform",
+                    remoteOpen && "rotate-90",
+                    !remoteOpen && "rtl:rotate-180",
+                  )}
                 />
               </button>
               <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
@@ -445,7 +453,11 @@ function SidebarBase({ onOpenSettings }: { onOpenSettings: () => void }) {
             className="rounded p-0.5 text-muted-foreground hover:text-foreground"
           >
             <ChevronRight
-              className={cn("size-3 transition-transform", stashOpen && "rotate-90")}
+              className={cn(
+                "size-3 transition-transform",
+                stashOpen && "rotate-90",
+                !stashOpen && "rtl:rotate-180",
+              )}
             />
           </button>
           <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">

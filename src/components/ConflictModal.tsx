@@ -219,7 +219,7 @@ export function ConflictModal() {
                   onClick={() => setActive((value) => Math.max(0, value - 1))}
                   title={t("conflictModal.prev")}
                 >
-                  <ChevronLeft className="size-3.5" />
+                  <ChevronLeft className="size-3.5 rtl:rotate-180" />
                 </Button>
                 {hunks.map((hunk, index) => (
                   <button
@@ -250,7 +250,7 @@ export function ConflictModal() {
                   }
                   title={t("conflictModal.next")}
                 >
-                  <ChevronRight className="size-3.5" />
+                  <ChevronRight className="size-3.5 rtl:rotate-180" />
                 </Button>
               </div>
             </div>

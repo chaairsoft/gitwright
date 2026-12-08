@@ -174,7 +174,10 @@ export function CommitDetailsPanel() {
           className="flex w-full items-center gap-1 px-3 py-1.5 text-start hover:bg-accent/40"
         >
           <ChevronDown
-            className={cn("size-3 text-muted-foreground transition-transform", !filesOpen && "-rotate-90")}
+            className={cn(
+              "size-3 text-muted-foreground transition-transform",
+              !filesOpen && "-rotate-90 rtl:rotate-90",
+            )}
           />
           <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
             {t("commit.files", { count: details.files.length })}
