@@ -126,6 +126,14 @@ pub struct DiffPayload {
 
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
+pub struct MergeOutcome {
+    pub state: RepoState,
+    /// The merged branch was removed afterwards (local only).
+    pub deleted: bool,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
 pub struct CommitResult {
     pub oid: String,
     pub state: RepoState,
@@ -1132,7 +1140,8 @@ pub async fn merge_branch(
     name: &str,
     no_ff: bool,
     message: Option<&str>,
-) -> GResult<RepoState> {
+    delete_branch: bool,
+) -> GResult<MergeOutcome> {
     let _guard = lock_repo(root).await;
     validate_branch_name(name).await?;
     let summary = read_summary(root).await?;
@@ -1180,7 +1189,18 @@ pub async fn merge_branch(
             format!("{detail} (merge aborted)")
         });
     }
-    state(root).await
+
+    // Only after a successful merge: `-d` (never `-D`) still protects anything
+    // that was not actually merged. Remote branches are left alone.
+    let deleted = if delete_branch {
+        run_ok(root, &["branch", "-d", "--", name]).await.is_ok()
+    } else {
+        false
+    };
+    Ok(MergeOutcome {
+        state: state(root).await?,
+        deleted,
+    })
 }
 
 pub async fn rename_branch(root: &str, from: &str, to: &str) -> GResult<RepoState> {
@@ -3228,7 +3248,11 @@ mod tests_clone {
         sh(Path::new(&root), &["commit", "-q", "-m", "feat: add b"]);
         sh(Path::new(&root), &["switch", "-q", "main"]);
 
-        let st = merge_branch(&root, "feat/x", true, None).await.unwrap();
+        let merged = merge_branch(&root, "feat/x", true, None, false)
+            .await
+            .unwrap();
+        assert!(!merged.deleted);
+        let st = merged.state;
         assert_eq!(st.summary.branch, "main");
         assert!(Path::new(&root).join("b.txt").exists());
         // Initial commit, the feature commit, and the --no-ff merge commit.
@@ -3252,7 +3276,7 @@ mod tests_clone {
         sh(Path::new(&root), &["switch", "-q", "feat/y"]);
         fs::write(Path::new(&root).join("b.txt"), "from feat/y\n").unwrap();
         sh(Path::new(&root), &["commit", "-q", "-am", "feat: change b"]);
-        let err = merge_branch(&root, "conflict", false, None)
+        let err = merge_branch(&root, "conflict", false, None, true)
             .await
             .unwrap_err()
             .to_string();
@@ -3268,9 +3292,29 @@ mod tests_clone {
             .unwrap();
         assert!(!st.remote_branches.iter().any(|b| b.branch == "feat/y"));
 
-        assert!(merge_branch(&root, "missing", false, None).await.is_err());
+        assert!(merge_branch(&root, "missing", false, None, false)
+            .await
+            .is_err());
         assert!(rename_branch(&root, "feat/y", "bad name").await.is_err());
         assert!(delete_remote_branch(&root, "nope", "feat/y").await.is_err());
+    }
+
+    #[tokio::test]
+    async fn merges_then_deletes_the_branch_when_asked() {
+        let src = source_repo();
+        sh(src.path(), &["switch", "-q", "-c", "topic"]);
+        fs::write(src.path().join("b.txt"), "two\n").unwrap();
+        sh(src.path(), &["add", "."]);
+        sh(src.path(), &["commit", "-q", "-m", "feat: add b"]);
+        sh(src.path(), &["switch", "-q", "main"]);
+
+        let root = src.path().to_str().unwrap().to_string();
+        let out = merge_branch(&root, "topic", true, None, true)
+            .await
+            .unwrap();
+        assert!(out.deleted);
+        assert!(!out.state.branches.iter().any(|b| b.name == "topic"));
+        assert!(src.path().join("b.txt").exists());
     }
 
     #[tokio::test]

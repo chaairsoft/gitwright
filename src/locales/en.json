@@ -639,5 +639,10 @@
   "toast.published": "Published {url}",
   "sidebar.mergeDialog.noFfOn": "Keeps a commit for the merge, so the branch stays visible in History.",
   "sidebar.mergeDialog.noFfOff": "Moves the branch forward without an extra commit when Git can (fast-forward).",
-  "sidebar.mergeDialog.noFfTip": "Advanced: runs `git merge --no-ff`."
+  "sidebar.mergeDialog.noFfTip": "Advanced: runs `git merge --no-ff`.",
+  "sidebar.mergeDialog.deleteBranch": "Delete {name} after merging",
+  "sidebar.mergeDialog.deleteHint": "Removes the local branch once the merge succeeds. Remote branches are untouched.",
+  "toast.mergedBranchDeleted": "Merged and deleted {name}",
+  "sidebar.mergeDialog.deleteRemote": "Also delete {name} on the remote",
+  "sidebar.mergeDialog.deleteRemoteHint": "Pushes the deletion. This cannot be undone."
 }

@@ -639,5 +639,10 @@
   "toast.published": "نُشر {url}",
   "sidebar.mergeDialog.noFfOn": "يحفظ commit للدمج، فيبقى الفرع ظاهرًا في السجل.",
   "sidebar.mergeDialog.noFfOff": "ينقل الفرع للأمام بلا commit إضافي عندما يستطيع Git ذلك (fast-forward).",
-  "sidebar.mergeDialog.noFfTip": "متقدّم: ينفّذ `git merge --no-ff`."
+  "sidebar.mergeDialog.noFfTip": "متقدّم: ينفّذ `git merge --no-ff`.",
+  "sidebar.mergeDialog.deleteBranch": "حذف {name} بعد الدمج",
+  "sidebar.mergeDialog.deleteHint": "يحذف الفرع المحلي بعد نجاح الدمج. الفروع البعيدة لا تتأثر.",
+  "toast.mergedBranchDeleted": "دُمج {name} وحُذف",
+  "sidebar.mergeDialog.deleteRemote": "حذف {name} من المستودع البعيد أيضًا",
+  "sidebar.mergeDialog.deleteRemoteHint": "يدفع الحذف إلى البعيد. لا يمكن التراجع."
 }

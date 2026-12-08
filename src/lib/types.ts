@@ -101,6 +101,12 @@ export interface DiffPayload {
   truncated: boolean;
 }
 
+export interface MergeOutcome {
+  state: RepoState;
+  /** The merged branch was removed afterwards. */
+  deleted: boolean;
+}
+
 export interface CommitResult {
   oid: string;
   state: RepoState;

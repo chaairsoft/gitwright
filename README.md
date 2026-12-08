@@ -112,7 +112,7 @@ fully bilingual (English/Arabic with true RTL).
 |---|---|
 | ✅ Stage / unstage | Whole files **and individual hunks** (`git apply --cached`, reversed for unstage) |
 | ✅ Commit / amend | Protected-branch guard on `main`/`master`, with an explicit override |
-| ✅ Merge | Into the current branch, with an optional merge commit; a conflicting merge is aborted |
+| ✅ Merge | Into the current branch, with an optional merge commit and branch cleanup; a conflicting merge is aborted |
 | ✅ Branches | Create, switch, rename, delete, compare; check out remote branches; default-branch badge |
 | ✅ Fetch / pull / push | Upstream setup, ahead/behind counts, clear errors |
 | ✅ Stash | Push (incl. untracked), list, apply, pop, drop |
@@ -238,7 +238,7 @@ These are deliberate or known gaps — not marketing omissions.
 
 ### Testing and security limits
 
-- **55 Rust tests and 15 frontend tests, but no E2E yet.** End-to-end coverage is still missing.
+- **56 Rust tests and 15 frontend tests, but no E2E yet.** End-to-end coverage is still missing.
 - Secret redaction before sending context to the model is **heuristic** (markers and
   patterns). Very short or unlabelled secrets can slip through.
 - The app inherits your Git identity: it can reach anything your credentials can. There are
@@ -521,7 +521,7 @@ reset from `Settings → Appearance`.
 ## Tests and CI
 
 ```bash
-cargo test --manifest-path src-tauri/Cargo.toml     # 55 tests
+cargo test --manifest-path src-tauri/Cargo.toml     # 56 tests
 npm test                                            # 15 frontend tests
 npm run build                                       # typecheck + bundle
 npm test                                            # Vitest

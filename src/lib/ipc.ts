@@ -17,6 +17,7 @@ import type {
   FileText,
   GhStatus,
   MergeStrategy,
+  MergeOutcome,
   Plan,
   PlanResult,
   PlannedStep,
@@ -86,8 +87,13 @@ export const api = {
     call<RepoState>("switch_branch", { repo, name }),
   checkoutRemoteBranch: (repo: string, remote: string, branch: string) =>
     call<RepoState>("checkout_remote_branch", { repo, remote, branch }),
-  mergeBranch: (repo: string, name: string, noFf: boolean, message: string | null) =>
-    call<RepoState>("merge_branch", { repo, name, noFf, message }),
+  mergeBranch: (
+    repo: string,
+    name: string,
+    noFf: boolean,
+    message: string | null,
+    deleteBranch: boolean,
+  ) => call<MergeOutcome>("merge_branch", { repo, name, noFf, message, deleteBranch }),
   renameBranch: (repo: string, from: string, to: string) =>
     call<RepoState>("rename_branch", { repo, from, to }),
   deleteRemoteBranch: (repo: string, remote: string, branch: string) =>

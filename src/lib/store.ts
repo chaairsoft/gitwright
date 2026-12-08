@@ -102,7 +102,7 @@ interface Store {
   createBranch: (name: string, checkout: boolean) => Promise<boolean>;
   switchBranch: (name: string) => Promise<void>;
   checkoutRemoteBranch: (remote: string, branch: string) => Promise<void>;
-  mergeBranch: (name: string, noFf: boolean, message: string | null) => Promise<boolean>;
+  mergeBranch: (name: string, noFf: boolean, message: string | null, deleteBranch: boolean) => Promise<boolean>;
   renameBranch: (from: string, to: string) => Promise<boolean>;
   deleteRemoteBranch: (remote: string, branch: string) => Promise<void>;
   pushTag: (tag: string) => Promise<void>;
@@ -477,14 +477,26 @@ export const useStore = create<Store>((set, get) => {
       });
     },
 
-    mergeBranch: async (name, noFf, message) => {
+    mergeBranch: async (name, noFf, message, deleteBranch) => {
       const state = get().state;
       if (!state) return false;
       let ok = false;
       await guard(tr("busy.mergingBranch", { name }), async () => {
-        applyState(await api.mergeBranch(state.summary.root, name, noFf, message));
+        const result = await api.mergeBranch(
+          state.summary.root,
+          name,
+          noFf,
+          message,
+          deleteBranch,
+        );
+        applyState(result.state);
         ok = true;
-        toast("success", tr("toast.mergedBranch", { name }));
+        toast(
+          "success",
+          result.deleted
+            ? tr("toast.mergedBranchDeleted", { name })
+            : tr("toast.mergedBranch", { name }),
+        );
       });
       return ok;
     },

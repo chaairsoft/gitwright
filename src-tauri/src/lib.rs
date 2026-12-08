@@ -334,9 +334,12 @@ async fn merge_branch(
     name: String,
     no_ff: bool,
     message: Option<String>,
-) -> Result<RepoState, ApiError> {
-    let detail = serde_json::json!({ "repo": &repo, "name": &name, "noFf": no_ff });
-    let res = git::merge_branch(&repo, &name, no_ff, message.as_deref())
+    delete_branch: bool,
+) -> Result<git::MergeOutcome, ApiError> {
+    let detail = serde_json::json!({
+        "repo": &repo, "name": &name, "noFf": no_ff, "deleteBranch": delete_branch
+    });
+    let res = git::merge_branch(&repo, &name, no_ff, message.as_deref(), delete_branch)
         .await
         .map_err(e);
     audit(&app, "merge_branch", detail, res)

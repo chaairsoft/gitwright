@@ -84,6 +84,8 @@ function SidebarBase({ onOpenSettings }: { onOpenSettings: () => void }) {
   const [mergeTarget, setMergeTarget] = useState<string | null>(null);
   const [mergeNoFf, setMergeNoFf] = useState(true);
   const [mergeMessage, setMergeMessage] = useState("");
+  const [mergeDelete, setMergeDelete] = useState(true);
+  const [mergeDeleteRemote, setMergeDeleteRemote] = useState(true);
   const [remoteDelete, setRemoteDelete] = useState<RemoteRef | null>(null);
 
   const stashes = useStore((s) => s.stashes);
@@ -111,6 +113,12 @@ function SidebarBase({ onOpenSettings }: { onOpenSettings: () => void }) {
       ? list.filter((b) => `${b.remote}/${b.branch}`.toLowerCase().includes(q))
       : list;
   }, [state?.remoteBranches, query]);
+
+  const mergeRemote = state?.remoteBranches.find(
+    (ref) =>
+      ref.branch === mergeTarget &&
+      ref.remote === state.summary.defaultRemote,
+  ) ?? state?.remoteBranches.find((ref) => ref.branch === mergeTarget);
 
   const chooseFolder = async () => {
     const path = await pickFolder();
@@ -320,6 +328,8 @@ function SidebarBase({ onOpenSettings }: { onOpenSettings: () => void }) {
                       setMergeTarget(branch.name);
                       setMergeNoFf(true);
                       setMergeMessage("");
+                      setMergeDelete(true);
+                      setMergeDeleteRemote(true);
                     }}
                     disabled={!!busy}
                   >
@@ -618,14 +628,20 @@ function SidebarBase({ onOpenSettings }: { onOpenSettings: () => void }) {
             onSubmit={async (e) => {
               e.preventDefault();
               if (!mergeTarget) return;
+              const target = mergeTarget;
               const ok = await mergeBranch(
-                mergeTarget,
+                target,
                 mergeNoFf,
                 mergeMessage.trim() || null,
+                mergeDelete,
               );
               if (ok) {
                 setMergeTarget(null);
                 setMergeMessage("");
+              }
+              // After the dialog closes: a failed push must not undo the merge.
+              if (ok && mergeDeleteRemote && mergeRemote) {
+                await deleteRemoteBranch(mergeRemote.remote, target);
               }
             }}
             className="space-y-3"
@@ -661,6 +677,40 @@ function SidebarBase({ onOpenSettings }: { onOpenSettings: () => void }) {
                 )}
               </p>
             </div>
+            <div className="space-y-1 rounded-md border border-border bg-card/40 px-2.5 py-2">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[11.5px] text-foreground/90">
+                  {t("sidebar.mergeDialog.deleteBranch", { name: mergeTarget ?? "" })}
+                </span>
+                <Switch
+                  checked={mergeDelete}
+                  onCheckedChange={setMergeDelete}
+                  disabled={!!busy}
+                />
+              </div>
+              <p className="text-[10px] leading-relaxed text-muted-foreground">
+                {t("sidebar.mergeDialog.deleteHint")}
+              </p>
+            </div>
+            {mergeRemote ? (
+              <div className="space-y-1 rounded-md border border-destructive/25 bg-destructive/[0.04] px-2.5 py-2">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[11.5px] text-foreground/90">
+                    {t("sidebar.mergeDialog.deleteRemote", {
+                      name: `${mergeRemote.remote}/${mergeRemote.branch}`,
+                    })}
+                  </span>
+                  <Switch
+                    checked={mergeDeleteRemote}
+                    onCheckedChange={setMergeDeleteRemote}
+                    disabled={!!busy}
+                  />
+                </div>
+                <p className="text-[10px] leading-relaxed text-muted-foreground">
+                  {t("sidebar.mergeDialog.deleteRemoteHint")}
+                </p>
+              </div>
+            ) : null}
             <p className="text-[10px] leading-relaxed text-muted-foreground">
               {t("sidebar.mergeDialog.conflictHint")}
             </p>
