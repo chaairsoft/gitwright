@@ -821,5 +821,7 @@
   "error.forgeNotFound": "لم يجد المضيف هذا المورد. تحقق من صلاحيات التوكن.",
   "error.forgeRateLimit": "بلغت حدّ المعدّل للمضيف. انتظر دقائق ثم أعد المحاولة.",
   "error.forgeUnsupported": "هذا المزوّد غير مدعوم بعد.",
-  "error.forgeHost": "اسم المضيف غير صالح."
+  "error.forgeHost": "اسم المضيف غير صالح.",
+  "error.forgeNoToken": "لا يوجد توكن محفوظ لهذا المضيف. أضفه من الإعدادات ← حالة Git.",
+  "error.forgeNoProvider": "اختر مزوّدًا لهذا المضيف من الإعدادات ← حالة Git."
 }

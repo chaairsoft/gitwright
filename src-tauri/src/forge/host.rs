@@ -158,7 +158,7 @@ fn clean_path(value: &str) -> Option<String> {
     Some(value.to_string())
 }
 
-fn kind_for_host(host: &str) -> ForgeKind {
+pub fn kind_for_host(host: &str) -> ForgeKind {
     match host {
         "github.com" => ForgeKind::GitHub,
         "gitlab.com" => ForgeKind::GitLab,

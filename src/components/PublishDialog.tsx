@@ -45,6 +45,7 @@ export function PublishDialog({ open, onOpenChange }: PublishDialogProps) {
 
   const [owners, setOwners] = useState<string[]>([]);
   const [ownersLoading, setOwnersLoading] = useState(false);
+  const [ownersError, setOwnersError] = useState<string | null>(null);
   const [owner, setOwner] = useState("");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -59,15 +60,16 @@ export function PublishDialog({ open, onOpenChange }: PublishDialogProps) {
     setDescription("");
     setIsPrivate(true);
     setOwners([]);
+    setOwnersError(null);
     setOwnersLoading(true);
     let cancelled = false;
     void api
-      .publishOwners(root)
+      .forgeOwners("github.com")
       .then((list) => {
         if (!cancelled) setOwners(list);
       })
-      .catch(() => {
-        /* The account is still usable without the organization list. */
+      .catch((err) => {
+        if (!cancelled) setOwnersError(errorText(err));
       })
       .finally(() => {
         if (!cancelled) setOwnersLoading(false);
@@ -144,6 +146,10 @@ export function PublishDialog({ open, onOpenChange }: PublishDialogProps) {
               <p className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
                 <Loader2 className="size-3 animate-spin" />
                 {t("common.loading")}
+              </p>
+            ) : ownersError ? (
+              <p className="text-[10px] leading-relaxed text-warning">
+                {ownersError}
               </p>
             ) : null}
           </div>

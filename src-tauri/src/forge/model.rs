@@ -110,6 +110,20 @@ pub struct HostOverride {
     pub kind: ForgeKind,
 }
 
+/// What the publish dialog sends. The shapes match the existing interface.
+#[derive(Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct PublishSpec {
+    pub name: String,
+    /// Empty means the authenticated account.
+    #[serde(default)]
+    pub owner: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub private: bool,
+}
+
 /// The account a token belongs to, as the host reports it.
 #[derive(Serialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]

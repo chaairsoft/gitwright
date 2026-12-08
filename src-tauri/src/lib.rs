@@ -1035,6 +1035,45 @@ async fn forge_test_token(
         .map_err(ApiError::from)
 }
 
+/// Accounts available for publishing: the user first, then organizations.
+#[tauri::command]
+async fn forge_owners(app: AppHandle, host: String) -> Result<Vec<String>, ApiError> {
+    let host = forge::host::normalize_host(&host)
+        .ok_or_else(|| ApiError::new("forgeHost", "invalid host name"))?;
+    let kind = forge::registry::kind_for(&app, &host)
+        .ok_or_else(|| ApiError::new("forgeNoProvider", "choose a provider for this host"))?;
+    if kind != forge::ForgeKind::GitHub {
+        return Err(ApiError::new(
+            "forgeUnsupported",
+            "publishing is implemented for GitHub in this phase",
+        ));
+    }
+    let token = forge::tokens::read(&app, &host)
+        .ok_or_else(|| ApiError::new("forgeNoToken", "no token is stored for this host"))?;
+    let profile = forge::HostProfile::for_host(&host, kind);
+    forge::github::owners(&profile, &token)
+        .await
+        .map_err(ApiError::from)
+}
+
+/// Creates the repository on the host, adds origin and pushes the branch.
+#[tauri::command]
+async fn forge_publish(
+    app: AppHandle,
+    repo: String,
+    host: String,
+    spec: forge::PublishSpec,
+) -> Result<forge::publish::PublishResult, ApiError> {
+    let host = forge::host::normalize_host(&host)
+        .ok_or_else(|| ApiError::new("forgeHost", "invalid host name"))?;
+    let kind = forge::registry::kind_for(&app, &host)
+        .ok_or_else(|| ApiError::new("forgeNoProvider", "choose a provider for this host"))?;
+    let profile = forge::HostProfile::for_host(&host, kind);
+    forge::publish::publish(&app, &repo, &profile, spec)
+        .await
+        .map_err(ApiError::from)
+}
+
 /// Reads the account behind the token already stored for a host.
 #[tauri::command]
 async fn forge_verify(
@@ -1354,6 +1393,8 @@ pub fn run() {
             clear_forge_token,
             forge_test_token,
             forge_verify,
+            forge_owners,
+            forge_publish,
             git_identity,
             set_git_identity,
             git_auth_info,

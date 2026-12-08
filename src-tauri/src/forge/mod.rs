@@ -3,8 +3,11 @@
 //! The phase-0 layer only classifies remotes; adapters added later implement
 //! the provider APIs behind the same model.
 pub mod error;
+pub mod github;
 pub mod host;
+pub mod http;
 pub mod model;
+pub mod publish;
 pub mod registry;
 pub mod service;
 pub mod tokens;
@@ -13,7 +16,7 @@ use crate::git;
 
 pub use error::ForgeError;
 pub use model::{
-    ForgeAccount, ForgeKind, HostOverride, HostProfile, RemoteHost, RepoId, Transport,
+    ForgeAccount, ForgeKind, HostOverride, HostProfile, PublishSpec, RemoteHost, RepoId, Transport,
 };
 
 /// Lists the open repository's remotes with the host they point at. Display

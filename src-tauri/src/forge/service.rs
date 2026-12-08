@@ -2,26 +2,11 @@
 //!
 //! It validates a token without storing it and proves the host, the API base
 //! and the authentication header before any write endpoint is added.
-use std::time::Duration;
-
 use serde::Deserialize;
 
 use super::error::ForgeError;
+use super::http;
 use super::model::{ForgeAccount, ForgeKind, HostProfile};
-
-const TIMEOUT: Duration = Duration::from_secs(20);
-
-fn client() -> Result<reqwest::Client, ForgeError> {
-    reqwest::Client::builder()
-        .connect_timeout(Duration::from_secs(15))
-        .timeout(TIMEOUT)
-        .build()
-        .map_err(|error| ForgeError::Network(error.to_string()))
-}
-
-fn user_agent() -> String {
-    format!("Gitwright/{}", env!("CARGO_PKG_VERSION"))
-}
 
 /// Reads `/user` from GitHub or GitLab. The token is only used for this call.
 pub async fn viewer(profile: &HostProfile, token: &str) -> Result<ForgeAccount, ForgeError> {
@@ -51,17 +36,17 @@ async fn github(
     base: &str,
     token: &str,
 ) -> Result<ForgeAccount, ForgeError> {
-    let response = client()?
+    let response = http::client()?
         .get(format!("{base}/user"))
         .header("Accept", "application/vnd.github+json")
         .header("X-GitHub-Api-Version", "2022-11-28")
-        .header("User-Agent", user_agent())
+        .header("User-Agent", http::user_agent())
         .bearer_auth(token)
         .send()
         .await
         .map_err(|error| ForgeError::Network(error.to_string()))?;
 
-    let response = ensure_success(response).await?;
+    let response = http::ensure_success(response).await?;
     let user: GitHubUser = response
         .json()
         .await
@@ -90,16 +75,16 @@ async fn gitlab(
     base: &str,
     token: &str,
 ) -> Result<ForgeAccount, ForgeError> {
-    let response = client()?
+    let response = http::client()?
         .get(format!("{base}/user"))
         .header("Accept", "application/json")
-        .header("User-Agent", user_agent())
+        .header("User-Agent", http::user_agent())
         .header("PRIVATE-TOKEN", token)
         .send()
         .await
         .map_err(|error| ForgeError::Network(error.to_string()))?;
 
-    let response = ensure_success(response).await?;
+    let response = http::ensure_success(response).await?;
     let user: GitLabUser = response
         .json()
         .await
@@ -112,45 +97,6 @@ async fn gitlab(
         name: user.name,
         url: user.web_url,
         avatar_url: user.avatar_url,
-    })
-}
-
-/// Maps a provider response to the shared error variants. The body is only
-/// kept as a short detail and never contains the token.
-async fn ensure_success(response: reqwest::Response) -> Result<reqwest::Response, ForgeError> {
-    let status = response.status();
-    if status.is_success() {
-        return Ok(response);
-    }
-
-    let retry_after = response
-        .headers()
-        .get("retry-after")
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.trim().parse::<u64>().ok());
-    let exhausted = response
-        .headers()
-        .get("x-ratelimit-remaining")
-        .and_then(|value| value.to_str().ok())
-        .map(|value| value.trim() == "0")
-        .unwrap_or(false);
-
-    let detail = response
-        .text()
-        .await
-        .unwrap_or_default()
-        .chars()
-        .take(300)
-        .collect::<String>();
-
-    Err(match status.as_u16() {
-        401 => ForgeError::Unauthorized,
-        403 if exhausted => ForgeError::RateLimited { retry_after },
-        403 => ForgeError::Forbidden(detail),
-        404 => ForgeError::NotFound(detail),
-        409 => ForgeError::Conflict(detail),
-        429 => ForgeError::RateLimited { retry_after },
-        _ => ForgeError::Message(format!("the host answered {status}: {detail}")),
     })
 }
 

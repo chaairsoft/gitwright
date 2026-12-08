@@ -10,6 +10,8 @@ use crate::errors::ApiError;
 pub enum ForgeError {
     #[error("authentication is required")]
     Unauthorized,
+    #[error("no token is stored for this host")]
+    NoToken,
     #[error("forbidden: {0}")]
     Forbidden(String),
     #[error("not found: {0}")]
@@ -33,6 +35,7 @@ impl ForgeError {
     pub fn code(&self) -> &'static str {
         match self {
             Self::Unauthorized => "unauthorized",
+            Self::NoToken => "noToken",
             Self::Forbidden(_) => "forbidden",
             Self::NotFound(_) => "notFound",
             Self::Conflict(_) => "conflict",
@@ -50,6 +53,7 @@ impl From<ForgeError> for ApiError {
         let detail = error.to_string();
         let code = match &error {
             ForgeError::Unauthorized => "forgeAuth",
+            ForgeError::NoToken => "forgeNoToken",
             ForgeError::Forbidden(_) => "forgeForbidden",
             ForgeError::NotFound(_) => "forgeNotFound",
             ForgeError::Conflict(_) => "conflict",

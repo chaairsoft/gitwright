@@ -12,6 +12,20 @@ pub fn overrides(app: &AppHandle) -> Vec<HostOverride> {
     settings::load_stored(app).host_overrides
 }
 
+/// The kind a host should use: the saved override, then detection.
+pub fn kind_for(app: &AppHandle, host: &str) -> Option<ForgeKind> {
+    let host = host::normalize_host(host)?;
+    if let Some(entry) = settings::load_stored(app)
+        .host_overrides
+        .into_iter()
+        .find(|entry| entry.host == host)
+    {
+        return Some(entry.kind);
+    }
+    let kind = host::kind_for_host(&host);
+    (kind != ForgeKind::Unknown).then_some(kind)
+}
+
 pub fn set(app: &AppHandle, host: &str, kind: ForgeKind) -> Result<(), String> {
     if kind == ForgeKind::Unknown {
         return Err("choose a provider for the host".into());

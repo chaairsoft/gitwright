@@ -821,5 +821,7 @@
   "error.forgeNotFound": "The host could not find that resource. Check the token's access.",
   "error.forgeRateLimit": "The host rate limit was reached. Wait a few minutes, then retry.",
   "error.forgeUnsupported": "This provider is not supported yet.",
-  "error.forgeHost": "The host name is not valid."
+  "error.forgeHost": "The host name is not valid.",
+  "error.forgeNoToken": "No token is stored for this host. Add one in Settings → Git status.",
+  "error.forgeNoProvider": "Choose a provider for this host in Settings → Git status."
 }

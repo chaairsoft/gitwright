@@ -6,6 +6,7 @@
 //!  * Paths are validated to stay inside the repository before being passed on.
 //!  * Ref names are validated with `git check-ref-format`.
 //!  * Hooks are never skipped (`--no-verify` is not used).
+use base64::Engine as _;
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
 use std::path::{Component, Path, PathBuf};
@@ -196,6 +197,16 @@ async fn run_timeout(
     limit: Duration,
     input: Option<Vec<u8>>,
 ) -> GResult<RawOut> {
+    run_timeout_env(dir, args, limit, input, &[]).await
+}
+
+async fn run_timeout_env(
+    dir: &str,
+    args: &[&str],
+    limit: Duration,
+    input: Option<Vec<u8>>,
+    envs: &[(&str, String)],
+) -> GResult<RawOut> {
     let mut cmd = Command::new("git");
     cmd.arg("-C")
         .arg(dir)
@@ -211,6 +222,10 @@ async fn run_timeout(
         })
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+
+    for (key, value) in envs {
+        cmd.env(key, value);
+    }
 
     let mut child = match cmd.spawn() {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
@@ -288,7 +303,11 @@ async fn run_timeout(
 }
 
 async fn run_ok(dir: &str, args: &[&str]) -> GResult<String> {
-    let out = run_raw(dir, args).await?;
+    run_ok_env(dir, args, &[]).await
+}
+
+async fn run_ok_env(dir: &str, args: &[&str], envs: &[(&str, String)]) -> GResult<String> {
+    let out = run_timeout_env(dir, args, CMD_TIMEOUT, None, envs).await?;
     if out.code != 0 {
         let detail = out.stderr.trim();
         let detail = if detail.is_empty() {
@@ -1406,6 +1425,66 @@ pub async fn push(
     args.push(branch);
     run_ok(root, &args).await?;
     state(root).await
+}
+
+/// Pushes with a one-process HTTPS credential header. The token travels in the
+/// child environment only: never in argv, `.git/config` or the remote URL.
+pub async fn push_with_token(
+    root: &str,
+    remote: &str,
+    branch: &str,
+    set_upstream: bool,
+    host: &str,
+    username: &str,
+    token: &str,
+) -> GResult<RepoState> {
+    let _guard = lock_repo(root).await;
+    let summary = read_summary(root).await?;
+    if !summary.remotes.iter().any(|r| r == remote) {
+        return msg(format!("unknown remote: {remote}"));
+    }
+    validate_branch_name(branch).await?;
+
+    let mut args: Vec<&str> = vec!["push"];
+    if set_upstream {
+        args.push("-u");
+    }
+    args.push(remote);
+    args.push(branch);
+
+    let header = basic_auth_header(username, token);
+    let envs = [
+        ("GIT_CONFIG_COUNT", "1".to_string()),
+        (
+            "GIT_CONFIG_KEY_0",
+            format!("http.https://{host}/.extraheader"),
+        ),
+        ("GIT_CONFIG_VALUE_0", header.clone()),
+    ];
+
+    // Hooks run normally and inherit the environment. If one of them echoes a
+    // value, keep the token out of the error shown to the user.
+    if let Err(error) = run_ok_env(root, &args, &envs).await {
+        let encoded = header
+            .strip_prefix("AUTHORIZATION: basic ")
+            .unwrap_or_default();
+        let text = redact_secret(&error.to_string(), &[token, encoded]);
+        return Err(GitError::Failed(text));
+    }
+    state(root).await
+}
+
+fn basic_auth_header(username: &str, token: &str) -> String {
+    let encoded = base64::engine::general_purpose::STANDARD.encode(format!("{username}:{token}"));
+    format!("AUTHORIZATION: basic {encoded}")
+}
+
+fn redact_secret(text: &str, secrets: &[&str]) -> String {
+    let mut redacted = text.to_string();
+    for secret in secrets.iter().filter(|secret| !secret.is_empty()) {
+        redacted = redacted.replace(secret, "[redacted]");
+    }
+    redacted
 }
 
 pub async fn pull(root: &str) -> GResult<RepoState> {
@@ -3023,6 +3102,61 @@ mod tests {
         sh(dir.path(), &["config", "user.name", "Test"]);
         sh(dir.path(), &["config", "user.email", "test@example.com"]);
         dir
+    }
+
+    #[test]
+    fn encodes_the_push_credential_header() {
+        let header = basic_auth_header("x-access-token", "secret");
+        let encoded = header
+            .strip_prefix("AUTHORIZATION: basic ")
+            .expect("basic header");
+        let decoded = base64::engine::general_purpose::STANDARD
+            .decode(encoded)
+            .expect("base64");
+        assert_eq!(String::from_utf8(decoded).unwrap(), "x-access-token:secret");
+    }
+
+    #[tokio::test]
+    async fn pushes_with_a_token_header_to_a_local_remote() {
+        let dir = repo();
+        let root = dir.path().to_str().unwrap();
+        fs::write(dir.path().join("a.txt"), "hello\n").unwrap();
+        stage(root, &["a.txt".to_string()]).await.unwrap();
+        commit(root, "feat: add a", false, true).await.unwrap();
+
+        let bare = tempfile::tempdir().unwrap();
+        sh(bare.path(), &["init", "--bare", "-b", "main"]);
+        remote_add(root, "origin", bare.path().to_str().unwrap())
+            .await
+            .unwrap();
+
+        push_with_token(
+            root,
+            "origin",
+            "main",
+            true,
+            "github.com",
+            "x-access-token",
+            "secret",
+        )
+        .await
+        .unwrap();
+
+        let out = std::process::Command::new("git")
+            .arg("--git-dir")
+            .arg(bare.path())
+            .args(["rev-parse", "--verify", "main"])
+            .output()
+            .unwrap();
+        assert!(out.status.success());
+    }
+
+    #[test]
+    fn redacts_the_token_from_push_errors() {
+        let text = redact_secret("failed with abc123 and c2VjcmV0", &["abc123", "c2VjcmV0"]);
+        assert!(!text.contains("abc123"));
+        assert!(!text.contains("c2VjcmV0"));
+        assert!(text.contains("[redacted]"));
     }
 
     #[test]

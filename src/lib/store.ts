@@ -708,7 +708,11 @@ export const useStore = create<Store>((set, get) => {
       if (!state) return false;
       let ok = false;
       await guard(tr("busy.publishing"), async () => {
-        const result = await api.publishRepo(state.summary.root, spec);
+        const result = await api.forgePublish(
+          state.summary.root,
+          "github.com",
+          spec,
+        );
         applyState(result.state);
         ok = true;
         toast("success", tr("toast.published", { url: result.url }));

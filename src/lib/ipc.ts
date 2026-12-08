@@ -64,6 +64,9 @@ export const api = {
   remoteBranches: (url: string) =>
     call<RemoteBranch[]>("remote_branches", { url }),
   publishOwners: (repo: string) => call<string[]>("publish_owners", { repo }),
+  forgeOwners: (host: string) => call<string[]>("forge_owners", { host }),
+  forgePublish: (repo: string, host: string, spec: PublishSpec) =>
+    call<PublishResult>("forge_publish", { repo, host, spec }),
   updaterReady: () => call<boolean>("updater_ready"),
   checkUpdate: () => call<UpdateCheckResult>("check_update"),
   downloadUpdate: (onEvent: Channel<UpdateProgress>) =>
