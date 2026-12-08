@@ -1,21 +1,30 @@
 import { create } from "zustand";
-import { check, type Update } from "@tauri-apps/plugin-updater";
+import { Channel } from "@tauri-apps/api/core";
 import { relaunch } from "@tauri-apps/plugin-process";
+import {
+  isPermissionGranted,
+  requestPermission,
+  sendNotification,
+} from "@tauri-apps/plugin-notification";
+import { api } from "./ipc";
+import type { UpdateProgress } from "./types";
 import { tr } from "./i18n";
 import { useStore } from "./store";
 
 /**
  * In-app updates.
  *
- * The signed manifest lives on GitHub Releases (`latest.json`); the Rust
- * updater verifies the signature before anything is installed. Development
- * builds run without a release channel, so checks are disabled there.
+ * The check, download and install run in Rust (src-tauri/src/updater.rs):
+ * the plugin verifies the signature, the package is cached on disk, and the
+ * download keeps going while the dialog is closed. This store only mirrors
+ * the state and drives the interface.
  */
 type UpdatePhase =
   | "idle"
   | "checking"
   | "available"
   | "downloading"
+  | "ready"
   | "installing"
   | "error";
 
@@ -52,15 +61,22 @@ function savePrefs(mode: UpdateMode, lastCheck: number | null) {
   }
 }
 
-function friendlyError(err: unknown) {
-  const raw = String(
-    (err as { message?: unknown })?.message ?? err ?? "",
+function failureText(err: unknown) {
+  const data = err as { reason?: string; detail?: string } | null;
+  if (data?.reason === "unreachable") return tr("error.network");
+  if (data?.reason === "invalid") return tr("error.updateSignature");
+  return data?.detail || tr("error.unknown");
+}
+
+export function formatBytes(bytes: number) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+  const units = ["B", "KB", "MB", "GB"];
+  const power = Math.min(
+    units.length - 1,
+    Math.floor(Math.log(bytes) / Math.log(1024)),
   );
-  if (/release json|latest\.json|no release|not found|404/i.test(raw)) {
-    return tr("error.updateNoRelease");
-  }
-  if (/signature/i.test(raw)) return tr("error.updateSignature");
-  return raw || tr("error.unknown");
+  const value = bytes / 1024 ** power;
+  return `${value >= 10 || power === 0 ? Math.round(value) : value.toFixed(1)} ${units[power]}`;
 }
 
 export function formatDuration(seconds: number) {
@@ -71,31 +87,35 @@ export function formatDuration(seconds: number) {
   return rest > 0 ? `${minutes}m ${rest}s` : `${minutes}m`;
 }
 
-function formatBytes(bytes: number) {
-  if (bytes <= 0) return "0 B";
-  const units = ["B", "KB", "MB", "GB"];
-  const power = Math.min(
-    units.length - 1,
-    Math.floor(Math.log(bytes) / Math.log(1024)),
-  );
-  const value = bytes / 1024 ** power;
-  return `${value >= 10 || power === 0 ? Math.round(value) : value.toFixed(1)} ${units[power]}`;
-}
-
-let pending: Update | null = null;
 let initialized = false;
+
+async function notifyReady(version: string) {
+  useStore.getState().toast("success", tr("update.readyToast", { version }));
+  try {
+    let granted = await isPermissionGranted();
+    if (!granted) granted = (await requestPermission()) === "granted";
+    if (granted) {
+      sendNotification({
+        title: tr("update.notifyTitle"),
+        body: tr("update.notifyBody", { version }),
+      });
+    }
+  } catch {
+    // A missing notification daemon must not fail the update.
+  }
+}
 
 interface UpdaterState {
   phase: UpdatePhase;
   version: string | null;
   notes: string | null;
   date: string | null;
+  size: number | null;
+  cached: boolean;
   progress: number;
   received: number;
   total: number;
-  /** Rolling download speed in bytes per second. */
   speed: number;
-  /** Seconds left, when the total size is known. */
   eta: number | null;
   error: string | null;
   dialogOpen: boolean;
@@ -105,6 +125,8 @@ interface UpdaterState {
   init: () => void;
   check: (manual?: boolean) => Promise<void>;
   download: () => Promise<void>;
+  install: () => Promise<void>;
+  cancel: () => Promise<void>;
   openDialog: () => void;
   closeDialog: () => void;
   setMode: (mode: UpdateMode) => void;
@@ -115,6 +137,8 @@ export const useUpdater = create<UpdaterState>((set, get) => ({
   version: null,
   notes: null,
   date: null,
+  size: null,
+  cached: false,
   progress: 0,
   received: 0,
   total: 0,
@@ -146,53 +170,56 @@ export const useUpdater = create<UpdaterState>((set, get) => ({
       return;
     }
     if (import.meta.env.DEV) {
-      if (manual) {
-        useStore.getState().toast("info", tr("settings.update.dev"));
-      }
+      if (manual) useStore.getState().toast("info", tr("settings.update.dev"));
       return;
     }
 
     set({ phase: "checking", error: null });
     try {
-      pending?.close();
-      const found = await check();
+      const result = await api.checkUpdate();
       const lastCheck = Date.now();
       savePrefs(get().mode, lastCheck);
 
-      if (!found) {
-        pending = null;
-        set({
-          phase: "idle",
-          version: null,
-          notes: null,
-          lastCheck,
-          dialogOpen: false,
-        });
+      if (result.status === "current") {
+        set({ phase: "idle", version: null, lastCheck, dialogOpen: false });
         if (manual) {
           useStore.getState().toast("success", tr("settings.update.current"));
         }
         return;
       }
+      if (result.status === "unpublished") {
+        set({ phase: "idle", version: null, lastCheck, dialogOpen: false });
+        if (manual) {
+          useStore.getState().toast("error", tr("error.updateNoRelease"));
+        }
+        return;
+      }
 
-      pending = found;
       set({
-        phase: "available",
-        version: found.version,
-        notes: found.body ?? null,
-        date: found.date ?? null,
+        phase: result.cached ? "ready" : "available",
+        version: result.version,
+        notes: result.notes || null,
+        date: result.date,
+        size: result.size,
+        cached: result.cached,
         lastCheck,
         dialogOpen: true,
+        progress: result.cached ? 100 : 0,
+        received: 0,
+        total: 0,
+        speed: 0,
+        eta: null,
+        error: null,
       });
     } catch (err) {
-      set({ phase: "error", error: friendlyError(err) });
-      if (manual) {
-        useStore.getState().toast("error", friendlyError(err));
-      }
+      const message = failureText(err);
+      set({ phase: "error", error: message });
+      if (manual) useStore.getState().toast("error", message);
     }
   },
 
   download: async () => {
-    if (!pending || get().phase === "downloading") return;
+    if (get().phase !== "available") return;
     set({
       phase: "downloading",
       progress: 0,
@@ -203,50 +230,90 @@ export const useUpdater = create<UpdaterState>((set, get) => ({
       error: null,
     });
 
+    const channel = new Channel<UpdateProgress>();
     let received = 0;
     let total = 0;
     let speed = 0;
     let lastAt = performance.now();
     let lastReceived = 0;
-    try {
-      await pending.downloadAndInstall((event) => {
-        if (event.event === "Started") {
-          total = event.data.contentLength ?? 0;
-          lastAt = performance.now();
-          lastReceived = 0;
-          set({ total, speed: 0, eta: null });
-        } else if (event.event === "Progress") {
-          received += event.data.chunkLength;
-          const now = performance.now();
-          const elapsed = (now - lastAt) / 1000;
-          if (elapsed >= 0.4) {
-            const instant = (received - lastReceived) / elapsed;
-            speed = speed > 0 ? speed * 0.7 + instant * 0.3 : instant;
-            lastAt = now;
-            lastReceived = received;
-          }
-          set({
-            received,
-            speed,
-            eta:
-              speed > 0 && total > 0
-                ? Math.max(0, Math.round((total - received) / speed))
-                : null,
-            progress:
-              total > 0
-                ? Math.min(99, Math.round((received / total) * 100))
-                : 0,
-          });
-        } else {
-          set({ progress: 100, received: total || received, eta: 0 });
+
+    channel.onmessage = (event) => {
+      if (event.event === "started") {
+        total = event.contentLength ?? 0;
+        lastAt = performance.now();
+        lastReceived = 0;
+        set({ total, speed: 0, eta: null });
+      } else if (event.event === "progress") {
+        received += event.chunkLength;
+        const now = performance.now();
+        const elapsed = (now - lastAt) / 1000;
+        if (elapsed >= 0.4) {
+          const instant = (received - lastReceived) / elapsed;
+          speed = speed > 0 ? speed * 0.7 + instant * 0.3 : instant;
+          lastAt = now;
+          lastReceived = received;
         }
-      });
-      set({ phase: "installing", progress: 100 });
+        set({
+          received,
+          speed,
+          eta:
+            speed > 0 && total > 0
+              ? Math.max(0, Math.round((total - received) / speed))
+              : null,
+          progress:
+            total > 0
+              ? Math.min(99, Math.round((received / total) * 100))
+              : 0,
+        });
+      } else {
+        set({ progress: 100, received: total || received, eta: 0 });
+      }
+    };
+
+    try {
+      const ready = await api.downloadUpdate(channel);
+      set({ phase: "ready", cached: true, progress: 100 });
+      void notifyReady(ready.version);
+    } catch (err) {
+      const data = err as { reason?: string; detail?: string } | null;
+      if (data?.reason === "cancelled") {
+        set({ phase: "available", progress: 0, received: 0, total: 0 });
+        return;
+      }
+      const message = failureText(err);
+      set({ phase: "available", error: message });
+      useStore.getState().toast("error", message);
+    }
+  },
+
+  install: async () => {
+    if (get().phase !== "ready") return;
+    set({ phase: "installing", error: null });
+    try {
+      await api.installDownloaded();
       await relaunch();
     } catch (err) {
-      set({ phase: "available", error: friendlyError(err) });
-      useStore.getState().toast("error", friendlyError(err));
+      const message = failureText(err);
+      set({ phase: "ready", error: message });
+      useStore.getState().toast("error", message);
     }
+  },
+
+  cancel: async () => {
+    try {
+      await api.cancelUpdate();
+    } catch {
+      // The backend reports cancellation through the download promise.
+    }
+    set({
+      phase: "available",
+      progress: 0,
+      received: 0,
+      total: 0,
+      speed: 0,
+      eta: null,
+    });
+    useStore.getState().toast("info", tr("update.cancelled"));
   },
 
   openDialog: () => set({ dialogOpen: true }),
@@ -261,5 +328,3 @@ export const useUpdater = create<UpdaterState>((set, get) => ({
     }
   },
 }));
-
-export { formatBytes };

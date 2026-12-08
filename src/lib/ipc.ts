@@ -38,6 +38,9 @@ import type {
   RepoState,
   Settings,
   StashEntry,
+  UpdateCheckResult,
+  UpdateProgress,
+  UpdateReady,
 } from "./types";
 
 const call = <T>(cmd: string, args?: Record<string, unknown>) =>
@@ -57,6 +60,12 @@ export const api = {
   remoteBranches: (url: string) =>
     call<RemoteBranch[]>("remote_branches", { url }),
   publishOwners: (repo: string) => call<string[]>("publish_owners", { repo }),
+  updaterReady: () => call<boolean>("updater_ready"),
+  checkUpdate: () => call<UpdateCheckResult>("check_update"),
+  downloadUpdate: (onEvent: Channel<UpdateProgress>) =>
+    call<UpdateReady>("download_update", { onEvent }),
+  installDownloaded: () => call<void>("install_downloaded"),
+  cancelUpdate: () => call<void>("cancel_update"),
   publishRepo: (repo: string, spec: PublishSpec) =>
     call<PublishResult>("publish_repo", { repo, spec }),
   refresh: (repo: string) => call<RepoState>("refresh", { repo }),

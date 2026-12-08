@@ -185,6 +185,16 @@ function HeaderBase() {
             <Loader2 className="size-3.5 animate-spin" />
             {t("update.pillProgress", { percent: updateProgress })}
           </Button>
+        ) : updatePhase === "ready" ? (
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-1.5"
+            onClick={openUpdate}
+          >
+            <Download className="size-3.5" />
+            {t("update.pillReady")}
+          </Button>
         ) : null}
         <Tip label={t("header.themeToggle")}>
           <Button

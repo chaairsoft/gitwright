@@ -44,6 +44,27 @@ export interface DirEntry {
   size: number;
 }
 
+export type UpdateCheckResult =
+  | { status: "current" }
+  | { status: "unpublished" }
+  | {
+      status: "available";
+      version: string;
+      notes: string;
+      date: string | null;
+      size: number | null;
+      cached: boolean;
+    };
+
+export interface UpdateReady {
+  version: string;
+}
+
+export type UpdateProgress =
+  | { event: "started"; contentLength?: number }
+  | { event: "progress"; chunkLength: number }
+  | { event: "finished" };
+
 export interface PublishSpec {
   name: string;
   owner: string;

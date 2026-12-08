@@ -337,6 +337,12 @@ header while an update waits, and **Settings → About → Check now** runs the 
 
 - The manifest and every artifact are signed with minisign; the signature is verified
   against the embedded public key before anything is installed.
+- The download runs in Rust and is cached on disk after verification: closing the dialog or
+  switching tabs does not stop it, a verified package is reused after a restart, and a
+  system notification plus a toast announce that it is ready. It can be cancelled while it
+  downloads.
+- Public repositories need no token. Private ones would need request headers, which are not
+  exposed yet.
 - Development builds skip checks; the updater only runs in a real bundle.
 - If the repository moves, update `plugins.updater.endpoints` in `tauri.conf.json`.
 

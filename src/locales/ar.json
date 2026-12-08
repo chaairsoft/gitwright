@@ -735,5 +735,16 @@
   "settings.update.lastCheck": "آخر تحقق {when}",
   "settings.update.neverChecked": "لم يُجرَ تحقق على هذا الجهاز بعد.",
   "settings.update.dev": "فحص التحديثات معطّل في نسخ التطوير.",
-  "update.speed": "{speed} · يتبقى {eta}"
+  "update.speed": "{speed} · يتبقى {eta}",
+  "update.readyTitle": "تم تنزيل التحديث",
+  "update.ready": "الإصدار {version} مُنزَّل وجاهز للتثبيت.",
+  "update.readyToast": "نُزِّل التحديث {version} — أعد التشغيل للتثبيت.",
+  "update.notifyTitle": "تحديث Gitwright جاهز",
+  "update.notifyBody": "انتهى تنزيل الإصدار {version}. أعد تشغيل Gitwright لتثبيته.",
+  "update.cancelled": "أُلغي التنزيل.",
+  "update.size": "تنزيل بحجم {size}",
+  "update.restart": "تثبيت وإعادة تشغيل",
+  "update.cancel": "إلغاء التنزيل",
+  "update.retry": "حاول مجددًا",
+  "update.pillReady": "أعد التشغيل للتحديث"
 }

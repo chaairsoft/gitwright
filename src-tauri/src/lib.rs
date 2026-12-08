@@ -6,6 +6,7 @@ mod git;
 mod llm;
 mod remote;
 mod settings;
+mod updater;
 mod watch;
 
 use serde::Serialize;
@@ -1075,8 +1076,10 @@ pub fn run() {
         .manage(CloneControl::default())
         .manage(LlmControl::default())
         .manage(watch::RepoWatcher::default())
+        .manage(updater::UpdaterState::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_process::init())
         .setup(|app| {
             // Safety net: if the webview never reports ready (JS error, crash),
@@ -1155,6 +1158,11 @@ pub fn run() {
             blame,
             commit_details,
             commit_file_diff,
+            updater::updater_ready,
+            updater::check_update,
+            updater::download_update,
+            updater::install_downloaded,
+            updater::cancel_update,
             gh_status,
             publish_owners,
             publish_repo,

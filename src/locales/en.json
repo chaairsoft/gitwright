@@ -735,5 +735,16 @@
   "settings.update.lastCheck": "Last checked {when}",
   "settings.update.neverChecked": "Never checked on this device.",
   "settings.update.dev": "Update checks are disabled in development builds.",
-  "update.speed": "{speed} · {eta} left"
+  "update.speed": "{speed} · {eta} left",
+  "update.readyTitle": "Update downloaded",
+  "update.ready": "Version {version} is downloaded and ready to install.",
+  "update.readyToast": "Update {version} downloaded — restart to install.",
+  "update.notifyTitle": "Gitwright update ready",
+  "update.notifyBody": "Version {version} finished downloading. Restart Gitwright to install it.",
+  "update.cancelled": "Download cancelled.",
+  "update.size": "{size} download",
+  "update.restart": "Install and restart",
+  "update.cancel": "Cancel download",
+  "update.retry": "Try again",
+  "update.pillReady": "Restart to update"
 }

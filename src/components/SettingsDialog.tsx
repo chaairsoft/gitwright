@@ -1020,7 +1020,7 @@ function SettingsDialogBase({
 
                   <Section title={t("settings.update.title")} hint={t("settings.update.note")}>
                     <div className="space-y-2.5">
-                      {updatePhase === "available" && updateVersion ? (
+                      {(updatePhase === "available" || updatePhase === "ready") && updateVersion ? (
                         <div className="rounded-md border border-primary/30 bg-primary/10 px-3 py-2">
                           <p className="text-[11px] font-medium text-foreground">
                             {t("settings.update.available", { version: updateVersion })}
