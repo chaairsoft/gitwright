@@ -27,8 +27,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { CreatePrDialog } from "@/components/CreatePrDialog";
-import { PrDetailsDialog } from "@/components/PrDetailsDialog";
+import { CreatePullRequestDialog } from "@/components/CreatePullRequestDialog";
+import { PullRequestDetailsDialog } from "@/components/PullRequestDetailsDialog";
 import { ReleaseDialog } from "@/components/ReleaseDialog";
 
 const FILTERS: { key: PullsFilter; label: MessageKey }[] = [
@@ -57,7 +57,7 @@ function stateVariant(state: string) {
   }
 }
 
-function PrRow({
+function PullRequestRow({
   pr,
   onMerge,
   onOpen,
@@ -163,7 +163,7 @@ function MergeDialog({
   onClose: () => void;
   onChanged: () => void;
 }) {
-  const mergePr = useStore((s) => s.mergePr);
+  const mergePullRequest = useStore((s) => s.mergePullRequest);
   const resolvePullRequestConflicts = useStore(
     (s) => s.resolvePullRequestConflicts,
   );
@@ -185,7 +185,7 @@ function MergeDialog({
     if (!pr || !state) return;
     setMarking(true);
     try {
-      await api.setPrDraft(state.summary.root, pr.number, false);
+      await api.setPullRequestDraft(state.summary.root, pr.number, false);
       toast("success", t("pulls.markedReady", { number: pr.number }));
       onChanged();
       onClose();
@@ -321,7 +321,7 @@ function MergeDialog({
               if (auto) {
                 if (!state) return;
                 try {
-                  await api.setAutoMerge(
+                  await api.setPullRequestAutoMerge(
                     state.summary.root,
                     pr.number,
                     strategy,
@@ -336,7 +336,7 @@ function MergeDialog({
                 }
                 return;
               }
-              const ok = await mergePr(pr.number, strategy, deleteBranch);
+              const ok = await mergePullRequest(pr.number, strategy, deleteBranch);
               if (ok) onClose();
             }}
             className="gap-1.5"
@@ -356,7 +356,7 @@ function PullsPanelBase() {
   const pulls = useStore((s) => s.pulls);
   const loading = useStore((s) => s.pullsLoading);
   const filter = useStore((s) => s.pullsFilter);
-  const loadPulls = useStore((s) => s.loadPulls);
+  const loadPullRequests = useStore((s) => s.loadPullRequests);
   const busy = useStore((s) => s.busy);
 
   const { t } = useI18n();
@@ -368,7 +368,7 @@ function PullsPanelBase() {
   const root = state?.summary.root;
 
   useEffect(() => {
-    if (root) void loadPulls("open");
+    if (root) void loadPullRequests("open");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [root]);
 
@@ -383,7 +383,7 @@ function PullsPanelBase() {
           {FILTERS.map((f) => (
             <button
               key={f.key}
-              onClick={() => loadPulls(f.key)}
+              onClick={() => loadPullRequests(f.key)}
               className={cn(
                 "rounded px-2 py-1 text-[11px] font-medium transition-colors",
                 filter === f.key
@@ -403,7 +403,7 @@ function PullsPanelBase() {
             <Button
               variant="ghost"
               size="icon-sm"
-              onClick={() => loadPulls(filter)}
+              onClick={() => loadPullRequests(filter)}
               disabled={!!busy || loading}
             >
               <RefreshCw className="size-3.5" />
@@ -469,7 +469,7 @@ function PullsPanelBase() {
         ) : (
           <div className="space-y-1.5">
             {pulls.map((pr) => (
-              <PrRow
+              <PullRequestRow
                 key={pr.number}
                 pr={pr}
                 onMerge={setMergeTarget}
@@ -487,17 +487,17 @@ function PullsPanelBase() {
         </div>
       ) : null}
 
-      <CreatePrDialog open={createOpen} onOpenChange={setCreateOpen} />
+      <CreatePullRequestDialog open={createOpen} onOpenChange={setCreateOpen} />
       <ReleaseDialog open={releaseOpen} onOpenChange={setReleaseOpen} />
       <MergeDialog
         pr={mergeTarget}
         onClose={() => setMergeTarget(null)}
-        onChanged={() => loadPulls(filter)}
+        onChanged={() => loadPullRequests(filter)}
       />
-      <PrDetailsDialog
+      <PullRequestDetailsDialog
         number={detailsTarget?.number ?? null}
         onClose={() => setDetailsTarget(null)}
-        onChanged={() => loadPulls(filter)}
+        onChanged={() => loadPullRequests(filter)}
       />
     </div>
   );

@@ -31,10 +31,9 @@ import { api, errorText } from "@/lib/ipc";
 import type {
   AuditEntry,
   DiagnosticsInfo,
-  ForgeKind,
   GitAuthInfo,
   GitAuthTest,
-  RemoteHost,
+  GitHubRemote,
   Settings,
 } from "@/lib/types";
 import { useI18n, type MessageKey } from "@/lib/i18n";
@@ -210,14 +209,6 @@ function NavItem({
   );
 }
 
-const FORGE_LABELS: Record<ForgeKind, MessageKey> = {
-  gitHub: "forge.github",
-  gitLab: "forge.gitlab",
-  unknown: "forge.unknown",
-};
-
-const FORGE_KINDS: ForgeKind[] = ["gitHub", "gitLab"];
-
 function SettingsDialogBase({
   open,
   onOpenChange,
@@ -268,7 +259,7 @@ function SettingsDialogBase({
   const [testUrl, setTestUrl] = useState("");
   const [authTesting, setAuthTesting] = useState(false);
   const [testResult, setTestResult] = useState<GitAuthTest | null>(null);
-  const [hosts, setHosts] = useState<RemoteHost[]>([]);
+  const [hosts, setHosts] = useState<GitHubRemote[]>([]);
   const [hostsLoading, setHostsLoading] = useState(false);
   const [tokenHost, setTokenHost] = useState<string | null>(null);
   const [tokenValue, setTokenValue] = useState("");
@@ -345,31 +336,20 @@ function SettingsDialogBase({
     }
     setHostsLoading(true);
     api
-      .forgeHosts(repoRoot)
+      .githubRemotes(repoRoot)
       .then(setHosts)
       .catch((err) => toast("error", errorText(err)))
       .finally(() => setHostsLoading(false));
   };
 
-  const saveHostKind = async (host: RemoteHost, kind: ForgeKind) => {
-    if (!host.host) return;
-    try {
-      await api.setForgeHost(host.host, kind);
-      loadHosts();
-      toast("success", t("settings.hosts.saved"));
-    } catch (err) {
-      toast("error", errorText(err));
-    }
-  };
-
-  const saveHostToken = async (host: RemoteHost) => {
-    if (!host.host || !tokenValue.trim()) return;
+  const saveHostToken = async (host: GitHubRemote) => {
+    if (!tokenValue.trim()) return;
     setTokenSaving(true);
     try {
       const token = tokenValue.trim();
       // Validate before storing, so a wrong token is never persisted.
-      const account = await api.forgeTestToken(host.host, host.kind, token);
-      await api.setForgeToken(host.host, token);
+      const account = await api.verifyGitHubToken(host.host, token);
+      await api.saveGitHubToken(host.host, token);
       setTokenHost(null);
       setTokenValue("");
       loadHosts();
@@ -381,10 +361,9 @@ function SettingsDialogBase({
     }
   };
 
-  const clearHostToken = async (host: RemoteHost) => {
-    if (!host.host) return;
+  const clearHostToken = async (host: GitHubRemote) => {
     try {
-      await api.clearForgeToken(host.host);
+      await api.clearGitHubToken(host.host);
       loadHosts();
       toast("success", t("settings.hosts.tokenCleared"));
     } catch (err) {
@@ -392,22 +371,10 @@ function SettingsDialogBase({
     }
   };
 
-  const verifyHostToken = async (host: RemoteHost) => {
-    if (!host.host) return;
+  const verifyHostToken = async (host: GitHubRemote) => {
     try {
-      const account = await api.forgeVerify(host.host, host.kind);
+      const account = await api.githubAccount(host.host);
       toast("success", t("settings.hosts.connectedAs", { login: account.login }));
-    } catch (err) {
-      toast("error", errorText(err));
-    }
-  };
-
-  const resetHostKind = async (host: RemoteHost) => {
-    if (!host.host) return;
-    try {
-      await api.clearForgeHost(host.host);
-      loadHosts();
-      toast("success", t("settings.hosts.cleared"));
     } catch (err) {
       toast("error", errorText(err));
     }
@@ -966,183 +933,129 @@ function SettingsDialogBase({
                               <span className="font-mono text-[10.5px] text-foreground/85">
                                 {host.remote}
                               </span>
-                              {host.host ? (
-                                <Select
-                                  value={host.kind}
-                                  onValueChange={(value) =>
-                                    void saveHostKind(host, value as ForgeKind)
-                                  }
-                                >
-                                  <SelectTrigger className="h-6 w-[128px] gap-1 px-1.5 text-[10px]">
-                                    <SelectValue />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    {host.kind === "unknown" ? (
-                                      <SelectItem
-                                        value="unknown"
-                                        disabled
-                                        className="text-[11px]"
-                                      >
-                                        {t("settings.hosts.choose")}
-                                      </SelectItem>
-                                    ) : null}
-                                    {FORGE_KINDS.map((kind) => (
-                                      <SelectItem
-                                        key={kind}
-                                        value={kind}
-                                        className="text-[11px]"
-                                      >
-                                        {t(FORGE_LABELS[kind])}
-                                      </SelectItem>
-                                    ))}
-                                  </SelectContent>
-                                </Select>
-                              ) : (
-                                <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[9.5px] text-primary">
-                                  {t(FORGE_LABELS[host.kind])}
-                                </span>
-                              )}
-                              {host.overridden ? (
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="size-5 shrink-0 text-muted-foreground"
-                                  title={t("settings.hosts.reset")}
-                                  aria-label={t("settings.hosts.reset")}
-                                  onClick={() => void resetHostKind(host)}
-                                >
-                                  <RotateCcw className="size-3" />
-                                </Button>
-                              ) : null}
+                              <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[9.5px] text-primary">
+                                GitHub
+                              </span>
                               <span
                                 dir="ltr"
                                 className="ms-auto min-w-0 truncate font-mono text-[10px] text-muted-foreground"
                               >
-                                {host.host ?? "—"}
+                                {host.host}
                               </span>
                             </div>
                             <p
                               dir="ltr"
-                              title={host.url}
+                              title={`${host.owner}/${host.repo}`}
                               className="mt-0.5 truncate font-mono text-[9.5px] text-muted-foreground/70"
+                            >
+                              {host.owner}/{host.repo}
+                            </p>
+                            <p
+                              dir="ltr"
+                              title={host.url}
+                              className="mt-0.5 truncate font-mono text-[9.5px] text-muted-foreground/50"
                             >
                               {host.url}
                             </p>
-                            {host.apiBase ? (
-                              <p
-                                dir="ltr"
-                                title={host.apiBase}
-                                className="mt-0.5 truncate font-mono text-[9.5px] text-muted-foreground/50"
-                              >
-                                {t("settings.hosts.api")}: {host.apiBase}
-                              </p>
-                            ) : null}
 
-                            {host.host &&
-                            (host.kind === "gitHub" || host.kind === "gitLab") ? (
-                              tokenHost === host.host ? (
-                                <div className="mt-1.5 space-y-1">
-                                  <div className="flex gap-1.5">
-                                    <Input
-                                      type="password"
-                                      dir="ltr"
-                                      autoComplete="off"
-                                      spellCheck={false}
-                                      value={tokenValue}
-                                      onChange={(event) => setTokenValue(event.target.value)}
-                                      placeholder={
-                                        host.kind === "gitHub" ? "ghp_…" : "glpat-…"
-                                      }
-                                      className="h-7 flex-1 font-mono text-[10.5px]"
-                                    />
+                            {tokenHost === host.host ? (
+                              <div className="mt-1.5 space-y-1">
+                                <div className="flex gap-1.5">
+                                  <Input
+                                    type="password"
+                                    dir="ltr"
+                                    autoComplete="off"
+                                    spellCheck={false}
+                                    value={tokenValue}
+                                    onChange={(event) => setTokenValue(event.target.value)}
+                                    placeholder="ghp_…"
+                                    className="h-7 flex-1 font-mono text-[10.5px]"
+                                  />
+                                  <Button
+                                    size="sm"
+                                    className="h-7 px-2 text-[10px]"
+                                    disabled={!tokenValue.trim() || tokenSaving}
+                                    onClick={() => void saveHostToken(host)}
+                                  >
+                                    {tokenSaving ? (
+                                      <Loader2 className="size-3 animate-spin" />
+                                    ) : (
+                                      t("common.save")
+                                    )}
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-7 px-2 text-[10px]"
+                                    onClick={() => {
+                                      setTokenHost(null);
+                                      setTokenValue("");
+                                    }}
+                                  >
+                                    {t("common.cancel")}
+                                  </Button>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <p className="text-[9.5px] leading-relaxed text-muted-foreground/70">
+                                    {t("settings.hosts.tokenNote")}
+                                  </p>
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="ms-auto h-5 gap-1 px-1 text-[9.5px]"
+                                    onClick={() =>
+                                      void openUrl(
+                                        "https://github.com/settings/tokens/new?scopes=repo&description=Gitwright",
+                                      )
+                                    }
+                                  >
+                                    <ExternalLink className="size-2.5" />
+                                    {t("settings.hosts.createToken")}
+                                  </Button>
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                                {host.hasToken ? (
+                                  <>
+                                    <CheckCircle2 className="size-3 shrink-0 text-success" />
+                                    <span className="text-[9.5px] text-success">
+                                      {t("settings.hosts.connected", {
+                                        storage: host.tokenStorage,
+                                      })}
+                                    </span>
                                     <Button
+                                      variant="ghost"
                                       size="sm"
-                                      className="h-7 px-2 text-[10px]"
-                                      disabled={!tokenValue.trim() || tokenSaving}
-                                      onClick={() => void saveHostToken(host)}
+                                      className="ms-auto h-5 px-1 text-[9.5px]"
+                                      onClick={() => void verifyHostToken(host)}
                                     >
-                                      {tokenSaving ? (
-                                        <Loader2 className="size-3 animate-spin" />
-                                      ) : (
-                                        t("common.save")
-                                      )}
+                                      {t("settings.hosts.verify")}
                                     </Button>
                                     <Button
                                       variant="ghost"
                                       size="sm"
-                                      className="h-7 px-2 text-[10px]"
-                                      onClick={() => {
-                                        setTokenHost(null);
-                                        setTokenValue("");
-                                      }}
+                                      className="h-5 px-1 text-[9.5px]"
+                                      onClick={() => void clearHostToken(host)}
                                     >
-                                      {t("common.cancel")}
+                                      {t("settings.hosts.signOut")}
                                     </Button>
-                                  </div>
-                                  <div className="flex flex-wrap items-center gap-1.5">
-                                    <p className="text-[9.5px] leading-relaxed text-muted-foreground/70">
-                                      {t("settings.hosts.tokenNote")}
-                                    </p>
-                                    <Button
-                                      variant="ghost"
-                                      size="sm"
-                                      className="ms-auto h-5 gap-1 px-1 text-[9.5px]"
-                                      onClick={() =>
-                                        void openUrl(
-                                          host.kind === "gitHub"
-                                            ? "https://github.com/settings/tokens/new?scopes=repo&description=Gitwright"
-                                            : `https://${host.host}/-/user_settings/personal_access_tokens`,
-                                        )
-                                      }
-                                    >
-                                      <ExternalLink className="size-2.5" />
-                                      {t("settings.hosts.createToken")}
-                                    </Button>
-                                  </div>
-                                </div>
-                              ) : (
-                                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                                  {host.hasToken ? (
-                                    <>
-                                      <CheckCircle2 className="size-3 shrink-0 text-success" />
-                                      <span className="text-[9.5px] text-success">
-                                        {t("settings.hosts.connected", {
-                                          storage: host.tokenStorage,
-                                        })}
-                                      </span>
-                                      <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        className="ms-auto h-5 px-1 text-[9.5px]"
-                                        onClick={() => void verifyHostToken(host)}
-                                      >
-                                        {t("settings.hosts.verify")}
-                                      </Button>
-                                      <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        className="h-5 px-1 text-[9.5px]"
-                                        onClick={() => void clearHostToken(host)}
-                                      >
-                                        {t("settings.hosts.signOut")}
-                                      </Button>
-                                    </>
-                                  ) : (
-                                    <Button
-                                      variant="outline"
-                                      size="sm"
-                                      className="h-5 px-1.5 text-[9.5px]"
-                                      onClick={() => {
-                                        setTokenHost(host.host);
-                                        setTokenValue("");
-                                      }}
-                                    >
-                                      {t("settings.hosts.addToken")}
-                                    </Button>
-                                  )}
-                                </div>
-                              )
-                            ) : null}
+                                  </>
+                                ) : (
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-5 px-1.5 text-[9.5px]"
+                                    onClick={() => {
+                                      setTokenHost(host.host);
+                                      setTokenValue("");
+                                    }}
+                                  >
+                                    {t("settings.hosts.addToken")}
+                                  </Button>
+                                )}
+                              </div>
+                            )}
                           </div>
                         ))}
                       </div>

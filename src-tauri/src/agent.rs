@@ -7,8 +7,8 @@ use serde::{Deserialize, Serialize};
 use std::sync::atomic::AtomicBool;
 
 use crate::git;
+use crate::github;
 use crate::llm::{self, LlmCfg};
-use crate::remote;
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
 #[serde(
@@ -263,7 +263,7 @@ async fn push_branch(
     branch: &str,
 ) -> Result<(), String> {
     match app {
-        Some(app) => crate::forge::push::push(app, root, remote, branch, true)
+        Some(app) => github::credentials::push(app, root, remote, branch, true)
             .await
             .map(|_| ()),
         None => git::push(root, remote, branch, true)
@@ -355,7 +355,7 @@ pub async fn execute(
                     log.push(format!("{}. pushed `{branch}` to `{remote_name}`", i + 1));
                 }
 
-                let spec = remote::PrSpec {
+                let spec = github::models::NewPullRequest {
                     title: title.clone(),
                     body: body.clone(),
                     base: base.clone(),
@@ -363,20 +363,20 @@ pub async fn execute(
                     draft: *draft,
                 };
                 let created = match app {
-                    Some(app) => match crate::forge::context(app, root).await {
+                    Some(app) => match github::context(app, root).await {
                         Ok(Some(ctx)) if ctx.token.is_some() => {
-                            crate::forge::service::create_pull_request(
-                                &ctx.profile,
+                            github::pull_requests::create_pull_request(
+                                &ctx.host,
                                 ctx.token.as_deref().unwrap_or_default(),
-                                &ctx.repo.path,
+                                &ctx.repo,
                                 spec,
                             )
                             .await
                             .map_err(|error| error.to_string())
                         }
-                        _ => remote::create_pr(root, spec).await,
+                        _ => github::cli::create_pull_request(root, spec).await,
                     },
-                    None => remote::create_pr(root, spec).await,
+                    None => github::cli::create_pull_request(root, spec).await,
                 };
                 match created {
                     Ok(pr) => {
@@ -537,7 +537,7 @@ fn clean_commit_message(raw: &str) -> Result<String, String> {
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
 #[serde(rename_all = "camelCase")]
-pub struct PrDraft {
+pub struct PullRequestDraft {
     pub title: String,
     pub body: String,
 }
@@ -574,7 +574,7 @@ pub async fn pr_description<F>(
     cfg: &LlmCfg,
     on_delta: F,
     cancel: &AtomicBool,
-) -> Result<PrDraft, String>
+) -> Result<PullRequestDraft, String>
 where
     F: FnMut(&str) + Send,
 {
@@ -605,13 +605,13 @@ where
     Ok(parse_draft(&raw, &commits))
 }
 
-fn parse_draft(raw: &str, commits: &str) -> PrDraft {
+fn parse_draft(raw: &str, commits: &str) -> PullRequestDraft {
     let cleaned = llm::clean_model_text(raw);
     if let (Some(start), Some(end)) = (cleaned.find('{'), cleaned.rfind('}')) {
         if end > start {
-            if let Ok(draft) = serde_json::from_str::<PrDraft>(&cleaned[start..=end]) {
+            if let Ok(draft) = serde_json::from_str::<PullRequestDraft>(&cleaned[start..=end]) {
                 if !draft.title.trim().is_empty() {
-                    return PrDraft {
+                    return PullRequestDraft {
                         title: draft.title.trim().chars().take(120).collect(),
                         body: draft.body.trim().chars().take(4000).collect(),
                     };
@@ -637,7 +637,7 @@ fn parse_draft(raw: &str, commits: &str) -> PrDraft {
     } else {
         rest
     };
-    PrDraft {
+    PullRequestDraft {
         title: if title.is_empty() {
             "Update".into()
         } else {

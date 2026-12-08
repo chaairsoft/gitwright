@@ -3,10 +3,9 @@ mod audit;
 mod auth;
 mod config;
 mod errors;
-pub mod forge;
 mod git;
+pub mod github;
 mod llm;
-mod remote;
 mod settings;
 mod updater;
 mod watch;
@@ -17,16 +16,18 @@ use std::sync::Arc;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager};
 
-use agent::{ChatTurn, Plan, PlanResult, PlannedStep, PrDraft};
+use agent::{ChatTurn, Plan, PlanResult, PlannedStep, PullRequestDraft};
 use errors::ApiError;
 use git::{
     BlameResult, CommitResult, CompareResult, DiffPayload, ReflogEntry, RemoteInfo, RepoState,
     StashEntry, TagInfo,
 };
-use remote::{
-    GhStatus, MergeStrategy, PrDetails, PrRef, PrSpec, PublishResult, PublishSpec, PullRequest,
-    ReleaseSpec,
+use github::cli::{GhStatus, ReleaseSpec};
+use github::models::{
+    GitHubAccount, GitHubHost, GitHubRemote, MergeStrategy, NewPullRequest, NewRepository,
+    PublishResult, PullRequest, PullRequestDetails, PullRequestLink,
 };
+use github::token::GitHubTokenStatus;
 
 fn e(err: impl ToString) -> ApiError {
     ApiError::from_text(err.to_string())
@@ -410,7 +411,7 @@ async fn push_tag(
     tag: String,
 ) -> Result<RepoState, ApiError> {
     let detail = serde_json::json!({ "repo": &repo, "remote": &remote, "tag": &tag });
-    let res = forge::push::push_tag(&app, &repo, &remote, &tag)
+    let res = github::credentials::push_tag(&app, &repo, &remote, &tag)
         .await
         .map_err(e);
     audit(&app, "push_tag", detail, res)
@@ -439,7 +440,7 @@ async fn push(
     let detail = serde_json::json!({
         "repo": &repo, "remote": &remote, "branch": &branch, "setUpstream": set_upstream
     });
-    let res = forge::push::push(&app, &repo, &remote, &branch, set_upstream)
+    let res = github::credentials::push(&app, &repo, &remote, &branch, set_upstream)
         .await
         .map_err(e);
     audit(&app, "push", detail, res)
@@ -529,14 +530,14 @@ async fn generate_commit_message(
 }
 
 #[tauri::command]
-async fn generate_pr_description(
+async fn generate_pull_request_description(
     app: AppHandle,
     control: tauri::State<'_, LlmControl>,
     repo: String,
     base: String,
     head: String,
     on_delta: Channel<String>,
-) -> Result<PrDraft, ApiError> {
+) -> Result<PullRequestDraft, ApiError> {
     let cfg = settings::llm_config(&app)?;
     let cancel = begin_llm(&control);
     let result = agent::pr_description(
@@ -660,19 +661,27 @@ async fn execute_plan(
 
 #[tauri::command]
 async fn gh_status(repo: String) -> GhStatus {
-    remote::status(&repo).await
+    github::cli::status(&repo).await
 }
 
+/// Accounts available for publishing: the user first, then organizations.
 #[tauri::command]
-async fn publish_owners(repo: String) -> Result<Vec<String>, ApiError> {
-    remote::owners(&repo).await.map_err(e)
+async fn github_owners(app: AppHandle, host: String) -> Result<Vec<String>, ApiError> {
+    let host = GitHubHost::for_host(&host);
+    let token = github::token::read(&app, &host.host)
+        .ok_or_else(|| ApiError::new("githubNoToken", "no token is stored for this host"))?;
+    github::account::owners(&host, &token)
+        .await
+        .map_err(ApiError::from)
 }
 
+/// Creates the repository on GitHub, adds origin and pushes the branch.
 #[tauri::command]
-async fn publish_repo(
+async fn publish_repository(
     app: AppHandle,
     repo: String,
-    spec: PublishSpec,
+    host: String,
+    spec: NewRepository,
 ) -> Result<PublishResult, ApiError> {
     let detail = serde_json::json!({
         "repo": &repo,
@@ -680,57 +689,64 @@ async fn publish_repo(
         "name": &spec.name,
         "private": spec.private,
     });
-    let res = remote::publish(&repo, spec).await.map_err(e);
-    audit(&app, "publish_repo", detail, res)
+    let host = GitHubHost::for_host(&host);
+    let res = if github::token::read(&app, &host.host).is_some() {
+        github::publish(&app, &repo, &host, spec)
+            .await
+            .map_err(ApiError::from)
+    } else {
+        github::cli::publish(&repo, spec).await.map_err(e)
+    };
+    audit(&app, "publish_repository", detail, res)
 }
 
 #[tauri::command]
-async fn list_prs(
+async fn list_pull_requests(
     app: AppHandle,
     repo: String,
     state: String,
 ) -> Result<Vec<PullRequest>, ApiError> {
-    if let Some(ctx) = forge::context(&app, &repo).await.map_err(ApiError::from)? {
+    if let Some(ctx) = github::context(&app, &repo).await.map_err(ApiError::from)? {
         if let Some(token) = ctx.token.as_deref() {
-            return forge::service::pull_requests(&ctx.profile, token, &ctx.repo.path, &state)
+            return github::pull_requests::pull_requests(&ctx.host, token, &ctx.repo, &state)
                 .await
                 .map_err(ApiError::from);
         }
-        if ctx.profile.kind == forge::ForgeKind::GitLab {
-            return Err(ApiError::new(
-                "forgeNoToken",
-                "no token is stored for this host",
-            ));
-        }
     }
-    remote::list_prs(&repo, &state).await.map_err(e)
+    github::cli::list_pull_requests(&repo, &state)
+        .await
+        .map_err(e)
 }
 
 #[tauri::command]
-async fn create_pr(app: AppHandle, repo: String, spec: PrSpec) -> Result<PrRef, ApiError> {
+async fn create_pull_request(
+    app: AppHandle,
+    repo: String,
+    spec: NewPullRequest,
+) -> Result<PullRequestLink, ApiError> {
     let detail = serde_json::json!({
         "repo": &repo, "title": &spec.title, "base": &spec.base, "head": &spec.head
     });
-    let res = match forge::context(&app, &repo).await.map_err(ApiError::from)? {
+    let res = match github::context(&app, &repo).await.map_err(ApiError::from)? {
         Some(ctx) => match ctx.token.as_deref() {
             Some(token) => {
-                forge::service::create_pull_request(&ctx.profile, token, &ctx.repo.path, spec)
+                github::pull_requests::create_pull_request(&ctx.host, token, &ctx.repo, spec)
                     .await
                     .map_err(ApiError::from)
             }
-            None if ctx.profile.kind == forge::ForgeKind::GitLab => Err(ApiError::new(
-                "forgeNoToken",
-                "no token is stored for this host",
-            )),
-            None => remote::create_pr(&repo, spec).await.map_err(e),
+            None => github::cli::create_pull_request(&repo, spec)
+                .await
+                .map_err(e),
         },
-        None => remote::create_pr(&repo, spec).await.map_err(e),
+        None => github::cli::create_pull_request(&repo, spec)
+            .await
+            .map_err(e),
     };
-    audit(&app, "create_pr", detail, res)
+    audit(&app, "create_pull_request", detail, res)
 }
 
 #[tauri::command]
-async fn merge_pr(
+async fn merge_pull_request(
     app: AppHandle,
     repo: String,
     number: u64,
@@ -740,31 +756,27 @@ async fn merge_pr(
     let detail = serde_json::json!({
         "repo": &repo, "number": number, "strategy": format!("{strategy:?}"), "deleteBranch": delete_branch
     });
-    let res = match forge::context(&app, &repo).await.map_err(ApiError::from)? {
+    let res = match github::context(&app, &repo).await.map_err(ApiError::from)? {
         Some(ctx) => match ctx.token.as_deref() {
-            Some(token) => forge::service::merge_pull_request(
-                &ctx.profile,
+            Some(token) => github::pull_requests::merge_pull_request(
+                &ctx.host,
                 token,
-                &ctx.repo.path,
+                &ctx.repo,
                 number,
                 strategy,
                 delete_branch,
             )
             .await
             .map_err(ApiError::from),
-            None if ctx.profile.kind == forge::ForgeKind::GitLab => Err(ApiError::new(
-                "forgeNoToken",
-                "no token is stored for this host",
-            )),
-            None => remote::merge_pr(&repo, number, strategy, delete_branch)
+            None => github::cli::merge_pull_request(&repo, number, strategy, delete_branch)
                 .await
                 .map_err(e),
         },
-        None => remote::merge_pr(&repo, number, strategy, delete_branch)
+        None => github::cli::merge_pull_request(&repo, number, strategy, delete_branch)
             .await
             .map_err(e),
     };
-    audit(&app, "merge_pr", detail, res)
+    audit(&app, "merge_pull_request", detail, res)
 }
 
 #[tauri::command]
@@ -772,37 +784,34 @@ async fn create_release(
     app: AppHandle,
     repo: String,
     spec: ReleaseSpec,
-) -> Result<PrRef, ApiError> {
+) -> Result<PullRequestLink, ApiError> {
     let detail = serde_json::json!({ "repo": &repo, "tag": &spec.tag });
-    let res = remote::create_release(&repo, spec).await.map_err(e);
+    let res = github::cli::create_release(&repo, spec).await.map_err(e);
     audit(&app, "create_release", detail, res)
 }
 
 #[tauri::command]
-async fn pr_details(app: AppHandle, repo: String, number: u64) -> Result<PrDetails, ApiError> {
-    if let Some(ctx) = forge::context(&app, &repo).await.map_err(ApiError::from)? {
+async fn pull_request_details(
+    app: AppHandle,
+    repo: String,
+    number: u64,
+) -> Result<PullRequestDetails, ApiError> {
+    if let Some(ctx) = github::context(&app, &repo).await.map_err(ApiError::from)? {
         if let Some(token) = ctx.token.as_deref() {
-            return forge::service::pull_request_details(
-                &ctx.profile,
-                token,
-                &ctx.repo.path,
-                number,
+            return github::pull_requests::pull_request_details(
+                &ctx.host, token, &ctx.repo, number,
             )
             .await
             .map_err(ApiError::from);
         }
-        if ctx.profile.kind == forge::ForgeKind::GitLab {
-            return Err(ApiError::new(
-                "forgeNoToken",
-                "no token is stored for this host",
-            ));
-        }
     }
-    remote::pr_details(&repo, number).await.map_err(e)
+    github::cli::pull_request_details(&repo, number)
+        .await
+        .map_err(e)
 }
 
 #[tauri::command]
-async fn review_pr(
+async fn review_pull_request(
     app: AppHandle,
     repo: String,
     number: u64,
@@ -812,40 +821,42 @@ async fn review_pr(
     let detail = serde_json::json!({
         "repo": &repo, "number": number, "verdict": &verdict, "bodyBytes": body.len()
     });
-    let res = remote::review_pr(&repo, number, &verdict, &body)
+    let res = github::cli::review_pull_request(&repo, number, &verdict, &body)
         .await
         .map_err(e);
-    audit(&app, "review_pr", detail, res)
+    audit(&app, "review_pull_request", detail, res)
 }
 
 #[tauri::command]
-async fn set_pr_draft(
+async fn set_pull_request_draft(
     app: AppHandle,
     repo: String,
     number: u64,
     draft: bool,
 ) -> Result<(), ApiError> {
     let detail = serde_json::json!({ "repo": &repo, "number": number, "draft": draft });
-    let res = remote::set_pr_draft(&repo, number, draft).await.map_err(e);
-    audit(&app, "set_pr_draft", detail, res)
+    let res = github::cli::set_pull_request_draft(&repo, number, draft)
+        .await
+        .map_err(e);
+    audit(&app, "set_pull_request_draft", detail, res)
 }
 
 #[tauri::command]
-async fn set_pr_state(
+async fn set_pull_request_state(
     app: AppHandle,
     repo: String,
     number: u64,
     action: String,
 ) -> Result<(), ApiError> {
     let detail = serde_json::json!({ "repo": &repo, "number": number, "action": &action });
-    let res = remote::set_pr_state(&repo, number, &action)
+    let res = github::cli::set_pull_request_state(&repo, number, &action)
         .await
         .map_err(e);
-    audit(&app, "set_pr_state", detail, res)
+    audit(&app, "set_pull_request_state", detail, res)
 }
 
 #[tauri::command]
-async fn edit_pr(
+async fn edit_pull_request(
     app: AppHandle,
     repo: String,
     number: u64,
@@ -853,12 +864,14 @@ async fn edit_pr(
     body: Option<String>,
 ) -> Result<(), ApiError> {
     let detail = serde_json::json!({ "repo": &repo, "number": number });
-    let res = remote::edit_pr(&repo, number, title, body).await.map_err(e);
-    audit(&app, "edit_pr", detail, res)
+    let res = github::cli::edit_pull_request(&repo, number, title, body)
+        .await
+        .map_err(e);
+    audit(&app, "edit_pull_request", detail, res)
 }
 
 #[tauri::command]
-async fn set_auto_merge(
+async fn set_pull_request_auto_merge(
     app: AppHandle,
     repo: String,
     number: u64,
@@ -870,10 +883,11 @@ async fn set_auto_merge(
         "repo": &repo, "number": number, "strategy": format!("{strategy:?}"),
         "enabled": enabled, "deleteBranch": delete_branch
     });
-    let res = remote::set_auto_merge(&repo, number, strategy, enabled, delete_branch)
-        .await
-        .map_err(e);
-    audit(&app, "set_auto_merge", detail, res)
+    let res =
+        github::cli::set_pull_request_auto_merge(&repo, number, strategy, enabled, delete_branch)
+            .await
+            .map_err(e);
+    audit(&app, "set_pull_request_auto_merge", detail, res)
 }
 
 // ---------------------------------------------------------------------------
@@ -1061,118 +1075,46 @@ async fn test_llm(base_url: String, model: String, api_key: String) -> Result<St
     Ok(reply.chars().take(120).collect())
 }
 
-/// The remotes of the open repository, classified by hosting provider.
+/// GitHub remotes of the open repository, with token status.
 #[tauri::command]
-async fn forge_hosts(app: AppHandle, repo: String) -> Result<Vec<forge::RemoteHost>, ApiError> {
-    let overrides = forge::registry::overrides(&app);
-    let mut hosts = forge::remote_hosts(&repo, &overrides).await.map_err(e)?;
-    for host in &mut hosts {
-        if let Some(name) = host.host.as_deref() {
-            let status = forge::tokens::status(&app, name);
-            host.has_token = status.has_token;
-            host.token_storage = status.storage;
-        }
-    }
-    Ok(hosts)
+async fn github_remotes(app: AppHandle, repo: String) -> Result<Vec<GitHubRemote>, ApiError> {
+    github::remotes(&app, &repo).await.map_err(ApiError::from)
 }
 
-/// Stores a forge token for one host. The token is never returned.
+/// Stores a GitHub token for one host. The token is never returned.
 #[tauri::command]
-fn set_forge_token(
+fn save_github_token(
     app: AppHandle,
     host: String,
     token: String,
-) -> Result<forge::tokens::TokenStatus, ApiError> {
-    forge::tokens::set(&app, &host, &token).map_err(e)
+) -> Result<GitHubTokenStatus, ApiError> {
+    github::token::set(&app, &host, &token).map_err(e)
 }
 
-/// Removes the token for one host.
+/// Removes the GitHub token for one host.
 #[tauri::command]
-fn clear_forge_token(app: AppHandle, host: String) -> Result<forge::tokens::TokenStatus, ApiError> {
-    forge::tokens::clear(&app, &host).map_err(e)
+fn clear_github_token(app: AppHandle, host: String) -> Result<GitHubTokenStatus, ApiError> {
+    github::token::clear(&app, &host).map_err(e)
 }
 
-/// Validates a token against the provider without storing it.
+/// Validates a token against GitHub without storing it.
 #[tauri::command]
-async fn forge_test_token(
-    host: String,
-    kind: forge::ForgeKind,
-    token: String,
-) -> Result<forge::ForgeAccount, ApiError> {
-    let host = forge::host::normalize_host(&host)
-        .ok_or_else(|| ApiError::new("forgeHost", "invalid host name"))?;
-    let profile = forge::HostProfile::for_host(&host, kind);
-    forge::account(&profile, &token)
-        .await
-        .map_err(ApiError::from)
-}
-
-/// Accounts available for publishing: the user first, then organizations.
-#[tauri::command]
-async fn forge_owners(app: AppHandle, host: String) -> Result<Vec<String>, ApiError> {
-    let host = forge::host::normalize_host(&host)
-        .ok_or_else(|| ApiError::new("forgeHost", "invalid host name"))?;
-    let kind = forge::registry::kind_for(&app, &host)
-        .ok_or_else(|| ApiError::new("forgeNoProvider", "choose a provider for this host"))?;
-    if kind != forge::ForgeKind::GitHub {
-        return Err(ApiError::new(
-            "forgeUnsupported",
-            "publishing is implemented for GitHub in this phase",
-        ));
-    }
-    let token = forge::tokens::read(&app, &host)
-        .ok_or_else(|| ApiError::new("forgeNoToken", "no token is stored for this host"))?;
-    let profile = forge::HostProfile::for_host(&host, kind);
-    forge::github::owners(&profile, &token)
-        .await
-        .map_err(ApiError::from)
-}
-
-/// Creates the repository on the host, adds origin and pushes the branch.
-#[tauri::command]
-async fn forge_publish(
-    app: AppHandle,
-    repo: String,
-    host: String,
-    spec: forge::PublishSpec,
-) -> Result<forge::publish::PublishResult, ApiError> {
-    let host = forge::host::normalize_host(&host)
-        .ok_or_else(|| ApiError::new("forgeHost", "invalid host name"))?;
-    let kind = forge::registry::kind_for(&app, &host)
-        .ok_or_else(|| ApiError::new("forgeNoProvider", "choose a provider for this host"))?;
-    let profile = forge::HostProfile::for_host(&host, kind);
-    forge::publish::publish(&app, &repo, &profile, spec)
+async fn verify_github_token(host: String, token: String) -> Result<GitHubAccount, ApiError> {
+    let host = GitHubHost::for_host(&host);
+    github::account::viewer(&host, &token)
         .await
         .map_err(ApiError::from)
 }
 
 /// Reads the account behind the token already stored for a host.
 #[tauri::command]
-async fn forge_verify(
-    app: AppHandle,
-    host: String,
-    kind: forge::ForgeKind,
-) -> Result<forge::ForgeAccount, ApiError> {
-    let host = forge::host::normalize_host(&host)
-        .ok_or_else(|| ApiError::new("forgeHost", "invalid host name"))?;
-    let token = forge::tokens::read(&app, &host)
-        .ok_or_else(|| ApiError::new("forgeAuth", "no token is stored for this host"))?;
-    let profile = forge::HostProfile::for_host(&host, kind);
-    forge::account(&profile, &token)
+async fn github_account(app: AppHandle, host: String) -> Result<GitHubAccount, ApiError> {
+    let host = GitHubHost::for_host(&host);
+    let token = github::token::read(&app, &host.host)
+        .ok_or_else(|| ApiError::new("githubNoToken", "no token is stored for this host"))?;
+    github::account::viewer(&host, &token)
         .await
         .map_err(ApiError::from)
-}
-
-/// Classifies one host by hand: GitHub Enterprise, self-hosted GitLab or Gitea.
-#[tauri::command]
-fn set_forge_host(app: AppHandle, host: String, kind: forge::ForgeKind) -> Result<(), ApiError> {
-    forge::registry::set(&app, &host, kind).map_err(e)
-}
-
-/// Removes an override and returns to automatic detection for that host.
-#[tauri::command]
-fn clear_forge_host(app: AppHandle, host: String) -> Result<(), ApiError> {
-    forge::registry::clear(&app, &host).map_err(e)
 }
 
 #[tauri::command]
@@ -1415,7 +1357,7 @@ pub fn run() {
             stash_pop,
             stash_drop,
             generate_commit_message,
-            generate_pr_description,
+            generate_pull_request_description,
             cancel_llm,
             cancel_git,
             generate_release_notes,
@@ -1444,29 +1386,25 @@ pub fn run() {
             updater::install_downloaded,
             updater::cancel_update,
             gh_status,
-            publish_owners,
-            publish_repo,
-            list_prs,
-            create_pr,
-            merge_pr,
+            github_owners,
+            publish_repository,
+            list_pull_requests,
+            create_pull_request,
+            merge_pull_request,
             create_release,
-            pr_details,
-            review_pr,
-            set_pr_draft,
-            set_pr_state,
-            edit_pr,
-            set_auto_merge,
+            pull_request_details,
+            review_pull_request,
+            set_pull_request_draft,
+            set_pull_request_state,
+            edit_pull_request,
+            set_pull_request_auto_merge,
             show_main_window,
             diagnostics,
-            forge_hosts,
-            set_forge_host,
-            clear_forge_host,
-            set_forge_token,
-            clear_forge_token,
-            forge_test_token,
-            forge_verify,
-            forge_owners,
-            forge_publish,
+            github_remotes,
+            save_github_token,
+            clear_github_token,
+            verify_github_token,
+            github_account,
             git_identity,
             set_git_identity,
             git_auth_info,

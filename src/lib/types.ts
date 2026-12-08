@@ -65,7 +65,7 @@ export type UpdateProgress =
   | { event: "progress"; chunkLength: number }
   | { event: "finished" };
 
-export interface PublishSpec {
+export interface NewRepository {
   name: string;
   owner: string;
   description: string;
@@ -222,7 +222,7 @@ export type PullsFilter = "open" | "closed" | "merged" | "all";
 
 export type MergeStrategy = "squash" | "merge" | "rebase";
 
-export interface PrSpec {
+export interface NewPullRequest {
   title: string;
   body: string;
   base: string;
@@ -230,7 +230,7 @@ export interface PrSpec {
   draft: boolean;
 }
 
-export interface PrRef {
+export interface PullRequestLink {
   url: string;
   number: number | null;
 }
@@ -251,7 +251,7 @@ export interface StashEntry {
   message: string;
 }
 
-export interface PrDraft {
+export interface PullRequestDraft {
   title: string;
   body: string;
 }
@@ -284,34 +284,24 @@ export interface RemoteInfo {
   url: string;
 }
 
-export type ForgeKind = "gitHub" | "gitLab" | "unknown";
-
-export type ForgeTransport = "https" | "http" | "ssh" | "git" | "other";
-
-export interface ForgeAccount {
+export interface GitHubAccount {
   host: string;
-  kind: ForgeKind;
   login: string;
   name: string | null;
   url: string | null;
   avatarUrl: string | null;
 }
 
-export interface RemoteHost {
+export interface GitHubRemote {
   remote: string;
   /** Credentials are stripped in Rust before this reaches the interface. */
   url: string;
-  host: string | null;
-  path: string | null;
-  kind: ForgeKind;
-  transport: ForgeTransport;
-  /** True when the kind comes from a saved override. */
-  overridden: boolean;
+  host: string;
+  owner: string;
+  repo: string;
   hasToken: boolean;
   /** "keychain" | "file" | "none" */
   tokenStorage: string;
-  webBase: string | null;
-  apiBase: string | null;
 }
 
 export interface FileStat {
@@ -348,20 +338,20 @@ export interface ReviewInfo {
   submittedAt: string;
 }
 
-export interface PrCommit {
+export interface PullRequestCommit {
   oid: string;
   shortOid: string;
   headline: string;
   author: string;
 }
 
-export interface PrFile {
+export interface PullRequestFile {
   path: string;
   additions: number;
   deletions: number;
 }
 
-export interface PrDetails {
+export interface PullRequestDetails {
   number: number;
   title: string;
   body: string;
@@ -380,8 +370,8 @@ export interface PrDetails {
   mergeable: string | null;
   checks: CheckInfo[];
   reviews: ReviewInfo[];
-  commits: PrCommit[];
-  files: PrFile[];
+  commits: PullRequestCommit[];
+  files: PullRequestFile[];
 }
 
 export type ReviewVerdict = "approve" | "requestChanges" | "comment";

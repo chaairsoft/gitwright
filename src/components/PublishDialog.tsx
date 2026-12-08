@@ -38,7 +38,7 @@ interface PublishDialogProps {
 
 export function PublishDialog({ open, onOpenChange }: PublishDialogProps) {
   const state = useStore((s) => s.state);
-  const publishRepo = useStore((s) => s.publishRepo);
+  const publishRepository = useStore((s) => s.publishRepository);
   const busy = useStore((s) => s.busy);
   const toast = useStore((s) => s.toast);
   const { t } = useI18n();
@@ -64,7 +64,7 @@ export function PublishDialog({ open, onOpenChange }: PublishDialogProps) {
     setOwnersLoading(true);
     let cancelled = false;
     void api
-      .forgeOwners("github.com")
+      .githubOwners("github.com")
       .then((list) => {
         if (!cancelled) setOwners(list);
       })
@@ -91,7 +91,7 @@ export function PublishDialog({ open, onOpenChange }: PublishDialogProps) {
 
   const submit = async () => {
     if (!canSubmit) return;
-    const ok = await publishRepo({
+    const ok = await publishRepository({
       name: name.trim(),
       owner,
       description: description.trim(),

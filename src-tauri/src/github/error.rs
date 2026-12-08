@@ -1,4 +1,4 @@
-//! Errors shared by every forge adapter.
+//! GitHub errors.
 //!
 //! Providers word the same failure differently; adapters map their response to
 //! one of these variants so the interface can show one actionable sentence.
@@ -7,7 +7,7 @@ use thiserror::Error;
 use crate::errors::ApiError;
 
 #[derive(Debug, Error)]
-pub enum ForgeError {
+pub enum GitHubError {
     #[error("authentication is required")]
     Unauthorized,
     #[error("no token is stored for this host")]
@@ -30,7 +30,7 @@ pub enum ForgeError {
     Message(String),
 }
 
-impl ForgeError {
+impl GitHubError {
     /// A short code for the audit log, without provider-specific text.
     pub fn code(&self) -> &'static str {
         match self {
@@ -48,19 +48,19 @@ impl ForgeError {
     }
 }
 
-impl From<ForgeError> for ApiError {
-    fn from(error: ForgeError) -> Self {
+impl From<GitHubError> for ApiError {
+    fn from(error: GitHubError) -> Self {
         let detail = error.to_string();
         let code = match &error {
-            ForgeError::Unauthorized => "forgeAuth",
-            ForgeError::NoToken => "forgeNoToken",
-            ForgeError::Forbidden(_) => "forgeForbidden",
-            ForgeError::NotFound(_) => "forgeNotFound",
-            ForgeError::Conflict(_) => "conflict",
-            ForgeError::RateLimited { .. } => "forgeRateLimit",
-            ForgeError::Unsupported => "forgeUnsupported",
-            ForgeError::Network(_) => "network",
-            ForgeError::Git(_) | ForgeError::Message(_) => "unknown",
+            GitHubError::Unauthorized => "githubAuth",
+            GitHubError::NoToken => "githubNoToken",
+            GitHubError::Forbidden(_) => "githubForbidden",
+            GitHubError::NotFound(_) => "githubNotFound",
+            GitHubError::Conflict(_) => "conflict",
+            GitHubError::RateLimited { .. } => "githubRateLimit",
+            GitHubError::Unsupported => "githubUnsupported",
+            GitHubError::Network(_) => "network",
+            GitHubError::Git(_) | GitHubError::Message(_) => "unknown",
         };
         ApiError::new(code, detail)
     }

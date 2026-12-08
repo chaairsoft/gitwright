@@ -22,7 +22,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-export function CreatePrDialog({
+export function CreatePullRequestDialog({
   open,
   onOpenChange,
 }: {
@@ -31,7 +31,7 @@ export function CreatePrDialog({
 }) {
   const state = useStore((s) => s.state);
   const busy = useStore((s) => s.busy);
-  const createPr = useStore((s) => s.createPr);
+  const createPullRequest = useStore((s) => s.createPullRequest);
   const toast = useStore((s) => s.toast);
   const { t } = useI18n();
   const [generating, setGenerating] = useState(false);
@@ -68,7 +68,7 @@ export function CreatePrDialog({
   const submit = async () => {
     if (!canSubmit) return;
     setError(null);
-    const ok = await createPr({
+    const ok = await createPullRequest({
       title: title.trim(),
       body: body.trim(),
       base,
@@ -87,7 +87,7 @@ export function CreatePrDialog({
     setGenerating(true);
     setError(null);
     try {
-      const draft = await api.generatePrDescription(
+      const draft = await api.generatePullRequestDescription(
         state.summary.root,
         base,
         head,

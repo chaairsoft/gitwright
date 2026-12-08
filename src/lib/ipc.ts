@@ -8,8 +8,7 @@ import type {
   CommitDetails,
   CommitInfo,
   DiagnosticsInfo,
-  ForgeAccount,
-  ForgeKind,
+  GitHubAccount,
   GitAuthInfo,
   GitAuthTest,
   GitIdentity,
@@ -24,18 +23,18 @@ import type {
   Plan,
   PlanResult,
   PlannedStep,
-  PrDetails,
-  PrDraft,
+  PullRequestDetails,
+  PullRequestDraft,
   ReflogEntry,
   RemoteBranch,
-  RemoteHost,
+  GitHubRemote,
   ReviewVerdict,
   RemoteInfo,
   PublishResult,
-  PublishSpec,
+  NewRepository,
   TagInfo,
-  PrRef,
-  PrSpec,
+  PullRequestLink,
+  NewPullRequest,
   PullRequest,
   PullsFilter,
   ReleaseSpec,
@@ -63,18 +62,15 @@ export const api = {
   cancelClone: () => call<void>("cancel_clone"),
   remoteBranches: (url: string) =>
     call<RemoteBranch[]>("remote_branches", { url }),
-  publishOwners: (repo: string) => call<string[]>("publish_owners", { repo }),
-  forgeOwners: (host: string) => call<string[]>("forge_owners", { host }),
-  forgePublish: (repo: string, host: string, spec: PublishSpec) =>
-    call<PublishResult>("forge_publish", { repo, host, spec }),
+  githubOwners: (host: string) => call<string[]>("github_owners", { host }),
+  publishRepository: (repo: string, host: string, spec: NewRepository) =>
+    call<PublishResult>("publish_repository", { repo, host, spec }),
   updaterReady: () => call<boolean>("updater_ready"),
   checkUpdate: () => call<UpdateCheckResult>("check_update"),
   downloadUpdate: (onEvent: Channel<UpdateProgress>) =>
     call<UpdateReady>("download_update", { onEvent }),
   installDownloaded: () => call<void>("install_downloaded"),
   cancelUpdate: () => call<void>("cancel_update"),
-  publishRepo: (repo: string, spec: PublishSpec) =>
-    call<PublishResult>("publish_repo", { repo, spec }),
   refresh: (repo: string) => call<RepoState>("refresh", { repo }),
   unwatchRepo: () => call<void>("unwatch_repo"),
   listRecent: () => call<Settings>("get_settings"),
@@ -150,18 +146,18 @@ export const api = {
   testLlm: (baseUrl: string, model: string, apiKey: string) =>
     call<string>("test_llm", { baseUrl, model, apiKey }),
   ghStatus: (repo: string) => call<GhStatus>("gh_status", { repo }),
-  listPrs: (repo: string, state: PullsFilter) =>
-    call<PullRequest[]>("list_prs", { repo, state }),
-  createPr: (repo: string, spec: PrSpec) =>
-    call<PrRef>("create_pr", { repo, spec }),
-  mergePr: (
+  listPullRequests: (repo: string, state: PullsFilter) =>
+    call<PullRequest[]>("list_pull_requests", { repo, state }),
+  createPullRequest: (repo: string, spec: NewPullRequest) =>
+    call<PullRequestLink>("create_pull_request", { repo, spec }),
+  mergePullRequest: (
     repo: string,
     number: number,
     strategy: MergeStrategy,
     deleteBranch: boolean,
-  ) => call<void>("merge_pr", { repo, number, strategy, deleteBranch }),
+  ) => call<void>("merge_pull_request", { repo, number, strategy, deleteBranch }),
   createRelease: (repo: string, spec: ReleaseSpec) =>
-    call<PrRef>("create_release", { repo, spec }),
+    call<PullRequestLink>("create_release", { repo, spec }),
   fetch: (repo: string) => call<RepoState>("fetch", { repo }),
   discard: (repo: string, paths: string[]) =>
     call<RepoState>("discard", { repo, paths }),
@@ -176,12 +172,12 @@ export const api = {
     call<RepoState>("stash_pop", { repo, index }),
   stashDrop: (repo: string, index: number) =>
     call<RepoState>("stash_drop", { repo, index }),
-  generatePrDescription: (
+  generatePullRequestDescription: (
     repo: string,
     base: string,
     head: string,
     onDelta: Channel<string>,
-  ) => call<PrDraft>("generate_pr_description", { repo, base, head, onDelta }),
+  ) => call<PullRequestDraft>("generate_pull_request_description", { repo, base, head, onDelta }),
   generateReleaseNotes: (
     repo: string,
     fromTag: string | null,
@@ -191,17 +187,16 @@ export const api = {
   cancelGit: () => call<void>("cancel_git"),
   auditTail: (limit = 100) => call<AuditEntry[]>("audit_tail", { limit }),
   diagnostics: () => call<DiagnosticsInfo>("diagnostics"),
-  forgeHosts: (repo: string) => call<RemoteHost[]>("forge_hosts", { repo }),
-  setForgeHost: (host: string, kind: ForgeKind) =>
-    call<void>("set_forge_host", { host, kind }),
-  clearForgeHost: (host: string) => call<void>("clear_forge_host", { host }),
-  setForgeToken: (host: string, token: string) =>
-    call<void>("set_forge_token", { host, token }),
-  clearForgeToken: (host: string) => call<void>("clear_forge_token", { host }),
-  forgeTestToken: (host: string, kind: ForgeKind, token: string) =>
-    call<ForgeAccount>("forge_test_token", { host, kind, token }),
-  forgeVerify: (host: string, kind: ForgeKind) =>
-    call<ForgeAccount>("forge_verify", { host, kind }),
+  githubRemotes: (repo: string) =>
+    call<GitHubRemote[]>("github_remotes", { repo }),
+  saveGitHubToken: (host: string, token: string) =>
+    call<void>("save_github_token", { host, token }),
+  clearGitHubToken: (host: string) =>
+    call<void>("clear_github_token", { host }),
+  verifyGitHubToken: (host: string, token: string) =>
+    call<GitHubAccount>("verify_github_token", { host, token }),
+  githubAccount: (host: string) =>
+    call<GitHubAccount>("github_account", { host }),
   gitIdentity: (repo: string | null) =>
     call<GitIdentity>("git_identity", { repo }),
   setGitIdentity: (
@@ -210,23 +205,38 @@ export const api = {
     name: string,
     email: string,
   ) => call<GitIdentity>("set_git_identity", { repo, scope, name, email }),
-  prDetails: (repo: string, number: number) =>
-    call<PrDetails>("pr_details", { repo, number }),
-  reviewPr: (repo: string, number: number, verdict: ReviewVerdict, body: string) =>
-    call<void>("review_pr", { repo, number, verdict, body }),
-  setPrDraft: (repo: string, number: number, draft: boolean) =>
-    call<void>("set_pr_draft", { repo, number, draft }),
-  setPrState: (repo: string, number: number, action: "close" | "reopen") =>
-    call<void>("set_pr_state", { repo, number, action }),
-  editPr: (repo: string, number: number, title: string | null, body: string | null) =>
-    call<void>("edit_pr", { repo, number, title, body }),
-  setAutoMerge: (
+  pullRequestDetails: (repo: string, number: number) =>
+    call<PullRequestDetails>("pull_request_details", { repo, number }),
+  reviewPullRequest: (
+    repo: string,
+    number: number,
+    verdict: ReviewVerdict,
+    body: string,
+  ) => call<void>("review_pull_request", { repo, number, verdict, body }),
+  setPullRequestDraft: (repo: string, number: number, draft: boolean) =>
+    call<void>("set_pull_request_draft", { repo, number, draft }),
+  setPullRequestState: (repo: string, number: number, action: "close" | "reopen") =>
+    call<void>("set_pull_request_state", { repo, number, action }),
+  editPullRequest: (
+    repo: string,
+    number: number,
+    title: string | null,
+    body: string | null,
+  ) => call<void>("edit_pull_request", { repo, number, title, body }),
+  setPullRequestAutoMerge: (
     repo: string,
     number: number,
     strategy: MergeStrategy,
     enabled: boolean,
     deleteBranch: boolean,
-  ) => call<void>("set_auto_merge", { repo, number, strategy, enabled, deleteBranch }),
+  ) =>
+    call<void>("set_pull_request_auto_merge", {
+      repo,
+      number,
+      strategy,
+      enabled,
+      deleteBranch,
+    }),
   reflog: (repo: string, limit = 60) =>
     call<ReflogEntry[]>("reflog", { repo, limit }),
   undoLastCommit: (repo: string, confirm: boolean) =>

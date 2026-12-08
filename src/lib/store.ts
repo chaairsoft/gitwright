@@ -9,8 +9,8 @@ import type {
   MergeStrategy,
   MergeOutcome,
   Plan,
-  PrSpec,
-  PublishSpec,
+  NewPullRequest,
+  NewRepository,
   PullRequest,
   PullsFilter,
   ReleaseSpec,
@@ -137,7 +137,7 @@ interface Store {
   renameBranch: (from: string, to: string) => Promise<boolean>;
   deleteRemoteBranch: (remote: string, branch: string) => Promise<void>;
   pushTag: (tag: string) => Promise<void>;
-  publishRepo: (spec: PublishSpec) => Promise<boolean>;
+  publishRepository: (spec: NewRepository) => Promise<boolean>;
   deleteBranch: (name: string, force?: boolean) => Promise<"ok" | "notMerged" | "error">;
   writeFile: (path: string, text: string) => Promise<boolean>;
   createDir: (path: string) => Promise<boolean>;
@@ -167,9 +167,9 @@ interface Store {
   selectCommit: (oid: string) => Promise<void>;
   selectCommitFile: (path: string) => Promise<void>;
   closeCommit: () => void;
-  loadPulls: (filter?: PullsFilter) => Promise<void>;
-  createPr: (spec: PrSpec) => Promise<boolean>;
-  mergePr: (number: number, strategy: MergeStrategy, deleteBranch: boolean) => Promise<boolean>;
+  loadPullRequests: (filter?: PullsFilter) => Promise<void>;
+  createPullRequest: (spec: NewPullRequest) => Promise<boolean>;
+  mergePullRequest: (number: number, strategy: MergeStrategy, deleteBranch: boolean) => Promise<boolean>;
   createRelease: (spec: ReleaseSpec) => Promise<boolean>;
 }
 
@@ -703,12 +703,12 @@ export const useStore = create<Store>((set, get) => {
       });
     },
 
-    publishRepo: async (spec) => {
+    publishRepository: async (spec) => {
       const state = get().state;
       if (!state) return false;
       let ok = false;
       await guard(tr("busy.publishing"), async () => {
-        const result = await api.forgePublish(
+        const result = await api.publishRepository(
           state.summary.root,
           "github.com",
           spec,
@@ -999,27 +999,25 @@ export const useStore = create<Store>((set, get) => {
 
     clearAgent: () => set({ agent: [] }),
 
-    loadPulls: async (filter) => {
+    loadPullRequests: async (filter) => {
       const state = get().state;
       if (!state) return;
       const nextFilter = filter ?? get().pullsFilter;
       set({ pullsLoading: true, pullsFilter: nextFilter });
       try {
-        // A stored forge token replaces gh entirely for pull requests.
-        let forgeReady = false;
+        // A stored GitHub token replaces gh entirely for pull requests.
+        let githubReady = false;
         try {
-          const hosts = await api.forgeHosts(state.summary.root);
+          const hosts = await api.githubRemotes(state.summary.root);
           const remote = hosts.find(
             (host) => host.remote === state.summary.defaultRemote,
           );
-          forgeReady = Boolean(
-            remote?.host && remote.kind !== "unknown" && remote.hasToken,
-          );
+          githubReady = Boolean(remote?.host && remote.hasToken);
         } catch {
-          forgeReady = false;
+          githubReady = false;
         }
-        if (forgeReady) {
-          const pulls = await api.listPrs(state.summary.root, nextFilter);
+        if (githubReady) {
+          const pulls = await api.listPullRequests(state.summary.root, nextFilter);
           set({ gh: null, pulls });
           return;
         }
@@ -1029,7 +1027,7 @@ export const useStore = create<Store>((set, get) => {
           set({ gh, pulls: [] });
           return;
         }
-        const pulls = await api.listPrs(state.summary.root, nextFilter);
+        const pulls = await api.listPullRequests(state.summary.root, nextFilter);
         set({ gh, pulls });
       } catch (err) {
         set({ pulls: [] });
@@ -1039,7 +1037,7 @@ export const useStore = create<Store>((set, get) => {
       }
     },
 
-    createPr: async (spec) => {
+    createPullRequest: async (spec) => {
       const state = get().state;
       if (!state) return false;
       let ok = false;
@@ -1055,29 +1053,29 @@ export const useStore = create<Store>((set, get) => {
             true,
           );
         }
-        const pr = await api.createPr(state.summary.root, spec);
+        const pr = await api.createPullRequest(state.summary.root, spec);
         ok = true;
         toast("success", pr.number ? tr("toast.prOpened", { number: pr.number }) : tr("toast.prOpenedNoNumber"));
       });
       if (ok) {
         await get().refresh();
-        await get().loadPulls("open");
+        await get().loadPullRequests("open");
       }
       return ok;
     },
 
-    mergePr: async (number, strategy, deleteBranch) => {
+    mergePullRequest: async (number, strategy, deleteBranch) => {
       const state = get().state;
       if (!state) return false;
       let ok = false;
       await guard(tr("busy.merging", { number }), async () => {
-        await api.mergePr(state.summary.root, number, strategy, deleteBranch);
+        await api.mergePullRequest(state.summary.root, number, strategy, deleteBranch);
         ok = true;
         toast("success", tr("toast.merged", { number }));
       });
       if (ok) {
         await get().refresh();
-        await get().loadPulls(get().pullsFilter);
+        await get().loadPullRequests(get().pullsFilter);
       }
       return ok;
     },

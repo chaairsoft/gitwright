@@ -1,4 +1,4 @@
-//! Per-host forge tokens.
+//! GitHub tokens, keyed by host.
 //!
 //! The secret lives in the OS keychain. When no keychain is available it falls
 //! back to a `0600` JSON file, the same policy the model API key uses. Tokens
@@ -10,19 +10,19 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
-use super::host;
+use super::remote;
 
 const KEYRING_SERVICE: &str = "com.chaairsoft.gitwright";
 
 #[derive(Serialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
-pub struct TokenStatus {
+pub struct GitHubTokenStatus {
     pub has_token: bool,
     /// "keychain" | "file" | "none"
     pub storage: String,
 }
 
-impl TokenStatus {
+impl GitHubTokenStatus {
     fn none() -> Self {
         Self {
             has_token: false,
@@ -44,7 +44,7 @@ struct TokenFile {
 }
 
 fn entry(host: &str) -> Option<keyring::Entry> {
-    keyring::Entry::new(KEYRING_SERVICE, &format!("forge-token:{host}")).ok()
+    keyring::Entry::new(KEYRING_SERVICE, &format!("github-token:{host}")).ok()
 }
 
 fn read_keyring(host: &str) -> Option<String> {
@@ -78,7 +78,7 @@ fn config_path(app: &AppHandle) -> Result<PathBuf, String> {
         .map_err(|error| format!("could not resolve config dir: {error}"))?;
     std::fs::create_dir_all(&dir)
         .map_err(|error| format!("could not create config dir: {error}"))?;
-    Ok(dir.join("forge-credentials.json"))
+    Ok(dir.join("github-credentials.json"))
 }
 
 fn read_file(app: &AppHandle) -> BTreeMap<String, String> {
@@ -109,14 +109,14 @@ fn write_file(app: &AppHandle, tokens: &BTreeMap<String, String>) -> Result<(), 
 }
 
 /// Reports where a host's token lives without exposing it.
-pub fn status(app: &AppHandle, host: &str) -> TokenStatus {
+pub fn status(app: &AppHandle, host: &str) -> GitHubTokenStatus {
     if read_keyring(host).is_some() {
-        return TokenStatus::stored("keychain");
+        return GitHubTokenStatus::stored("keychain");
     }
     if read_file(app).contains_key(host) {
-        return TokenStatus::stored("file");
+        return GitHubTokenStatus::stored("file");
     }
-    TokenStatus::none()
+    GitHubTokenStatus::none()
 }
 
 /// Reads a token for an adapter. Kept private to Rust.
@@ -127,8 +127,8 @@ pub fn read(app: &AppHandle, host: &str) -> Option<String> {
     read_file(app).remove(host)
 }
 
-pub fn set(app: &AppHandle, host: &str, token: &str) -> Result<TokenStatus, String> {
-    let host = host::normalize_host(host).ok_or_else(|| "invalid host name".to_string())?;
+pub fn set(app: &AppHandle, host: &str, token: &str) -> Result<GitHubTokenStatus, String> {
+    let host = remote::normalize_host(host).ok_or_else(|| "invalid host name".to_string())?;
     let token = clean_token(token)?;
 
     if write_keyring_verified(&host, &token) {
@@ -137,24 +137,24 @@ pub fn set(app: &AppHandle, host: &str, token: &str) -> Result<TokenStatus, Stri
         if tokens.remove(&host).is_some() {
             let _ = write_file(app, &tokens);
         }
-        return Ok(TokenStatus::stored("keychain"));
+        return Ok(GitHubTokenStatus::stored("keychain"));
     }
 
     let mut tokens = read_file(app);
     tokens.insert(host, token);
     write_file(app, &tokens)?;
-    Ok(TokenStatus::stored("file"))
+    Ok(GitHubTokenStatus::stored("file"))
 }
 
-pub fn clear(app: &AppHandle, host: &str) -> Result<TokenStatus, String> {
-    let host = host::normalize_host(host).ok_or_else(|| "invalid host name".to_string())?;
+pub fn clear(app: &AppHandle, host: &str) -> Result<GitHubTokenStatus, String> {
+    let host = remote::normalize_host(host).ok_or_else(|| "invalid host name".to_string())?;
 
     delete_keyring(&host);
     let mut tokens = read_file(app);
     if tokens.remove(&host).is_some() {
         write_file(app, &tokens)?;
     }
-    Ok(TokenStatus::none())
+    Ok(GitHubTokenStatus::none())
 }
 
 fn clean_token(value: &str) -> Result<String, String> {

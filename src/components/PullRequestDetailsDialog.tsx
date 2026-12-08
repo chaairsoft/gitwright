@@ -15,7 +15,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { useStore } from "@/lib/store";
 import { useI18n } from "@/lib/i18n";
 import { api, errorText } from "@/lib/ipc";
-import type { CheckInfo, PrDetails, ReviewVerdict } from "@/lib/types";
+import type { CheckInfo, PullRequestDetails, ReviewVerdict } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -57,7 +57,7 @@ function reviewTone(state: string) {
   }
 }
 
-export function PrDetailsDialog({
+export function PullRequestDetailsDialog({
   number,
   onClose,
   onChanged,
@@ -72,7 +72,7 @@ export function PrDetailsDialog({
   const ghReady = Boolean(gh?.authenticated);
   const { t } = useI18n();
 
-  const [details, setDetails] = useState<PrDetails | null>(null);
+  const [details, setDetails] = useState<PullRequestDetails | null>(null);
   const [loading, setLoading] = useState(false);
   const [action, setAction] = useState<string | null>(null);
   const [body, setBody] = useState("");
@@ -86,7 +86,7 @@ export function PrDetailsDialog({
     if (!repo || !number) return;
     setLoading(true);
     try {
-      const d = await api.prDetails(repo, number);
+      const d = await api.pullRequestDetails(repo, number);
       setDetails(d);
       setEditTitle(d.title);
       setEditBody(d.body);
@@ -128,7 +128,7 @@ export function PrDetailsDialog({
       return;
     }
     void run("Submitting review…", async () => {
-      await api.reviewPr(repo, number, verdict, body.trim());
+      await api.reviewPullRequest(repo, number, verdict, body.trim());
       setBody("");
       toast("success", t("prd.reviewSubmitted"));
     });
@@ -137,7 +137,7 @@ export function PrDetailsDialog({
   const saveEdit = () => {
     if (!repo || !number) return;
     void run("Saving…", async () => {
-      await api.editPr(repo, number, editTitle.trim() || null, editBody);
+      await api.editPullRequest(repo, number, editTitle.trim() || null, editBody);
       setEditing(false);
       toast("success", t("prd.updated"));
     });
@@ -378,7 +378,7 @@ export function PrDetailsDialog({
                       repo &&
                       number &&
                       run(details.draft ? "Marking ready…" : "Converting to draft…", async () => {
-                        await api.setPrDraft(repo, number, !details.draft);
+                        await api.setPullRequestDraft(repo, number, !details.draft);
                       })
                     }
                   >
@@ -392,7 +392,7 @@ export function PrDetailsDialog({
                       repo &&
                       number &&
                       run("Closing…", async () => {
-                        await api.setPrState(repo, number, "close");
+                        await api.setPullRequestState(repo, number, "close");
                         toast("success", t("prd.closed"));
                       })
                     }
@@ -408,7 +408,7 @@ export function PrDetailsDialog({
                     repo &&
                     number &&
                     run("Reopening…", async () => {
-                      await api.setPrState(repo, number, "reopen");
+                      await api.setPullRequestState(repo, number, "reopen");
                       toast("success", t("prd.reopened"));
                     })
                   }

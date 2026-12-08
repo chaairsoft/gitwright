@@ -1,14 +1,13 @@
-//! GitHub operations through the `gh` CLI.
+//! Temporary GitHub fallbacks through the `gh` CLI.
 //!
-//! Why gh and not a raw REST client: gh already handles OAuth, scopes, SSO and
-//! GitHub Enterprise, and it stores tokens in the OS keychain. We still never
-//! build a shell string: every call is an argv array, free-text values use the
-//! `--flag=value` form so a value starting with `-` can never be read as a flag,
-//! and branch/tag names are validated by git itself before use.
+//! This module only exists for the actions the REST adapter has not covered
+//! yet (reviews, drafts, state changes, auto-merge, releases). It is isolated
+//! so it can be deleted once GitHub parity is complete.
 use serde::{Deserialize, Serialize};
 
-pub use crate::forge::model::{
-    CheckInfo, MergeStrategy, PrCommit, PrDetails, PrFile, PrRef, PrSpec, PullRequest, ReviewInfo,
+use crate::github::models::{
+    CheckInfo, MergeStrategy, NewPullRequest, NewRepository, PublishResult, PullRequest,
+    PullRequestCommit, PullRequestDetails, PullRequestFile, PullRequestLink, ReviewInfo,
 };
 use std::process::Stdio;
 use std::time::Duration;
@@ -26,26 +25,6 @@ pub struct GhStatus {
     pub version: Option<String>,
     pub account: Option<String>,
     pub message: String,
-}
-
-#[derive(Deserialize, Clone, Debug)]
-#[serde(rename_all = "camelCase")]
-pub struct PublishSpec {
-    pub name: String,
-    /// Empty means the authenticated account.
-    #[serde(default)]
-    pub owner: String,
-    #[serde(default)]
-    pub description: String,
-    #[serde(default)]
-    pub private: bool,
-}
-
-#[derive(Serialize, Clone, Debug)]
-#[serde(rename_all = "camelCase")]
-pub struct PublishResult {
-    pub url: String,
-    pub state: git::RepoState,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -135,7 +114,7 @@ fn owner_error(owner: &str) -> Option<String> {
 /// Creates a GitHub repository from an existing local one and pushes the
 /// current branch. Refuses before touching the network when the repository is
 /// not ready, so a failed attempt cannot leave a half-linked remote behind.
-pub async fn publish(repo: &str, spec: PublishSpec) -> Result<PublishResult, String> {
+pub async fn publish(repo: &str, spec: NewRepository) -> Result<PublishResult, String> {
     let name = spec.name.trim().to_string();
     if let Some(error) = repo_name_error(&name) {
         return Err(error);
@@ -328,7 +307,7 @@ fn flag(name: &str, value: &str) -> String {
     format!("--{name}={value}")
 }
 
-pub fn pr_create_args(spec: &PrSpec) -> Vec<String> {
+pub fn pull_request_create_args(spec: &NewPullRequest) -> Vec<String> {
     let mut args = vec![
         "pr".into(),
         "create".into(),
@@ -343,7 +322,7 @@ pub fn pr_create_args(spec: &PrSpec) -> Vec<String> {
     args
 }
 
-pub fn pr_list_args(state: &str) -> Vec<String> {
+pub fn pull_request_list_args(state: &str) -> Vec<String> {
     let state = match state {
         "all" | "merged" | "closed" | "open" => state,
         _ => "open",
@@ -361,7 +340,11 @@ pub fn pr_list_args(state: &str) -> Vec<String> {
     ]
 }
 
-pub fn pr_merge_args(number: u64, strategy: MergeStrategy, delete_branch: bool) -> Vec<String> {
+pub fn pull_request_merge_args(
+    number: u64,
+    strategy: MergeStrategy,
+    delete_branch: bool,
+) -> Vec<String> {
     let mut args = vec!["pr".into(), "merge".into(), number.to_string()];
     match strategy {
         MergeStrategy::Squash => args.push("--squash".into()),
@@ -394,7 +377,7 @@ pub fn release_create_args(spec: &ReleaseSpec) -> Vec<String> {
     args
 }
 
-async fn validate_pr_spec(spec: &PrSpec) -> Result<(), String> {
+async fn validate_new_pull_request(spec: &NewPullRequest) -> Result<(), String> {
     if spec.title.trim().is_empty() {
         return Err("the pull request title is empty".into());
     }
@@ -416,9 +399,12 @@ async fn validate_pr_spec(spec: &PrSpec) -> Result<(), String> {
     Ok(())
 }
 
-pub async fn create_pr(repo: &str, spec: PrSpec) -> Result<PrRef, String> {
-    validate_pr_spec(&spec).await?;
-    let out = run_gh(repo, &pr_create_args(&spec)).await?;
+pub async fn create_pull_request(
+    repo: &str,
+    spec: NewPullRequest,
+) -> Result<PullRequestLink, String> {
+    validate_new_pull_request(&spec).await?;
+    let out = run_gh(repo, &pull_request_create_args(&spec)).await?;
     let url = out
         .lines()
         .rev()
@@ -430,7 +416,7 @@ pub async fn create_pr(repo: &str, spec: PrSpec) -> Result<PrRef, String> {
         .rsplit('/')
         .next()
         .and_then(|n| n.parse::<u64>().ok());
-    Ok(PrRef { url, number })
+    Ok(PullRequestLink { url, number })
 }
 
 #[derive(Deserialize)]
@@ -465,8 +451,8 @@ struct RawPr {
     mergeable: Option<String>,
 }
 
-pub async fn list_prs(repo: &str, state: &str) -> Result<Vec<PullRequest>, String> {
-    let out = run_gh(repo, &pr_list_args(state)).await?;
+pub async fn list_pull_requests(repo: &str, state: &str) -> Result<Vec<PullRequest>, String> {
+    let out = run_gh(repo, &pull_request_list_args(state)).await?;
     let raw: Vec<RawPr> =
         serde_json::from_str(&out).map_err(|e| format!("could not parse gh output: {e}"))?;
     Ok(raw
@@ -487,7 +473,7 @@ pub async fn list_prs(repo: &str, state: &str) -> Result<Vec<PullRequest>, Strin
         .collect())
 }
 
-pub async fn merge_pr(
+pub async fn merge_pull_request(
     repo: &str,
     number: u64,
     strategy: MergeStrategy,
@@ -496,11 +482,15 @@ pub async fn merge_pr(
     if number == 0 {
         return Err("invalid pull request number".into());
     }
-    run_gh(repo, &pr_merge_args(number, strategy, delete_branch)).await?;
+    run_gh(
+        repo,
+        &pull_request_merge_args(number, strategy, delete_branch),
+    )
+    .await?;
     Ok(())
 }
 
-pub async fn create_release(repo: &str, spec: ReleaseSpec) -> Result<PrRef, String> {
+pub async fn create_release(repo: &str, spec: ReleaseSpec) -> Result<PullRequestLink, String> {
     let tag = spec.tag.trim().to_string();
     if tag.is_empty() {
         return Err("the release tag is empty".into());
@@ -521,7 +511,7 @@ pub async fn create_release(repo: &str, spec: ReleaseSpec) -> Result<PrRef, Stri
         .find(|l| l.trim().starts_with("http"))
         .map(|l| l.trim().to_string())
         .unwrap_or_default();
-    Ok(PrRef { url, number: None })
+    Ok(PullRequestLink { url, number: None })
 }
 
 // ---------------------------------------------------------------------------
@@ -567,7 +557,7 @@ pub fn normalize_check(value: &serde_json::Value) -> Option<CheckInfo> {
     Some(CheckInfo { name, state })
 }
 
-pub fn parse_pr_details(json: &str) -> Result<PrDetails, String> {
+pub fn parse_pull_request_details(json: &str) -> Result<PullRequestDetails, String> {
     let v: serde_json::Value =
         serde_json::from_str(json).map_err(|e| format!("could not parse gh output: {e}"))?;
 
@@ -603,7 +593,7 @@ pub fn parse_pr_details(json: &str) -> Result<PrDetails, String> {
             arr.iter()
                 .map(|c| {
                     let oid = s(c, "oid");
-                    PrCommit {
+                    PullRequestCommit {
                         short_oid: oid.chars().take(7).collect(),
                         oid,
                         headline: s(c, "messageHeadline"),
@@ -623,7 +613,7 @@ pub fn parse_pr_details(json: &str) -> Result<PrDetails, String> {
         .and_then(|f| f.as_array())
         .map(|arr| {
             arr.iter()
-                .map(|f| PrFile {
+                .map(|f| PullRequestFile {
                     path: s(f, "path"),
                     additions: u(f, "additions"),
                     deletions: u(f, "deletions"),
@@ -632,7 +622,7 @@ pub fn parse_pr_details(json: &str) -> Result<PrDetails, String> {
         })
         .unwrap_or_default();
 
-    Ok(PrDetails {
+    Ok(PullRequestDetails {
         number: u(&v, "number"),
         title: s(&v, "title"),
         body: s(&v, "body"),
@@ -668,7 +658,7 @@ pub fn parse_pr_details(json: &str) -> Result<PrDetails, String> {
     })
 }
 
-pub async fn pr_details(repo: &str, number: u64) -> Result<PrDetails, String> {
+pub async fn pull_request_details(repo: &str, number: u64) -> Result<PullRequestDetails, String> {
     if number == 0 {
         return Err("invalid pull request number".into());
     }
@@ -681,7 +671,7 @@ pub async fn pr_details(repo: &str, number: u64) -> Result<PrDetails, String> {
             .to_string(),
     ];
     let out = run_gh(repo, &args).await?;
-    parse_pr_details(&out)
+    parse_pull_request_details(&out)
 }
 
 pub fn pr_review_args(number: u64, verdict: &str, body: &str) -> Result<Vec<String>, String> {
@@ -710,7 +700,12 @@ fn flag_value(name: &str, value: &str) -> String {
     format!("--{name}={value}")
 }
 
-pub async fn review_pr(repo: &str, number: u64, verdict: &str, body: &str) -> Result<(), String> {
+pub async fn review_pull_request(
+    repo: &str,
+    number: u64,
+    verdict: &str,
+    body: &str,
+) -> Result<(), String> {
     if number == 0 {
         return Err("invalid pull request number".into());
     }
@@ -726,7 +721,7 @@ pub fn pr_ready_args(number: u64, draft: bool) -> Vec<String> {
     args
 }
 
-pub async fn set_pr_draft(repo: &str, number: u64, draft: bool) -> Result<(), String> {
+pub async fn set_pull_request_draft(repo: &str, number: u64, draft: bool) -> Result<(), String> {
     if number == 0 {
         return Err("invalid pull request number".into());
     }
@@ -734,7 +729,7 @@ pub async fn set_pr_draft(repo: &str, number: u64, draft: bool) -> Result<(), St
     Ok(())
 }
 
-pub async fn set_pr_state(repo: &str, number: u64, action: &str) -> Result<(), String> {
+pub async fn set_pull_request_state(repo: &str, number: u64, action: &str) -> Result<(), String> {
     if number == 0 {
         return Err("invalid pull request number".into());
     }
@@ -749,7 +744,7 @@ pub async fn set_pr_state(repo: &str, number: u64, action: &str) -> Result<(), S
     Ok(())
 }
 
-pub async fn edit_pr(
+pub async fn edit_pull_request(
     repo: &str,
     number: u64,
     title: Option<String>,
@@ -778,7 +773,7 @@ pub async fn edit_pr(
     Ok(())
 }
 
-pub fn pr_auto_merge_args(
+pub fn pull_request_auto_merge_args(
     number: u64,
     strategy: MergeStrategy,
     enabled: bool,
@@ -801,7 +796,7 @@ pub fn pr_auto_merge_args(
     args
 }
 
-pub async fn set_auto_merge(
+pub async fn set_pull_request_auto_merge(
     repo: &str,
     number: u64,
     strategy: MergeStrategy,
@@ -813,7 +808,7 @@ pub async fn set_auto_merge(
     }
     run_gh(
         repo,
-        &pr_auto_merge_args(number, strategy, enabled, delete_branch),
+        &pull_request_auto_merge_args(number, strategy, enabled, delete_branch),
     )
     .await?;
     Ok(())
@@ -823,8 +818,8 @@ pub async fn set_auto_merge(
 mod tests {
     use super::*;
 
-    fn spec() -> PrSpec {
-        PrSpec {
+    fn spec() -> NewPullRequest {
+        NewPullRequest {
             title: "feat: add login".into(),
             body: "- adds a form".into(),
             base: "main".into(),
@@ -835,7 +830,7 @@ mod tests {
 
     #[test]
     fn create_args_use_equals_form_for_free_text() {
-        let args = pr_create_args(&spec());
+        let args = pull_request_create_args(&spec());
         assert!(args.contains(&"--title=feat: add login".to_string()));
         assert!(args.contains(&"--base=main".to_string()));
         assert!(!args.contains(&"--draft".to_string()));
@@ -845,7 +840,7 @@ mod tests {
     fn option_like_titles_cannot_become_flags() {
         let mut s = spec();
         s.title = "--draft".into();
-        let args = pr_create_args(&s);
+        let args = pull_request_create_args(&s);
         assert!(args.contains(&"--title=--draft".to_string()));
         // The only --draft is absent because draft=false.
         assert_eq!(args.iter().filter(|a| *a == "--draft").count(), 0);
@@ -853,7 +848,7 @@ mod tests {
 
     #[test]
     fn merge_strategy_maps_to_one_flag() {
-        let args = pr_merge_args(7, MergeStrategy::Squash, true);
+        let args = pull_request_merge_args(7, MergeStrategy::Squash, true);
         assert_eq!(args[0], "pr");
         assert_eq!(args[2], "7");
         assert!(args.contains(&"--squash".to_string()));
@@ -863,7 +858,7 @@ mod tests {
 
     #[test]
     fn list_state_is_allowlisted() {
-        let args = pr_list_args("../../evil");
+        let args = pull_request_list_args("../../evil");
         let idx = args.iter().position(|a| a == "--state").unwrap();
         assert_eq!(args[idx + 1], "open");
     }
@@ -894,7 +889,7 @@ mod tests {
     }
 
     #[test]
-    fn parses_pr_details() {
+    fn parses_pull_request_details() {
         let json = r##"{
             "number": 42, "title": "feat: login", "body": "hello", "state": "OPEN",
             "isDraft": false, "headRefName": "feat/login", "baseRefName": "main",
@@ -907,7 +902,7 @@ mod tests {
             "commits": [{"oid":"abcdef1234567890","messageHeadline":"feat: login","authors":[{"login":"layla"}]}],
             "files": [{"path":"src/login.ts","additions":8,"deletions":1}]
         }"##;
-        let d = parse_pr_details(json).unwrap();
+        let d = parse_pull_request_details(json).unwrap();
         assert_eq!(d.number, 42);
         assert_eq!(d.checks.len(), 1);
         assert_eq!(d.reviews[0].author, "omar");
@@ -950,8 +945,8 @@ mod tests {
         );
     }
 
-    fn publish_spec() -> PublishSpec {
-        PublishSpec {
+    fn publish_spec() -> NewRepository {
+        NewRepository {
             name: "demo".into(),
             owner: String::new(),
             description: String::new(),
@@ -992,13 +987,13 @@ mod tests {
 
     #[test]
     fn auto_merge_args_switch_mode() {
-        let on = pr_auto_merge_args(5, MergeStrategy::Squash, true, true);
+        let on = pull_request_auto_merge_args(5, MergeStrategy::Squash, true, true);
         assert!(on.contains(&"--auto".to_string()));
         assert!(on.contains(&"--squash".to_string()));
         assert!(on.contains(&"--delete-branch".to_string()));
-        let keep = pr_auto_merge_args(5, MergeStrategy::Squash, true, false);
+        let keep = pull_request_auto_merge_args(5, MergeStrategy::Squash, true, false);
         assert!(!keep.contains(&"--delete-branch".to_string()));
-        let off = pr_auto_merge_args(5, MergeStrategy::Squash, false, true);
+        let off = pull_request_auto_merge_args(5, MergeStrategy::Squash, false, true);
         assert!(off.contains(&"--disable-auto".to_string()));
         assert!(!off.contains(&"--auto".to_string()));
         assert!(!off.contains(&"--delete-branch".to_string()));
