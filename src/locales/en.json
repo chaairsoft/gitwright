@@ -678,5 +678,7 @@
   "merge.abortBody": "The merge will be undone and the files restored to their pre-merge state.",
   "changes.resolve": "Resolve",
   "conflict.keep": "Keep",
-  "conflict.unreadable": "The file could not be read here. Take a whole version, or open it in your editor."
+  "conflict.unreadable": "The file could not be read here. Take a whole version, or open it in your editor.",
+  "pulls.resolveLocally": "Resolve conflicts locally",
+  "pulls.resolveLocallyHint": "Merges {base} into {head} on this computer, then opens the resolver. Push afterwards to update the pull request."
 }

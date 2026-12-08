@@ -164,6 +164,8 @@ function MergeDialog({
   onChanged: () => void;
 }) {
   const mergePr = useStore((s) => s.mergePr);
+  const mergeBranch = useStore((s) => s.mergeBranch);
+  const switchBranch = useStore((s) => s.switchBranch);
   const busy = useStore((s) => s.busy);
   const state = useStore((s) => s.state);
   const toast = useStore((s) => s.toast);
@@ -171,6 +173,20 @@ function MergeDialog({
   const [deleteBranch, setDeleteBranch] = useState(true);
   const [auto, setAuto] = useState(false);
   const { t } = useI18n();
+
+  const headBranch = pr?.head.includes(":")
+    ? (pr.head.split(":").pop() ?? pr.head)
+    : (pr?.head ?? "");
+
+  const resolveLocally = async () => {
+    if (!pr || !state) return;
+    if (state.summary.branch !== headBranch) {
+      await switchBranch(headBranch);
+      if (useStore.getState().state?.summary.branch !== headBranch) return;
+    }
+    const result = await mergeBranch(pr.base, false, null, false);
+    if (result) onClose();
+  };
 
   useEffect(() => {
     if (pr) {
@@ -234,9 +250,25 @@ function MergeDialog({
           </label>
 
           {pr?.mergeable === "CONFLICTING" ? (
-            <p className="rounded-md border border-warning/25 bg-warning/10 px-2 py-1.5 text-[10.5px] leading-relaxed text-warning">
-              {t("pulls.conflictWarn")}
-            </p>
+            <div className="space-y-1.5 rounded-md border border-warning/25 bg-warning/10 px-2 py-1.5">
+              <p className="text-[10.5px] leading-relaxed text-warning">
+                {t("pulls.conflictWarn")}
+              </p>
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={!!busy}
+                onClick={() => void resolveLocally()}
+              >
+                {t("pulls.resolveLocally")}
+              </Button>
+              <p className="text-[10px] leading-relaxed text-muted-foreground">
+                {t("pulls.resolveLocallyHint", {
+                  base: pr.base,
+                  head: headBranch,
+                })}
+              </p>
+            </div>
           ) : null}
         </div>
 
@@ -245,7 +277,7 @@ function MergeDialog({
             {t("common.cancel")}
           </Button>
           <Button
-            disabled={!!busy}
+            disabled={!!busy || pr?.mergeable === "CONFLICTING"}
             onClick={async () => {
               if (!pr) return;
               if (auto) {

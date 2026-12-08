@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { api, errorCode, errorText, textChannel } from "./ipc";
 import { tr } from "./i18n";
+import { usePrefs } from "./prefs";
 import type {
   ChatTurn,
   CommitDetails,
@@ -18,6 +19,14 @@ import type {
   Settings,
   StashEntry,
 } from "./types";
+
+export type TabKey =
+  | "changes"
+  | "files"
+  | "history"
+  | "pulls"
+  | "repo"
+  | "agent";
 
 export interface Toast {
   id: string;
@@ -61,6 +70,8 @@ interface Store {
   state: RepoState | null;
   booted: boolean;
   busy: string | null;
+  tab: TabKey;
+  setTab: (tab: TabKey) => void;
   selected: { path: string; staged: boolean } | null;
   diff: DiffPayload | null;
   diffLoading: boolean;
@@ -201,6 +212,7 @@ export const useStore = create<Store>((set, get) => {
     state: null,
     booted: false,
     busy: null,
+    tab: "changes",
     selected: null,
     diff: null,
     diffLoading: false,
@@ -310,6 +322,8 @@ export const useStore = create<Store>((set, get) => {
     },
 
     dismissInit: () => set({ initPrompt: null }),
+
+    setTab: (tab) => set({ tab }),
 
     refresh: async () => {
       const state = get().state;
@@ -513,6 +527,11 @@ export const useStore = create<Store>((set, get) => {
           if (!get().message.trim() && result.state.summary.mergeMessage) {
             set({ message: result.state.summary.mergeMessage });
           }
+          // Take the user to the resolver instead of leaving them elsewhere.
+          set({ tab: "changes" });
+          usePrefs.getState().setDiffPanelVisible(true);
+          const first = result.state.files.find((file) => file.conflicted);
+          if (first) void get().selectFile(first.path, false);
         } else {
           toast(
             "success",

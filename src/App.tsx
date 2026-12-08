@@ -24,7 +24,7 @@ import {
   ShieldAlert,
   Wrench,
 } from "lucide-react";
-import { useStore } from "@/lib/store";
+import { useStore, type TabKey } from "@/lib/store";
 import { isOnboardingDone, resetOnboarding } from "@/lib/onboarding";
 import { useI18n } from "@/lib/i18n";
 import type { CommitInfo, FileStatus } from "@/lib/types";
@@ -62,7 +62,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-type TabKey = "changes" | "files" | "history" | "pulls" | "repo" | "agent";
+
 
 const NO_FILES: FileStatus[] = [];
 const NO_COMMITS: CommitInfo[] = [];
@@ -83,7 +83,8 @@ export default function App() {
 
   const { t } = useI18n();
 
-  const [tab, setTab] = useState<TabKey>("changes");
+  const tab = useStore((s) => s.tab);
+  const setTab = useStore((s) => s.setTab);
   // Once opened, the Files panel stays mounted so drafts survive tab switches.
   const [filesOpened, setFilesOpened] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);

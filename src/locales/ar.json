@@ -678,5 +678,7 @@
   "merge.abortBody": "سيُلغى الدمج وتُعاد الملفات إلى حالتها قبل الدمج.",
   "changes.resolve": "حل",
   "conflict.keep": "احتفظ",
-  "conflict.unreadable": "تعذّرت قراءة الملف هنا. اختر نسخة كاملة أو افتحه في محرّرك."
+  "conflict.unreadable": "تعذّرت قراءة الملف هنا. اختر نسخة كاملة أو افتحه في محرّرك.",
+  "pulls.resolveLocally": "حل التعارضات محليًا",
+  "pulls.resolveLocallyHint": "يدمج {base} في {head} على جهازك ثم يفتح المحلّل. ادفع بعدها لتحديث طلب السحب."
 }
