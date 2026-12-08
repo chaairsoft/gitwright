@@ -213,19 +213,10 @@ function NavItem({
 const FORGE_LABELS: Record<ForgeKind, MessageKey> = {
   gitHub: "forge.github",
   gitLab: "forge.gitlab",
-  gitea: "forge.gitea",
-  bitbucket: "forge.bitbucket",
-  azureDevOps: "forge.azureDevOps",
   unknown: "forge.unknown",
 };
 
-const FORGE_KINDS: ForgeKind[] = [
-  "gitHub",
-  "gitLab",
-  "gitea",
-  "bitbucket",
-  "azureDevOps",
-];
+const FORGE_KINDS: ForgeKind[] = ["gitHub", "gitLab"];
 
 function SettingsDialogBase({
   open,
@@ -1151,10 +1142,6 @@ function SettingsDialogBase({
                                   )}
                                 </div>
                               )
-                            ) : host.host && host.kind !== "unknown" ? (
-                              <p className="mt-1 text-[9.5px] text-muted-foreground/60">
-                                {t("settings.hosts.soon")}
-                              </p>
                             ) : null}
                           </div>
                         ))}

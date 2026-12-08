@@ -798,9 +798,6 @@
   "settings.hosts.api": "API",
   "forge.github": "GitHub",
   "forge.gitlab": "GitLab",
-  "forge.gitea": "Gitea / Forgejo",
-  "forge.bitbucket": "Bitbucket",
-  "forge.azureDevOps": "Azure DevOps",
   "forge.unknown": "Unknown",
   "settings.hosts.choose": "Choose provider",
   "settings.hosts.saved": "Provider saved for this host.",
@@ -813,7 +810,6 @@
   "settings.hosts.createToken": "Create token",
   "settings.hosts.tokenSaved": "Token saved.",
   "settings.hosts.tokenCleared": "Token removed.",
-  "settings.hosts.soon": "Provider support comes later.",
   "settings.hosts.connectedAs": "Connected as @{login}.",
   "settings.hosts.verify": "Verify",
   "error.forgeAuth": "The host rejected the token. Check that it is valid and has the required scope.",
@@ -823,5 +819,6 @@
   "error.forgeUnsupported": "This provider is not supported yet.",
   "error.forgeHost": "The host name is not valid.",
   "error.forgeNoToken": "No token is stored for this host. Add one in Settings → Git status.",
-  "error.forgeNoProvider": "Choose a provider for this host in Settings → Git status."
+  "error.forgeNoProvider": "Choose a provider for this host in Settings → Git status.",
+  "prd.actionsNeedGh": "Review, edit, draft and close still use gh until the REST migration is complete."
 }

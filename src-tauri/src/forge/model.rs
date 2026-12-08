@@ -10,9 +10,6 @@ use serde::{Deserialize, Serialize};
 pub enum ForgeKind {
     GitHub,
     GitLab,
-    Gitea,
-    Bitbucket,
-    AzureDevOps,
     /// A host the app has not recognised yet; the user can classify it later.
     Unknown,
 }
@@ -45,11 +42,7 @@ impl HostProfile {
     /// Builds the bases a host usually uses. Self-hosted instances keep the
     /// same path layout as their upstream product.
     pub fn for_host(host: &str, kind: ForgeKind) -> Self {
-        let web_base = match kind {
-            ForgeKind::Bitbucket => "https://bitbucket.org".to_string(),
-            ForgeKind::AzureDevOps => "https://dev.azure.com".to_string(),
-            _ => format!("https://{host}"),
-        };
+        let web_base = format!("https://{host}");
 
         let (api_base, graphql_base) = match kind {
             ForgeKind::GitHub if host == "github.com" => (
@@ -64,9 +57,6 @@ impl HostProfile {
                 Some(format!("https://{host}/api/v4")),
                 Some(format!("https://{host}/api/graphql")),
             ),
-            ForgeKind::Gitea => (Some(format!("https://{host}/api/v1")), None),
-            ForgeKind::Bitbucket => (Some("https://api.bitbucket.org/2.0".to_string()), None),
-            ForgeKind::AzureDevOps => (Some("https://dev.azure.com".to_string()), None),
             ForgeKind::Unknown => (None, None),
         };
 
@@ -81,8 +71,7 @@ impl HostProfile {
 }
 
 /// A repository on a host. `path` is opaque on purpose: GitLab nests groups,
-/// Azure DevOps uses `project/repo`, and splitting on the first `/` would break
-/// both.
+/// and splitting on the first `/` would break them.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct RepoId {
@@ -158,6 +147,108 @@ pub struct RemoteHost {
     pub api_base: Option<String>,
 }
 
+/// A change request summary, shared by GitHub pull requests and GitLab merge
+/// requests. Field names match the existing interface.
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct PullRequest {
+    pub number: u64,
+    pub title: String,
+    pub state: String,
+    pub draft: bool,
+    pub head: String,
+    pub base: String,
+    pub url: String,
+    pub author: String,
+    pub updated_at: String,
+    pub review: Option<String>,
+    pub mergeable: Option<String>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct CheckInfo {
+    pub name: String,
+    pub state: String,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewInfo {
+    pub author: String,
+    pub state: String,
+    pub body: String,
+    pub submitted_at: String,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct PrCommit {
+    pub oid: String,
+    pub short_oid: String,
+    pub headline: String,
+    pub author: String,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct PrFile {
+    pub path: String,
+    pub additions: u64,
+    pub deletions: u64,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct PrDetails {
+    pub number: u64,
+    pub title: String,
+    pub body: String,
+    pub state: String,
+    pub draft: bool,
+    pub head: String,
+    pub base: String,
+    pub url: String,
+    pub author: String,
+    pub created_at: String,
+    pub updated_at: String,
+    pub additions: u64,
+    pub deletions: u64,
+    pub changed_files: u64,
+    pub review: Option<String>,
+    pub mergeable: Option<String>,
+    pub checks: Vec<CheckInfo>,
+    pub reviews: Vec<ReviewInfo>,
+    pub commits: Vec<PrCommit>,
+    pub files: Vec<PrFile>,
+}
+
+#[derive(Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct PrSpec {
+    pub title: String,
+    pub body: String,
+    pub base: String,
+    pub head: String,
+    #[serde(default)]
+    pub draft: bool,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct PrRef {
+    pub url: String,
+    pub number: Option<u64>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum MergeStrategy {
+    Squash,
+    Merge,
+    Rebase,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -167,8 +258,8 @@ mod tests {
         let value = serde_json::to_value(ForgeKind::GitHub).unwrap();
         assert_eq!(value, serde_json::json!("gitHub"));
         assert_eq!(
-            serde_json::to_value(ForgeKind::AzureDevOps).unwrap(),
-            serde_json::json!("azureDevOps")
+            serde_json::to_value(ForgeKind::GitLab).unwrap(),
+            serde_json::json!("gitLab")
         );
         assert_eq!(
             serde_json::to_value(Transport::Https).unwrap(),

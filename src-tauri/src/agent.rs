@@ -254,9 +254,33 @@ fn snippet(s: &str) -> String {
     s.chars().take(300).collect()
 }
 
+/// Pushes with the stored token when the app handle is available, otherwise
+/// with the user's own git credentials.
+async fn push_branch(
+    app: Option<&tauri::AppHandle>,
+    root: &str,
+    remote: &str,
+    branch: &str,
+) -> Result<(), String> {
+    match app {
+        Some(app) => crate::forge::push::push(app, root, remote, branch, true)
+            .await
+            .map(|_| ()),
+        None => git::push(root, remote, branch, true)
+            .await
+            .map(|_| ())
+            .map_err(|error| error.to_string()),
+    }
+}
+
 /// Executes an approved plan. Every step is re-validated here: the frontend is
 /// never trusted with an unvalidated action.
-pub async fn execute(root: &str, steps: &[PlannedStep], allow_protected: bool) -> PlanResult {
+pub async fn execute(
+    root: &str,
+    steps: &[PlannedStep],
+    allow_protected: bool,
+    app: Option<&tauri::AppHandle>,
+) -> PlanResult {
     let mut log: Vec<String> = Vec::new();
     let mut error: Option<String> = None;
 
@@ -323,7 +347,7 @@ pub async fn execute(root: &str, steps: &[PlannedStep], allow_protected: bool) -
                     .unwrap_or_else(|| "main".to_string());
 
                 if upstream.is_none() {
-                    if let Err(e) = git::push(root, &remote_name, &branch, true).await {
+                    if let Err(e) = push_branch(app, root, &remote_name, &branch).await {
                         log.push(format!("{}. push before PR failed: {e}", i + 1));
                         error = Some(e.to_string());
                         break;
@@ -338,7 +362,23 @@ pub async fn execute(root: &str, steps: &[PlannedStep], allow_protected: bool) -
                     head: branch.clone(),
                     draft: *draft,
                 };
-                match remote::create_pr(root, spec).await {
+                let created = match app {
+                    Some(app) => match crate::forge::context(app, root).await {
+                        Ok(Some(ctx)) if ctx.token.is_some() => {
+                            crate::forge::service::create_pull_request(
+                                &ctx.profile,
+                                ctx.token.as_deref().unwrap_or_default(),
+                                &ctx.repo.path,
+                                spec,
+                            )
+                            .await
+                            .map_err(|error| error.to_string())
+                        }
+                        _ => remote::create_pr(root, spec).await,
+                    },
+                    None => remote::create_pr(root, spec).await,
+                };
+                match created {
                     Ok(pr) => {
                         let label = pr
                             .number
@@ -377,10 +417,9 @@ pub async fn execute(root: &str, steps: &[PlannedStep], allow_protected: bool) -
                         .unwrap_or_else(|_| summary.branch.clone()),
                 };
                 let remote = summary.default_remote.clone();
-                git::push(root, &remote, &branch, true)
+                push_branch(app, root, &remote, &branch)
                     .await
                     .map(|_| log.push(format!("{}. pushed `{branch}` to `{remote}`", i + 1)))
-                    .map_err(|e| e.to_string())
             }
             PlannedStep::Noop { reason } => {
                 log.push(format!("{}. no action: {reason}", i + 1));
@@ -840,7 +879,7 @@ mod tests {
                 reason: "done".into(),
             },
         ];
-        let result = execute(root, &steps, false).await;
+        let result = execute(root, &steps, false, None).await;
 
         assert!(result.error.is_none(), "log: {:?}", result.log);
         assert_eq!(result.state.summary.branch, "feat/demo");
@@ -859,7 +898,7 @@ mod tests {
         let steps = vec![PlannedStep::Commit {
             message: "feat: add a".into(),
         }];
-        let result = execute(root, &steps, false).await;
+        let result = execute(root, &steps, false, None).await;
 
         assert!(result.error.is_some());
         assert_eq!(result.state.commits.len(), 0);

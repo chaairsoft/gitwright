@@ -1376,6 +1376,29 @@ pub async fn delete_remote_branch(root: &str, remote: &str, branch: &str) -> GRe
     state(root).await
 }
 
+pub async fn push_tag_with_token(
+    root: &str,
+    remote: &str,
+    tag: &str,
+    host: &str,
+    username: &str,
+    token: &str,
+) -> GResult<RepoState> {
+    let _guard = lock_repo(root).await;
+    let summary = read_summary(root).await?;
+    if !summary.remotes.iter().any(|r| r == remote) {
+        return msg(format!("unknown remote: {remote}"));
+    }
+    validate_tag_name(tag).await?;
+    let refspec = format!("refs/tags/{tag}");
+    let envs = extraheader_env(host, username, token);
+    if let Err(error) = run_ok_env(root, &["push", remote, &refspec], &envs).await {
+        let text = redact_auth_error(error, &envs, token);
+        return Err(GitError::Failed(text));
+    }
+    state(root).await
+}
+
 pub async fn push_tag(root: &str, remote: &str, tag: &str) -> GResult<RepoState> {
     let _guard = lock_repo(root).await;
     let summary = read_summary(root).await?;
@@ -1452,26 +1475,37 @@ pub async fn push_with_token(
     args.push(remote);
     args.push(branch);
 
-    let header = basic_auth_header(username, token);
-    let envs = [
+    let envs = extraheader_env(host, username, token);
+
+    // Hooks run normally and inherit the environment. If one of them echoes a
+    // value, keep the token out of the error shown to the user.
+    if let Err(error) = run_ok_env(root, &args, &envs).await {
+        let text = redact_auth_error(error, &envs, token);
+        return Err(GitError::Failed(text));
+    }
+    state(root).await
+}
+
+fn extraheader_env(host: &str, username: &str, token: &str) -> [(&'static str, String); 3] {
+    [
         ("GIT_CONFIG_COUNT", "1".to_string()),
         (
             "GIT_CONFIG_KEY_0",
             format!("http.https://{host}/.extraheader"),
         ),
-        ("GIT_CONFIG_VALUE_0", header.clone()),
-    ];
+        ("GIT_CONFIG_VALUE_0", basic_auth_header(username, token)),
+    ]
+}
 
-    // Hooks run normally and inherit the environment. If one of them echoes a
-    // value, keep the token out of the error shown to the user.
-    if let Err(error) = run_ok_env(root, &args, &envs).await {
-        let encoded = header
-            .strip_prefix("AUTHORIZATION: basic ")
-            .unwrap_or_default();
-        let text = redact_secret(&error.to_string(), &[token, encoded]);
-        return Err(GitError::Failed(text));
-    }
-    state(root).await
+fn redact_auth_error(error: GitError, envs: &[(&str, String)], token: &str) -> String {
+    let text = error.to_string();
+    let mut secrets: Vec<&str> = vec![token];
+    secrets.extend(
+        envs.iter()
+            .filter(|(key, _)| *key == "GIT_CONFIG_VALUE_0")
+            .map(|(_, value)| value.as_str()),
+    );
+    redact_secret(&text, &secrets)
 }
 
 fn basic_auth_header(username: &str, token: &str) -> String {

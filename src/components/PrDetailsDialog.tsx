@@ -67,7 +67,9 @@ export function PrDetailsDialog({
   onChanged: () => void;
 }) {
   const state = useStore((s) => s.state);
+  const gh = useStore((s) => s.gh);
   const toast = useStore((s) => s.toast);
+  const ghReady = Boolean(gh?.authenticated);
   const { t } = useI18n();
 
   const [details, setDetails] = useState<PrDetails | null>(null);
@@ -217,7 +219,7 @@ export function PrDetailsDialog({
                   <Button variant="ghost" size="sm" onClick={() => setEditing(false)}>
                     {t("common.cancel")}
                   </Button>
-                  <Button size="sm" onClick={saveEdit} disabled={!!action}>
+                  <Button size="sm" onClick={saveEdit} disabled={!!action || !ghReady}>
                     {t("common.save")}
                   </Button>
                 </div>
@@ -313,7 +315,7 @@ export function PrDetailsDialog({
                     size="xs"
                     variant="outline"
                     className="gap-1"
-                    disabled={!!action}
+                    disabled={!!action || !ghReady}
                     onClick={() => submitReview("approve")}
                   >
                     <ThumbsUp className="size-3" />
@@ -323,7 +325,7 @@ export function PrDetailsDialog({
                     size="xs"
                     variant="outline"
                     className="gap-1 text-destructive"
-                    disabled={!!action || !body.trim()}
+                    disabled={!!action || !body.trim() || !ghReady}
                     onClick={() => submitReview("requestChanges")}
                   >
                     <AlertTriangle className="size-3" />
@@ -333,7 +335,7 @@ export function PrDetailsDialog({
                     size="xs"
                     variant="ghost"
                     className="gap-1"
-                    disabled={!!action || !body.trim()}
+                    disabled={!!action || !body.trim() || !ghReady}
                     onClick={() => submitReview("comment")}
                   >
                     <MessageSquare className="size-3" />
@@ -349,11 +351,18 @@ export function PrDetailsDialog({
               </section>
             ) : null}
 
+            {!ghReady ? (
+              <p className="text-[9.5px] leading-relaxed text-muted-foreground/70">
+                {t("prd.actionsNeedGh")}
+              </p>
+            ) : null}
+
             <DialogFooter className="flex-wrap">
               <Button
                 variant="ghost"
                 size="sm"
                 className="me-auto gap-1"
+                disabled={!ghReady}
                 onClick={() => setEditing((v) => !v)}
               >
                 <Pencil className="size-3" />
@@ -364,7 +373,7 @@ export function PrDetailsDialog({
                   <Button
                     variant="outline"
                     size="sm"
-                    disabled={!!action}
+                    disabled={!!action || !ghReady}
                     onClick={() =>
                       repo &&
                       number &&
@@ -378,7 +387,7 @@ export function PrDetailsDialog({
                   <Button
                     variant="destructive"
                     size="sm"
-                    disabled={!!action}
+                    disabled={!!action || !ghReady}
                     onClick={() =>
                       repo &&
                       number &&
@@ -394,7 +403,7 @@ export function PrDetailsDialog({
               ) : (
                 <Button
                   size="sm"
-                  disabled={!!action}
+                  disabled={!!action || !ghReady}
                   onClick={() =>
                     repo &&
                     number &&

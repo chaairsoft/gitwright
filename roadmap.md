@@ -79,7 +79,9 @@ Every feature of Gitwright with its current status. For the user-facing overview
 | File tree with a read-only viewer wired to blame and history | 🚧 | M |
 | Fork-aware PR creation and checkout | 💤 | M |
 | GitHub Enterprise and SSO-aware error handling | 💤 | M |
-| Second provider: GitLab / Bitbucket / Gitea | 💤 | L |
+| GitLab merge requests, approvals and pipelines | 🚧 | L |
+| GitHub REST/GraphQL without `gh` (reviews, drafts, auto-merge, releases) | 🚧 | L |
+| Bitbucket, Gitea and Azure DevOps providers | 💤 | L |
 
 ## Diffs and inspection
 

@@ -162,11 +162,6 @@ pub fn kind_for_host(host: &str) -> ForgeKind {
     match host {
         "github.com" => ForgeKind::GitHub,
         "gitlab.com" => ForgeKind::GitLab,
-        "bitbucket.org" => ForgeKind::Bitbucket,
-        "dev.azure.com" | "ssh.dev.azure.com" => ForgeKind::AzureDevOps,
-        // Codeberg runs Forgejo, which speaks the Gitea API.
-        "codeberg.org" | "gitea.com" => ForgeKind::Gitea,
-        _ if host.ends_with(".visualstudio.com") => ForgeKind::AzureDevOps,
         _ => ForgeKind::Unknown,
     }
 }
@@ -221,17 +216,6 @@ mod tests {
         assert_eq!(found.repo.host, "host");
         assert_eq!(found.repo.path, "team/repo");
         assert_eq!(found.transport, Transport::Ssh);
-    }
-
-    #[test]
-    fn recognizes_azure_devops() {
-        let found = detected("https://dev.azure.com/org/project/_git/repo");
-        assert_eq!(found.repo.kind, ForgeKind::AzureDevOps);
-        assert_eq!(found.repo.path, "org/project/_git/repo");
-
-        let ssh = detected("git@ssh.dev.azure.com:v3/org/project/repo");
-        assert_eq!(ssh.repo.kind, ForgeKind::AzureDevOps);
-        assert_eq!(ssh.repo.path, "v3/org/project/repo");
     }
 
     #[test]

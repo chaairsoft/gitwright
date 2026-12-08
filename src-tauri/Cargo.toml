@@ -29,6 +29,7 @@ tauri-plugin-process = "2"
 notify = "9"
 tauri-plugin-notification = "2.4.0"
 base64 = "0.22"
+urlencoding = "2"
 
 # OS keychain: platform-native store, with a safe fallback in settings.rs
 [target.'cfg(target_os = "linux")'.dependencies]

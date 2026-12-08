@@ -1005,6 +1005,25 @@ export const useStore = create<Store>((set, get) => {
       const nextFilter = filter ?? get().pullsFilter;
       set({ pullsLoading: true, pullsFilter: nextFilter });
       try {
+        // A stored forge token replaces gh entirely for pull requests.
+        let forgeReady = false;
+        try {
+          const hosts = await api.forgeHosts(state.summary.root);
+          const remote = hosts.find(
+            (host) => host.remote === state.summary.defaultRemote,
+          );
+          forgeReady = Boolean(
+            remote?.host && remote.kind !== "unknown" && remote.hasToken,
+          );
+        } catch {
+          forgeReady = false;
+        }
+        if (forgeReady) {
+          const pulls = await api.listPrs(state.summary.root, nextFilter);
+          set({ gh: null, pulls });
+          return;
+        }
+
         const gh = await api.ghStatus(state.summary.root);
         if (!gh.installed || !gh.authenticated) {
           set({ gh, pulls: [] });

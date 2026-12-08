@@ -79,7 +79,9 @@
 | شجرة ملفات وعارض للقراءة فقط مرتبط بـblame والسجل | 🚧 | M |
 | إنشاء PR من forks وإخراجها محليًا | 💤 | M |
 | GitHub Enterprise ومعالجة SSO بأخطاء واضحة | 💤 | M |
-| مزوّد ثانٍ: GitLab / Bitbucket / Gitea | 💤 | L |
+| طلبات دمج GitLab والموافقات والـpipelines | 🚧 | L |
+| GitHub REST/GraphQL بدون `gh` (المراجعات، drafts، auto-merge، الإصدارات) | 🚧 | L |
+| مزوّدو Bitbucket وGitea وAzure DevOps | 💤 | L |
 
 ## الفروق والاستعراض
 

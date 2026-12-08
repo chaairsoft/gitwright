@@ -1,23 +1,75 @@
 //! Integration with code-hosting services.
 //!
-//! The phase-0 layer only classifies remotes; adapters added later implement
-//! the provider APIs behind the same model.
+//! GitHub and GitLab are the supported providers. Each has its own module;
+//! `service` dispatches by kind and the rest of the app uses the neutral model.
 pub mod error;
 pub mod github;
+pub mod gitlab;
 pub mod host;
 pub mod http;
 pub mod model;
 pub mod publish;
+pub mod push;
 pub mod registry;
 pub mod service;
 pub mod tokens;
 
 use crate::git;
+use tauri::AppHandle;
 
 pub use error::ForgeError;
 pub use model::{
     ForgeAccount, ForgeKind, HostOverride, HostProfile, PublishSpec, RemoteHost, RepoId, Transport,
 };
+pub use service::account;
+
+/// The provider context of the open repository: which host, which repository
+/// path and, when present, a token for it.
+pub struct RepoContext {
+    pub profile: HostProfile,
+    pub repo: RepoId,
+    pub token: Option<String>,
+}
+
+/// Resolves the default remote of a repository to a provider context. Returns
+/// `None` when the repo has no remote or the host is not classified.
+pub async fn context(app: &AppHandle, root: &str) -> Result<Option<RepoContext>, ForgeError> {
+    let state = git::state(root)
+        .await
+        .map_err(|error| ForgeError::Git(error.to_string()))?;
+    let remotes = git::remotes(root)
+        .await
+        .map_err(|error| ForgeError::Git(error.to_string()))?;
+    let name = &state.summary.default_remote;
+    let url = remotes
+        .iter()
+        .find(|remote| &remote.name == name)
+        .map(|remote| remote.url.clone())
+        .or(state.summary.remote_url.clone());
+    let Some(url) = url else {
+        return Ok(None);
+    };
+    let Some(detected) = host::detect(&url) else {
+        return Ok(None);
+    };
+
+    let kind = registry::kind_for(app, &detected.repo.host).unwrap_or(detected.repo.kind);
+    if kind == ForgeKind::Unknown {
+        return Ok(None);
+    }
+    let token = tokens::read(app, &detected.repo.host);
+    let profile = HostProfile::for_host(&detected.repo.host, kind);
+    let repo = RepoId {
+        host: detected.repo.host,
+        kind,
+        path: detected.repo.path,
+    };
+    Ok(Some(RepoContext {
+        profile,
+        repo,
+        token,
+    }))
+}
 
 /// Lists the open repository's remotes with the host they point at. Display
 /// URLs are stripped of credentials before they leave Rust.

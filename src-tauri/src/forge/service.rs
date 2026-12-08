@@ -1,103 +1,81 @@
-//! The first authenticated call the adapters share: read the signed-in account.
-//!
-//! It validates a token without storing it and proves the host, the API base
-//! and the authentication header before any write endpoint is added.
-use serde::Deserialize;
-
+//! Provider dispatch: one entry point, one module per provider.
 use super::error::ForgeError;
-use super::http;
-use super::model::{ForgeAccount, ForgeKind, HostProfile};
+use super::github;
+use super::gitlab;
+use super::model::{
+    ForgeAccount, ForgeKind, HostProfile, MergeStrategy, PrDetails, PrRef, PrSpec, PullRequest,
+};
 
-/// Reads `/user` from GitHub or GitLab. The token is only used for this call.
-pub async fn viewer(profile: &HostProfile, token: &str) -> Result<ForgeAccount, ForgeError> {
+/// Reads the account behind a token from the right provider.
+pub async fn account(profile: &HostProfile, token: &str) -> Result<ForgeAccount, ForgeError> {
     let token = token.trim();
     if token.is_empty() {
         return Err(ForgeError::Unauthorized);
     }
-    let base = profile.api_base.as_deref().ok_or(ForgeError::Unsupported)?;
 
     match profile.kind {
-        ForgeKind::GitHub => github(profile, base, token).await,
-        ForgeKind::GitLab => gitlab(profile, base, token).await,
-        _ => Err(ForgeError::Unsupported),
+        ForgeKind::GitHub => github::viewer(profile, token).await,
+        ForgeKind::GitLab => gitlab::viewer(profile, token).await,
+        ForgeKind::Unknown => Err(ForgeError::Unsupported),
     }
 }
 
-#[derive(Deserialize)]
-struct GitHubUser {
-    login: String,
-    name: Option<String>,
-    html_url: Option<String>,
-    avatar_url: Option<String>,
-}
-
-async fn github(
+pub async fn pull_requests(
     profile: &HostProfile,
-    base: &str,
     token: &str,
-) -> Result<ForgeAccount, ForgeError> {
-    let response = http::client()?
-        .get(format!("{base}/user"))
-        .header("Accept", "application/vnd.github+json")
-        .header("X-GitHub-Api-Version", "2022-11-28")
-        .header("User-Agent", http::user_agent())
-        .bearer_auth(token)
-        .send()
-        .await
-        .map_err(|error| ForgeError::Network(error.to_string()))?;
-
-    let response = http::ensure_success(response).await?;
-    let user: GitHubUser = response
-        .json()
-        .await
-        .map_err(|error| ForgeError::Message(format!("could not read the account: {error}")))?;
-
-    Ok(ForgeAccount {
-        host: profile.host.clone(),
-        kind: profile.kind,
-        login: user.login,
-        name: user.name,
-        url: user.html_url,
-        avatar_url: user.avatar_url,
-    })
+    repo: &str,
+    filter: &str,
+) -> Result<Vec<PullRequest>, ForgeError> {
+    match profile.kind {
+        ForgeKind::GitHub => github::pull_requests(profile, token, repo, filter).await,
+        ForgeKind::GitLab => gitlab::pull_requests(profile, token, repo, filter).await,
+        ForgeKind::Unknown => Err(ForgeError::Unsupported),
+    }
 }
 
-#[derive(Deserialize)]
-struct GitLabUser {
-    username: String,
-    name: Option<String>,
-    web_url: Option<String>,
-    avatar_url: Option<String>,
-}
-
-async fn gitlab(
+pub async fn pull_request_details(
     profile: &HostProfile,
-    base: &str,
     token: &str,
-) -> Result<ForgeAccount, ForgeError> {
-    let response = http::client()?
-        .get(format!("{base}/user"))
-        .header("Accept", "application/json")
-        .header("User-Agent", http::user_agent())
-        .header("PRIVATE-TOKEN", token)
-        .send()
-        .await
-        .map_err(|error| ForgeError::Network(error.to_string()))?;
+    repo: &str,
+    number: u64,
+) -> Result<PrDetails, ForgeError> {
+    match profile.kind {
+        ForgeKind::GitHub => github::pull_request_details(profile, token, repo, number).await,
+        ForgeKind::GitLab => gitlab::pull_request_details(profile, token, repo, number).await,
+        ForgeKind::Unknown => Err(ForgeError::Unsupported),
+    }
+}
 
-    let response = http::ensure_success(response).await?;
-    let user: GitLabUser = response
-        .json()
-        .await
-        .map_err(|error| ForgeError::Message(format!("could not read the account: {error}")))?;
+pub async fn create_pull_request(
+    profile: &HostProfile,
+    token: &str,
+    repo: &str,
+    spec: PrSpec,
+) -> Result<PrRef, ForgeError> {
+    match profile.kind {
+        ForgeKind::GitHub => github::create_pull_request(profile, token, repo, spec).await,
+        ForgeKind::GitLab => gitlab::create_pull_request(profile, token, repo, spec).await,
+        ForgeKind::Unknown => Err(ForgeError::Unsupported),
+    }
+}
 
-    Ok(ForgeAccount {
-        host: profile.host.clone(),
-        kind: profile.kind,
-        login: user.username,
-        name: user.name,
-        url: user.web_url,
-        avatar_url: user.avatar_url,
-    })
+pub async fn merge_pull_request(
+    profile: &HostProfile,
+    token: &str,
+    repo: &str,
+    number: u64,
+    strategy: MergeStrategy,
+    delete_branch: bool,
+) -> Result<(), ForgeError> {
+    match profile.kind {
+        ForgeKind::GitHub => {
+            github::merge_pull_request(profile, token, repo, number, strategy, delete_branch).await
+        }
+        ForgeKind::GitLab => {
+            gitlab::merge_pull_request(profile, token, repo, number, strategy, delete_branch).await
+        }
+        ForgeKind::Unknown => Err(ForgeError::Unsupported),
+    }
 }
 
 #[cfg(test)]
@@ -161,12 +139,12 @@ mod tests {
         let body = r#"{"login":"octocat","name":"The Octocat","html_url":"https://github.com/octocat","avatar_url":"https://avatars.example/o.png"}"#;
         let (base, request) = serve_once(200, body);
 
-        let account = viewer(&profile(base, ForgeKind::GitHub), "ghp_test")
+        let found = account(&profile(base, ForgeKind::GitHub), "ghp_test")
             .await
             .unwrap();
 
-        assert_eq!(account.login, "octocat");
-        assert_eq!(account.name.as_deref(), Some("The Octocat"));
+        assert_eq!(found.login, "octocat");
+        assert_eq!(found.name.as_deref(), Some("The Octocat"));
         let request = request.recv().unwrap();
         assert!(request.contains("GET /user"));
         assert!(request
@@ -180,11 +158,11 @@ mod tests {
         let body = r#"{"username":"root","name":"Administrator","web_url":"https://gitlab.example/root","avatar_url":null}"#;
         let (base, request) = serve_once(200, body);
 
-        let account = viewer(&profile(base, ForgeKind::GitLab), "glpat-test")
+        let found = account(&profile(base, ForgeKind::GitLab), "glpat-test")
             .await
             .unwrap();
 
-        assert_eq!(account.login, "root");
+        assert_eq!(found.login, "root");
         let request = request.recv().unwrap();
         assert!(request.contains("GET /user"));
         assert!(request.to_lowercase().contains("private-token: glpat-test"));
@@ -193,13 +171,17 @@ mod tests {
     #[tokio::test]
     async fn maps_a_rejected_token() {
         let (base, _request) = serve_once(401, r#"{"message":"Bad credentials"}"#);
-        let result = viewer(&profile(base, ForgeKind::GitHub), "wrong").await;
+        let result = account(&profile(base, ForgeKind::GitHub), "wrong").await;
         assert!(matches!(result, Err(ForgeError::Unauthorized)));
     }
 
     #[tokio::test]
-    async fn refuses_an_unsupported_provider() {
-        let result = viewer(&profile("http://127.0.0.1:1".into(), ForgeKind::Gitea), "x").await;
+    async fn refuses_an_unclassified_provider() {
+        let result = account(
+            &profile("http://127.0.0.1:1".into(), ForgeKind::Unknown),
+            "x",
+        )
+        .await;
         assert!(matches!(result, Err(ForgeError::Unsupported)));
     }
 }

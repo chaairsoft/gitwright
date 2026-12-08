@@ -798,9 +798,6 @@
   "settings.hosts.api": "API",
   "forge.github": "GitHub",
   "forge.gitlab": "GitLab",
-  "forge.gitea": "Gitea / Forgejo",
-  "forge.bitbucket": "Bitbucket",
-  "forge.azureDevOps": "Azure DevOps",
   "forge.unknown": "غير معروف",
   "settings.hosts.choose": "اختر المزوّد",
   "settings.hosts.saved": "حُفظ المزوّد لهذا المضيف.",
@@ -813,7 +810,6 @@
   "settings.hosts.createToken": "إنشاء توكن",
   "settings.hosts.tokenSaved": "حُفظ التوكن.",
   "settings.hosts.tokenCleared": "أُزيل التوكن.",
-  "settings.hosts.soon": "دعم هذا المزوّد لاحقًا.",
   "settings.hosts.connectedAs": "متصل باسم @{login}.",
   "settings.hosts.verify": "تحقق",
   "error.forgeAuth": "رفض المضيف التوكن. تحقق من صلاحيته ومن النطاق المطلوب.",
@@ -823,5 +819,6 @@
   "error.forgeUnsupported": "هذا المزوّد غير مدعوم بعد.",
   "error.forgeHost": "اسم المضيف غير صالح.",
   "error.forgeNoToken": "لا يوجد توكن محفوظ لهذا المضيف. أضفه من الإعدادات ← حالة Git.",
-  "error.forgeNoProvider": "اختر مزوّدًا لهذا المضيف من الإعدادات ← حالة Git."
+  "error.forgeNoProvider": "اختر مزوّدًا لهذا المضيف من الإعدادات ← حالة Git.",
+  "prd.actionsNeedGh": "المراجعة والتعديل وdraft والإغلاق ما زالت تستخدم gh حتى يكتمل الترحيل إلى REST."
 }

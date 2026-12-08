@@ -6,6 +6,10 @@
 //! `--flag=value` form so a value starting with `-` can never be read as a flag,
 //! and branch/tag names are validated by git itself before use.
 use serde::{Deserialize, Serialize};
+
+pub use crate::forge::model::{
+    CheckInfo, MergeStrategy, PrCommit, PrDetails, PrFile, PrRef, PrSpec, PullRequest, ReviewInfo,
+};
 use std::process::Stdio;
 use std::time::Duration;
 use tokio::process::Command;
@@ -22,24 +26,6 @@ pub struct GhStatus {
     pub version: Option<String>,
     pub account: Option<String>,
     pub message: String,
-}
-
-#[derive(Serialize, Deserialize, Clone, Debug)]
-#[serde(rename_all = "camelCase")]
-pub struct PrSpec {
-    pub title: String,
-    pub body: String,
-    pub base: String,
-    pub head: String,
-    #[serde(default)]
-    pub draft: bool,
-}
-
-#[derive(Serialize, Deserialize, Clone, Debug)]
-#[serde(rename_all = "camelCase")]
-pub struct PrRef {
-    pub url: String,
-    pub number: Option<u64>,
 }
 
 #[derive(Deserialize, Clone, Debug)]
@@ -60,30 +46,6 @@ pub struct PublishSpec {
 pub struct PublishResult {
     pub url: String,
     pub state: git::RepoState,
-}
-
-#[derive(Serialize, Clone, Debug)]
-#[serde(rename_all = "camelCase")]
-pub struct PullRequest {
-    pub number: u64,
-    pub title: String,
-    pub state: String,
-    pub draft: bool,
-    pub head: String,
-    pub base: String,
-    pub url: String,
-    pub author: String,
-    pub updated_at: String,
-    pub review: Option<String>,
-    pub mergeable: Option<String>,
-}
-
-#[derive(Serialize, Deserialize, Clone, Copy, Debug)]
-#[serde(rename_all = "camelCase")]
-pub enum MergeStrategy {
-    Squash,
-    Merge,
-    Rebase,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -565,64 +527,6 @@ pub async fn create_release(repo: &str, spec: ReleaseSpec) -> Result<PrRef, Stri
 // ---------------------------------------------------------------------------
 // Pull request details, reviews and state changes
 // ---------------------------------------------------------------------------
-
-#[derive(Serialize, Clone, Debug)]
-#[serde(rename_all = "camelCase")]
-pub struct CheckInfo {
-    pub name: String,
-    pub state: String,
-}
-
-#[derive(Serialize, Clone, Debug)]
-#[serde(rename_all = "camelCase")]
-pub struct ReviewInfo {
-    pub author: String,
-    pub state: String,
-    pub body: String,
-    pub submitted_at: String,
-}
-
-#[derive(Serialize, Clone, Debug)]
-#[serde(rename_all = "camelCase")]
-pub struct PrCommit {
-    pub oid: String,
-    pub short_oid: String,
-    pub headline: String,
-    pub author: String,
-}
-
-#[derive(Serialize, Clone, Debug)]
-#[serde(rename_all = "camelCase")]
-pub struct PrFile {
-    pub path: String,
-    pub additions: u64,
-    pub deletions: u64,
-}
-
-#[derive(Serialize, Clone, Debug)]
-#[serde(rename_all = "camelCase")]
-pub struct PrDetails {
-    pub number: u64,
-    pub title: String,
-    pub body: String,
-    pub state: String,
-    pub draft: bool,
-    pub head: String,
-    pub base: String,
-    pub url: String,
-    pub author: String,
-    pub created_at: String,
-    pub updated_at: String,
-    pub additions: u64,
-    pub deletions: u64,
-    pub changed_files: u64,
-    pub review: Option<String>,
-    pub mergeable: Option<String>,
-    pub checks: Vec<CheckInfo>,
-    pub reviews: Vec<ReviewInfo>,
-    pub commits: Vec<PrCommit>,
-    pub files: Vec<PrFile>,
-}
 
 fn s(v: &serde_json::Value, key: &str) -> String {
     v.get(key)

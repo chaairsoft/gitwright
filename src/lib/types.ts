@@ -284,13 +284,7 @@ export interface RemoteInfo {
   url: string;
 }
 
-export type ForgeKind =
-  | "gitHub"
-  | "gitLab"
-  | "gitea"
-  | "bitbucket"
-  | "azureDevOps"
-  | "unknown";
+export type ForgeKind = "gitHub" | "gitLab" | "unknown";
 
 export type ForgeTransport = "https" | "http" | "ssh" | "git" | "other";
 

@@ -169,6 +169,7 @@ function MergeDialog({
   );
   const busy = useStore((s) => s.busy);
   const state = useStore((s) => s.state);
+  const gh = useStore((s) => s.gh);
   const toast = useStore((s) => s.toast);
   const [strategy, setStrategy] = useState<MergeStrategy>("squash");
   const [deleteBranch, setDeleteBranch] = useState(true);
@@ -263,7 +264,11 @@ function MergeDialog({
                 {t("pulls.autoMergeHint")}
               </span>
             </span>
-            <Switch checked={auto} onCheckedChange={setAuto} />
+            <Switch
+              checked={auto}
+              onCheckedChange={setAuto}
+              disabled={!gh?.authenticated}
+            />
           </label>
 
           {pr?.draft ? (
@@ -274,7 +279,7 @@ function MergeDialog({
               <Button
                 size="xs"
                 variant="outline"
-                disabled={marking || !!busy}
+                disabled={marking || !!busy || !gh?.authenticated}
                 onClick={() => void markReady()}
               >
                 {marking ? t("common.loading") : t("prd.markReady")}
@@ -409,7 +414,7 @@ function PullsPanelBase() {
             size="sm"
             className="gap-1.5"
             onClick={() => setReleaseOpen(true)}
-            disabled={!!busy || !!blocked}
+            disabled={!!busy || !!blocked || !gh?.authenticated}
           >
             <Rocket className="size-3.5" />
             {t("pulls.release")}

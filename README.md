@@ -210,8 +210,9 @@ These are deliberate or known gaps — not marketing omissions.
 
 ### GitHub
 
-- **GitHub only.** GitLab, Bitbucket and Gitea need a second provider behind the same
-  interface.
+- **GitHub and GitLab only.** Core flows (repository, publish, pull/merge requests, checks,
+  releases) are moving to their APIs. Bitbucket, Gitea and Azure DevOps are not supported yet.
+  Some GitHub actions (reviews, drafts, auto-merge, releases) still use `gh` during the migration.
 - **No PR diffs or inline comments** inside the app; use GitHub for full review. CI results
   are shown but cannot be re-run yet.
 - **Rate limits, SSO and scope errors** are surfaced as raw `gh` messages, without retry or
@@ -241,7 +242,7 @@ These are deliberate or known gaps — not marketing omissions.
 
 ### Testing and security limits
 
-- **95 Rust tests and 18 frontend tests, but no E2E yet.** End-to-end coverage is still missing; the
+- **100 Rust tests and 18 frontend tests, but no E2E yet.** End-to-end coverage is still missing; the
   manual release checklist is in [TESTING.md](TESTING.md).
 - Secret redaction before sending context to the model is **heuristic** (markers and
   patterns). Very short or unlabelled secrets can slip through.
@@ -442,7 +443,7 @@ reset from `Settings → Appearance`.
 ## Tests and CI
 
 ```bash
-cargo test --manifest-path src-tauri/Cargo.toml     # 95 tests
+cargo test --manifest-path src-tauri/Cargo.toml     # 100 tests
 npm test                                            # 18 frontend tests
 npm run build                                       # typecheck + bundle
 npm test                                            # Vitest

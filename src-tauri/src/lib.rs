@@ -410,7 +410,9 @@ async fn push_tag(
     tag: String,
 ) -> Result<RepoState, ApiError> {
     let detail = serde_json::json!({ "repo": &repo, "remote": &remote, "tag": &tag });
-    let res = git::push_tag(&repo, &remote, &tag).await.map_err(e);
+    let res = forge::push::push_tag(&app, &repo, &remote, &tag)
+        .await
+        .map_err(e);
     audit(&app, "push_tag", detail, res)
 }
 
@@ -437,7 +439,7 @@ async fn push(
     let detail = serde_json::json!({
         "repo": &repo, "remote": &remote, "branch": &branch, "setUpstream": set_upstream
     });
-    let res = git::push(&repo, &remote, &branch, set_upstream)
+    let res = forge::push::push(&app, &repo, &remote, &branch, set_upstream)
         .await
         .map_err(e);
     audit(&app, "push", detail, res)
@@ -635,7 +637,7 @@ async fn execute_plan(
     steps: Vec<PlannedStep>,
     allow_protected: bool,
 ) -> Result<PlanResult, ApiError> {
-    let result = agent::execute(&repo, &steps, allow_protected).await;
+    let result = agent::execute(&repo, &steps, allow_protected, Some(&app)).await;
     let detail = serde_json::json!({
         "repo": &repo,
         "steps": steps.len(),
@@ -683,7 +685,24 @@ async fn publish_repo(
 }
 
 #[tauri::command]
-async fn list_prs(repo: String, state: String) -> Result<Vec<PullRequest>, ApiError> {
+async fn list_prs(
+    app: AppHandle,
+    repo: String,
+    state: String,
+) -> Result<Vec<PullRequest>, ApiError> {
+    if let Some(ctx) = forge::context(&app, &repo).await.map_err(ApiError::from)? {
+        if let Some(token) = ctx.token.as_deref() {
+            return forge::service::pull_requests(&ctx.profile, token, &ctx.repo.path, &state)
+                .await
+                .map_err(ApiError::from);
+        }
+        if ctx.profile.kind == forge::ForgeKind::GitLab {
+            return Err(ApiError::new(
+                "forgeNoToken",
+                "no token is stored for this host",
+            ));
+        }
+    }
     remote::list_prs(&repo, &state).await.map_err(e)
 }
 
@@ -692,7 +711,21 @@ async fn create_pr(app: AppHandle, repo: String, spec: PrSpec) -> Result<PrRef, 
     let detail = serde_json::json!({
         "repo": &repo, "title": &spec.title, "base": &spec.base, "head": &spec.head
     });
-    let res = remote::create_pr(&repo, spec).await.map_err(e);
+    let res = match forge::context(&app, &repo).await.map_err(ApiError::from)? {
+        Some(ctx) => match ctx.token.as_deref() {
+            Some(token) => {
+                forge::service::create_pull_request(&ctx.profile, token, &ctx.repo.path, spec)
+                    .await
+                    .map_err(ApiError::from)
+            }
+            None if ctx.profile.kind == forge::ForgeKind::GitLab => Err(ApiError::new(
+                "forgeNoToken",
+                "no token is stored for this host",
+            )),
+            None => remote::create_pr(&repo, spec).await.map_err(e),
+        },
+        None => remote::create_pr(&repo, spec).await.map_err(e),
+    };
     audit(&app, "create_pr", detail, res)
 }
 
@@ -707,9 +740,30 @@ async fn merge_pr(
     let detail = serde_json::json!({
         "repo": &repo, "number": number, "strategy": format!("{strategy:?}"), "deleteBranch": delete_branch
     });
-    let res = remote::merge_pr(&repo, number, strategy, delete_branch)
-        .await
-        .map_err(e);
+    let res = match forge::context(&app, &repo).await.map_err(ApiError::from)? {
+        Some(ctx) => match ctx.token.as_deref() {
+            Some(token) => forge::service::merge_pull_request(
+                &ctx.profile,
+                token,
+                &ctx.repo.path,
+                number,
+                strategy,
+                delete_branch,
+            )
+            .await
+            .map_err(ApiError::from),
+            None if ctx.profile.kind == forge::ForgeKind::GitLab => Err(ApiError::new(
+                "forgeNoToken",
+                "no token is stored for this host",
+            )),
+            None => remote::merge_pr(&repo, number, strategy, delete_branch)
+                .await
+                .map_err(e),
+        },
+        None => remote::merge_pr(&repo, number, strategy, delete_branch)
+            .await
+            .map_err(e),
+    };
     audit(&app, "merge_pr", detail, res)
 }
 
@@ -725,7 +779,25 @@ async fn create_release(
 }
 
 #[tauri::command]
-async fn pr_details(repo: String, number: u64) -> Result<PrDetails, ApiError> {
+async fn pr_details(app: AppHandle, repo: String, number: u64) -> Result<PrDetails, ApiError> {
+    if let Some(ctx) = forge::context(&app, &repo).await.map_err(ApiError::from)? {
+        if let Some(token) = ctx.token.as_deref() {
+            return forge::service::pull_request_details(
+                &ctx.profile,
+                token,
+                &ctx.repo.path,
+                number,
+            )
+            .await
+            .map_err(ApiError::from);
+        }
+        if ctx.profile.kind == forge::ForgeKind::GitLab {
+            return Err(ApiError::new(
+                "forgeNoToken",
+                "no token is stored for this host",
+            ));
+        }
+    }
     remote::pr_details(&repo, number).await.map_err(e)
 }
 
@@ -1030,7 +1102,7 @@ async fn forge_test_token(
     let host = forge::host::normalize_host(&host)
         .ok_or_else(|| ApiError::new("forgeHost", "invalid host name"))?;
     let profile = forge::HostProfile::for_host(&host, kind);
-    forge::service::viewer(&profile, &token)
+    forge::account(&profile, &token)
         .await
         .map_err(ApiError::from)
 }
@@ -1086,7 +1158,7 @@ async fn forge_verify(
     let token = forge::tokens::read(&app, &host)
         .ok_or_else(|| ApiError::new("forgeAuth", "no token is stored for this host"))?;
     let profile = forge::HostProfile::for_host(&host, kind);
-    forge::service::viewer(&profile, &token)
+    forge::account(&profile, &token)
         .await
         .map_err(ApiError::from)
 }
