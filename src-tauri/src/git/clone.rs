@@ -46,6 +46,19 @@ pub async fn clone_repo_stream(
     on_progress: ProgressSink,
     cancel: Arc<AtomicBool>,
 ) -> GResult<RepoState> {
+    clone_repo_stream_with_envs(url, destination, depth, branch, on_progress, cancel, &[]).await
+}
+
+/// Clone variant that adds credential headers for HTTPS remotes.
+pub async fn clone_repo_stream_with_envs(
+    url: &str,
+    destination: &str,
+    depth: Option<u32>,
+    branch: Option<String>,
+    on_progress: ProgressSink,
+    cancel: Arc<AtomicBool>,
+    envs: &[(String, String)],
+) -> GResult<RepoState> {
     validate_remote_url(url)?;
 
     let destination = destination.trim();
@@ -105,6 +118,10 @@ pub async fn clone_repo_stream(
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::piped());
+
+    for (key, value) in envs {
+        cmd.env(key, value);
+    }
 
     let mut child = match cmd.spawn() {
         Ok(child) => child,

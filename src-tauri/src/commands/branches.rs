@@ -158,13 +158,13 @@ pub async fn push(
 #[tauri::command]
 pub async fn pull(app: AppHandle, repo: String) -> Result<RepoState, ApiError> {
     let detail = serde_json::json!({ "repo": &repo });
-    let res = git::pull(&repo).await.map_err(e);
+    let res = github::credentials::pull(&app, &repo).await.map_err(e);
     audit(&app, "pull", detail, res)
 }
 
 #[tauri::command]
 pub async fn fetch(app: AppHandle, repo: String) -> Result<RepoState, ApiError> {
     let detail = serde_json::json!({ "repo": &repo });
-    let res = git::fetch(&repo).await.map_err(e);
+    let res = github::credentials::fetch(&app, &repo).await.map_err(e);
     audit(&app, "fetch", detail, res)
 }

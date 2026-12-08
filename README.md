@@ -217,6 +217,8 @@ These are deliberate or known gaps — not marketing omissions.
   are shown but cannot be re-run yet.
 - **Rate limits, SSO and scope errors** come from the GitHub API as actionable messages; retries
   and backoff are not automatic yet.
+- HTTPS clone, fetch, pull and push use the stored GitHub token when one exists; SSH remains
+  available and no token is required for local operations.
 
 ### Platform
 

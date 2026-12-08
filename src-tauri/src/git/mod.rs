@@ -205,7 +205,7 @@ async fn run_timeout_env(
     args: &[&str],
     limit: Duration,
     input: Option<Vec<u8>>,
-    envs: &[(&str, String)],
+    envs: &[(String, String)],
 ) -> GResult<RawOut> {
     let mut cmd = Command::new("git");
     cmd.arg("-C")
@@ -306,7 +306,7 @@ async fn run_ok(dir: &str, args: &[&str]) -> GResult<String> {
     run_ok_env(dir, args, &[]).await
 }
 
-async fn run_ok_env(dir: &str, args: &[&str], envs: &[(&str, String)]) -> GResult<String> {
+async fn run_ok_env(dir: &str, args: &[&str], envs: &[(String, String)]) -> GResult<String> {
     let out = run_timeout_env(dir, args, CMD_TIMEOUT, None, envs).await?;
     if out.code != 0 {
         let detail = out.stderr.trim();
@@ -1081,8 +1081,8 @@ async fn lock_repo(root: &str) -> tokio::sync::OwnedMutexGuard<()> {
 pub mod write;
 pub use write::{
     abort_merge, checkout_remote_branch, commit, create_branch, delete_branch,
-    delete_remote_branch, merge_branch, pull, push, push_tag, push_tag_with_token, push_with_token,
-    rename_branch, resolve_side, stage, switch_branch, unstage,
+    delete_remote_branch, merge_branch, pull, pull_with_envs, push, push_tag, push_tag_with_token,
+    push_with_token, rename_branch, resolve_side, stage, switch_branch, unstage,
 };
 
 // ---------------------------------------------------------------------------
@@ -1090,8 +1090,13 @@ pub use write::{
 // ---------------------------------------------------------------------------
 
 pub async fn fetch(root: &str) -> GResult<RepoState> {
+    fetch_with_envs(root, &[]).await
+}
+
+/// Fetches every remote with per-host credential headers in the environment.
+pub async fn fetch_with_envs(root: &str, envs: &[(String, String)]) -> GResult<RepoState> {
     let _guard = lock_repo(root).await;
-    run_ok(root, &["fetch", "--all", "--prune"]).await?;
+    run_ok_env(root, &["fetch", "--all", "--prune"], envs).await?;
     state(root).await
 }
 
@@ -1301,7 +1306,7 @@ pub use details::{commit_details, commit_file_diff, CommitDetails, CommitFile};
 // Cloning
 // ---------------------------------------------------------------------------
 pub mod clone;
-pub use clone::{clone_repo, clone_repo_stream, ProgressSink};
+pub use clone::{clone_repo, clone_repo_stream, clone_repo_stream_with_envs, ProgressSink};
 
 // ---------------------------------------------------------------------------
 // Remote branches

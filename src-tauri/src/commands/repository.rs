@@ -8,7 +8,7 @@ use tauri::AppHandle;
 use crate::errors::ApiError;
 use crate::git;
 use crate::git::*;
-use crate::{settings, watch};
+use crate::{github, settings, watch};
 
 use super::{audit, e};
 
@@ -104,7 +104,7 @@ pub async fn clone_repo(
         let _ = on_progress.send(line);
     });
 
-    let result = git::clone_repo_stream(&url, &destination, depth, branch, sink, cancel)
+    let result = github::credentials::clone(&app, &url, &destination, depth, branch, sink, cancel)
         .await
         .map_err(e);
 

@@ -273,6 +273,23 @@ async fn push_branch(
     }
 }
 
+async fn fetch_remote(app: Option<&tauri::AppHandle>, root: &str) -> Result<(), String> {
+    match app {
+        Some(app) => github::credentials::fetch(app, root).await.map(|_| ()),
+        None => git::fetch(root)
+            .await
+            .map(|_| ())
+            .map_err(|e| e.to_string()),
+    }
+}
+
+async fn pull_remote(app: Option<&tauri::AppHandle>, root: &str) -> Result<(), String> {
+    match app {
+        Some(app) => github::credentials::pull(app, root).await.map(|_| ()),
+        None => git::pull(root).await.map(|_| ()).map_err(|e| e.to_string()),
+    }
+}
+
 /// Executes an approved plan. Every step is re-validated here: the frontend is
 /// never trusted with an unvalidated action.
 pub async fn execute(
@@ -394,14 +411,12 @@ pub async fn execute(
                     Err(e) => Err(e),
                 }
             }
-            PlannedStep::Fetch => git::fetch(root)
+            PlannedStep::Fetch => fetch_remote(app, root)
                 .await
-                .map(|_| log.push(format!("{}. fetched all remotes", i + 1)))
-                .map_err(|e| e.to_string()),
-            PlannedStep::Pull => git::pull(root)
+                .map(|_| log.push(format!("{}. fetched all remotes", i + 1))),
+            PlannedStep::Pull => pull_remote(app, root)
                 .await
-                .map(|_| log.push(format!("{}. pulled (fast-forward only)", i + 1)))
-                .map_err(|e| e.to_string()),
+                .map(|_| log.push(format!("{}. pulled (fast-forward only)", i + 1))),
             PlannedStep::CreateTag { name, message } => {
                 git::create_tag(root, name, message.clone(), None)
                     .await

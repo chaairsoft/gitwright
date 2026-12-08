@@ -412,23 +412,26 @@ pub async fn push_with_token(
     state(root).await
 }
 
-fn extraheader_env(host: &str, username: &str, token: &str) -> [(&'static str, String); 3] {
+fn extraheader_env(host: &str, username: &str, token: &str) -> [(String, String); 3] {
     [
-        ("GIT_CONFIG_COUNT", "1".to_string()),
+        ("GIT_CONFIG_COUNT".into(), "1".into()),
         (
-            "GIT_CONFIG_KEY_0",
+            "GIT_CONFIG_KEY_0".into(),
             format!("http.https://{host}/.extraheader"),
         ),
-        ("GIT_CONFIG_VALUE_0", basic_auth_header(username, token)),
+        (
+            "GIT_CONFIG_VALUE_0".into(),
+            basic_auth_header(username, token),
+        ),
     ]
 }
 
-fn redact_auth_error(error: GitError, envs: &[(&str, String)], token: &str) -> String {
+fn redact_auth_error(error: GitError, envs: &[(String, String)], token: &str) -> String {
     let text = error.to_string();
     let mut secrets: Vec<&str> = vec![token];
     secrets.extend(
         envs.iter()
-            .filter(|(key, _)| *key == "GIT_CONFIG_VALUE_0")
+            .filter(|(key, _)| key == "GIT_CONFIG_VALUE_0")
             .map(|(_, value)| value.as_str()),
     );
     redact_secret(&text, &secrets)
@@ -448,7 +451,11 @@ pub(crate) fn redact_secret(text: &str, secrets: &[&str]) -> String {
 }
 
 pub async fn pull(root: &str) -> GResult<RepoState> {
+    pull_with_envs(root, &[]).await
+}
+
+pub async fn pull_with_envs(root: &str, envs: &[(String, String)]) -> GResult<RepoState> {
     let _guard = lock_repo(root).await;
-    run_ok(root, &["pull", "--ff-only"]).await?;
+    run_ok_env(root, &["pull", "--ff-only"], envs).await?;
     state(root).await
 }
