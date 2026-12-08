@@ -700,5 +700,8 @@
   "pulls.mergedLocallyPush": "Merged locally — push {branch} to update the pull request.",
   "pulls.headDiverged": "Local {head} and origin/{head} have diverged. Pull or reset it, then try again.",
   "history.unpushed": "Not pushed to the remote yet",
-  "history.unpushedShort": "unpushed"
+  "history.unpushedShort": "unpushed",
+  "pulls.draftWarn": "This pull request is a draft. Mark it ready for review before merging.",
+  "pulls.markedReady": "Pull request #{number} is ready for review.",
+  "error.prDraft": "This pull request is still a draft. Mark it ready for review, then merge."
 }

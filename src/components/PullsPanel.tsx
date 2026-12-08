@@ -173,11 +173,27 @@ function MergeDialog({
   const [strategy, setStrategy] = useState<MergeStrategy>("squash");
   const [deleteBranch, setDeleteBranch] = useState(true);
   const [auto, setAuto] = useState(false);
+  const [marking, setMarking] = useState(false);
   const { t } = useI18n();
 
   const headBranch = pr?.head.includes(":")
     ? (pr.head.split(":").pop() ?? pr.head)
     : (pr?.head ?? "");
+
+  const markReady = async () => {
+    if (!pr || !state) return;
+    setMarking(true);
+    try {
+      await api.setPrDraft(state.summary.root, pr.number, false);
+      toast("success", t("pulls.markedReady", { number: pr.number }));
+      onChanged();
+      onClose();
+    } catch (err) {
+      toast("error", errorText(err));
+    } finally {
+      setMarking(false);
+    }
+  };
 
   const resolveLocally = async () => {
     if (!pr) return;
@@ -250,6 +266,22 @@ function MergeDialog({
             <Switch checked={auto} onCheckedChange={setAuto} />
           </label>
 
+          {pr?.draft ? (
+            <div className="space-y-1.5 rounded-md border border-border bg-muted/40 px-2 py-1.5">
+              <p className="text-[10.5px] leading-relaxed text-muted-foreground">
+                {t("pulls.draftWarn")}
+              </p>
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={marking || !!busy}
+                onClick={() => void markReady()}
+              >
+                {marking ? t("common.loading") : t("prd.markReady")}
+              </Button>
+            </div>
+          ) : null}
+
           {pr?.mergeable === "CONFLICTING" ? (
             <div className="space-y-1.5 rounded-md border border-warning/25 bg-warning/10 px-2 py-1.5">
               <p className="text-[10.5px] leading-relaxed text-warning">
@@ -278,7 +310,7 @@ function MergeDialog({
             {t("common.cancel")}
           </Button>
           <Button
-            disabled={!!busy || pr?.mergeable === "CONFLICTING"}
+            disabled={!!busy || pr?.draft || pr?.mergeable === "CONFLICTING"}
             onClick={async () => {
               if (!pr) return;
               if (auto) {

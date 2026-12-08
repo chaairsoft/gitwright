@@ -103,6 +103,9 @@ fn classify(text: &str) -> &'static str {
     if has("gh006") || has("protected branch update failed") {
         return "remoteProtected";
     }
+    if has("still a draft") || has("draft pull request") {
+        return "prDraft";
+    }
     if has("rate limit") || has("abuse detection") {
         return "rateLimit";
     }
