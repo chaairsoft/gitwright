@@ -10,6 +10,7 @@ import type {
   DiagnosticsInfo,
   GitAuthInfo,
   GitAuthTest,
+  GitIdentity,
   CommitResult,
   CompareResult,
   DiffPayload,
@@ -184,6 +185,14 @@ export const api = {
   cancelGit: () => call<void>("cancel_git"),
   auditTail: (limit = 100) => call<AuditEntry[]>("audit_tail", { limit }),
   diagnostics: () => call<DiagnosticsInfo>("diagnostics"),
+  gitIdentity: (repo: string | null) =>
+    call<GitIdentity>("git_identity", { repo }),
+  setGitIdentity: (
+    repo: string | null,
+    scope: "global" | "local",
+    name: string,
+    email: string,
+  ) => call<GitIdentity>("set_git_identity", { repo, scope, name, email }),
   prDetails: (repo: string, number: number) =>
     call<PrDetails>("pr_details", { repo, number }),
   reviewPr: (repo: string, number: number, verdict: ReviewVerdict, body: string) =>

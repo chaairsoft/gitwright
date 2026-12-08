@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased
+
+**Setup and identity**
+
+- System check in About: git and gh versions, the detected package manager and the exact
+  install command for the platform, with a blocking screen when git is missing.
+- A dismissible banner warns when the GitHub CLI is missing and copies the install command;
+  local Git work is never blocked.
+- Git identity dialog: name and email at the global or repository scope, plus a
+  banner that warns before a commit fails for a missing identity. A commit or merge
+  that git rejects for a missing identity now points to the dialog.
+- The About report now includes the identity and package manager.
+
+**Agent verification**
+
+- Tests execute a real plan (branch, commit, noop) against a temporary repository, and
+  check that a protected-branch commit is refused.
+- `scripts/mock-llm.py` serves an OpenAI-compatible endpoint for testing the agent without
+  a key or a model cost.
+- `TESTING.md` is the manual checklist that gates the first public release.
+
 ## 0.1.0 — 2026-12-08
 
 First public release.

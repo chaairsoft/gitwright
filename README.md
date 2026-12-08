@@ -181,6 +181,8 @@ fully bilingual (English/Arabic with true RTL).
 | ✅ API key storage | OS keychain (Secret Service / Keychain / Credential Manager), `0600` file fallback |
 | ✅ Audit log | Append-only JSONL for every write operation, viewable in-app, 0600, rotated at 2 MB |
 | ✅ Git status | Effective HTTPS helper, SSH agent, gh account/scopes and a live `ls-remote` test |
+| ✅ System check | Git and gh versions, the package manager and the exact install command for this OS |
+| ✅ Git identity | Name and email globally or per repository; a banner warns before a commit can fail |
 | ✅ About tab | Version, author, license, links, one-click diagnostics and the update check |
 | ✅ Recent repositories | Remove one entry or clear the list; removing the open repository (or the last entry) returns to the start screen. Repositories on disk are untouched |
 | ✅ Friendly errors | Rust classifies failures into stable codes; the UI shows a translated, actionable sentence |
@@ -239,7 +241,8 @@ These are deliberate or known gaps — not marketing omissions.
 
 ### Testing and security limits
 
-- **61 Rust tests and 15 frontend tests, but no E2E yet.** End-to-end coverage is still missing.
+- **69 Rust tests and 18 frontend tests, but no E2E yet.** End-to-end coverage is still missing; the
+  manual release checklist is in [TESTING.md](TESTING.md).
 - Secret redaction before sending context to the model is **heuristic** (markers and
   patterns). Very short or unlabelled secrets can slip through.
 - The app inherits your Git identity: it can reach anything your credentials can. There are
@@ -263,6 +266,9 @@ What is shipped, what comes next, what is later and what is out of scope lives i
 | Linux libs | `libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `patchelf` |
 | macOS | 10.15+ |
 | Windows | WebView2 (installed by the installer if missing) |
+
+Gitwright checks both tools on launch and in **Settings → About → System check**, and shows
+the install command for the package manager it finds (apt, dnf, pacman, zypper, winget, brew).
 
 The model is any OpenAI-compatible endpoint:
 
@@ -436,8 +442,8 @@ reset from `Settings → Appearance`.
 ## Tests and CI
 
 ```bash
-cargo test --manifest-path src-tauri/Cargo.toml     # 61 tests
-npm test                                            # 15 frontend tests
+cargo test --manifest-path src-tauri/Cargo.toml     # 69 tests
+npm test                                            # 18 frontend tests
 npm run build                                       # typecheck + bundle
 npm test                                            # Vitest
 ```

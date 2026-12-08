@@ -1,6 +1,7 @@
 mod agent;
 mod audit;
 mod auth;
+mod config;
 mod errors;
 mod git;
 mod llm;
@@ -814,23 +815,85 @@ struct DiagnosticsInfo {
     gh: String,
     os: String,
     arch: String,
+    git_found: bool,
+    gh_found: bool,
+    /// The native package manager, used to suggest install commands.
+    /// "apt" | "dnf" | "pacman" | "zypper" | "winget" | "brew" | ""
+    package_manager: String,
 }
 
-fn tool_version(command: &str) -> String {
-    std::process::Command::new(command)
+fn tool_version(command: &str) -> Option<String> {
+    let out = std::process::Command::new(command)
         .arg("--version")
         .output()
-        .ok()
-        .map(|out| {
-            String::from_utf8_lossy(&out.stdout)
-                .lines()
-                .next()
-                .unwrap_or("")
-                .trim()
-                .to_string()
-        })
-        .filter(|line| !line.is_empty())
-        .unwrap_or_else(|| "not found".to_string())
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let line = String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    (!line.is_empty()).then_some(line)
+}
+
+/// Maps the distro to the package manager its users expect.
+fn package_manager() -> String {
+    if cfg!(target_os = "windows") {
+        return if tool_version("winget").is_some() {
+            "winget".into()
+        } else {
+            String::new()
+        };
+    }
+    if cfg!(target_os = "macos") {
+        return if tool_version("brew").is_some() {
+            "brew".into()
+        } else {
+            String::new()
+        };
+    }
+
+    let release = std::fs::read_to_string("/etc/os-release")
+        .unwrap_or_default()
+        .to_lowercase();
+    let field = |name: &str| {
+        release
+            .lines()
+            .find_map(|line| line.strip_prefix(name))
+            .map(|value| value.trim_matches('"').to_string())
+            .unwrap_or_default()
+    };
+    let ids = format!("{} {}", field("id="), field("id_like="));
+    for (needle, manager) in [
+        ("debian", "apt"),
+        ("ubuntu", "apt"),
+        ("fedora", "dnf"),
+        ("rhel", "dnf"),
+        ("centos", "dnf"),
+        ("arch", "pacman"),
+        ("opensuse", "zypper"),
+        ("suse", "zypper"),
+    ] {
+        if ids.contains(needle) {
+            return manager.into();
+        }
+    }
+
+    // Fall back to probing, for distros that do not populate os-release.
+    for (binary, manager) in [
+        ("apt-get", "apt"),
+        ("dnf", "dnf"),
+        ("pacman", "pacman"),
+        ("zypper", "zypper"),
+    ] {
+        if tool_version(binary).is_some() {
+            return manager.into();
+        }
+    }
+    String::new()
 }
 
 /// Versions used by the diagnostics block in Settings.
@@ -847,15 +910,25 @@ async fn git_auth_test(url: String) -> Result<auth::AuthTest, ApiError> {
     auth::test(&url).await.map_err(e)
 }
 
-#[tauri::command]
-fn diagnostics() -> DiagnosticsInfo {
+fn collect_diagnostics() -> DiagnosticsInfo {
+    let git = tool_version("git");
+    let gh = tool_version("gh");
     DiagnosticsInfo {
         app: env!("CARGO_PKG_VERSION").to_string(),
-        git: tool_version("git"),
-        gh: tool_version("gh"),
+        git_found: git.is_some(),
+        git: git.unwrap_or_else(|| "not found".into()),
+        gh_found: gh.is_some(),
+        gh: gh.unwrap_or_else(|| "not found".into()),
         os: std::env::consts::OS.to_string(),
         arch: std::env::consts::ARCH.to_string(),
+        package_manager: package_manager(),
     }
+}
+
+#[tauri::command]
+async fn diagnostics() -> DiagnosticsInfo {
+    // Probing several binaries must not block the webview thread.
+    collect_diagnostics()
 }
 
 /// Shows the main window once the frontend has painted its first frame.
@@ -913,6 +986,26 @@ async fn test_llm(base_url: String, model: String, api_key: String) -> Result<St
     )
     .await?;
     Ok(reply.chars().take(120).collect())
+}
+
+#[tauri::command]
+async fn git_identity(repo: Option<String>) -> Result<config::GitIdentity, ApiError> {
+    config::identity(repo.as_deref()).await.map_err(e)
+}
+
+/// Saves name and email at the global or repository scope and returns the new
+/// effective identity. Both values empty clear the pair.
+#[tauri::command]
+async fn set_git_identity(
+    repo: Option<String>,
+    scope: String,
+    name: String,
+    email: String,
+) -> Result<config::GitIdentity, ApiError> {
+    config::set_identity(repo.as_deref(), &scope, &name, &email)
+        .await
+        .map_err(e)?;
+    config::identity(repo.as_deref()).await.map_err(e)
 }
 
 #[tauri::command]
@@ -1178,6 +1271,8 @@ pub fn run() {
             set_auto_merge,
             show_main_window,
             diagnostics,
+            git_identity,
+            set_git_identity,
             git_auth_info,
             git_auth_test,
             get_settings,

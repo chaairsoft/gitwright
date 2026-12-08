@@ -34,6 +34,18 @@ fn msg<T>(s: impl Into<String>) -> GResult<T> {
     Err(GitError::Message(s.into()))
 }
 
+/// Git reports a missing name or email deep inside its output. The app can say
+/// where to fix it instead of echoing "Committer identity unknown".
+fn identity_hint(text: &str) -> Option<String> {
+    let missing = text.contains("Committer identity unknown")
+        || text.contains("empty ident name")
+        || text.contains("unable to auto-detect email address");
+    missing.then(|| {
+        "Git has no name or email for commits. Open Settings → Git identity, or run `git config --global user.name` and `user.email`."
+            .to_string()
+    })
+}
+
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
@@ -1114,7 +1126,13 @@ pub async fn commit(
     if amend {
         args.push("--amend");
     }
-    run_ok(root, &args).await?;
+    if let Err(error) = run_ok(root, &args).await {
+        let text = error.to_string();
+        return match identity_hint(&text) {
+            Some(hint) => msg(hint),
+            None => Err(error),
+        };
+    }
     let oid = run_ok(root, &["rev-parse", "HEAD"])
         .await?
         .trim()
@@ -1236,6 +1254,9 @@ pub async fn merge_branch(
             run_ok(root, &["merge", "--abort"]).await?;
         }
         let detail = out.stderr.trim();
+        if let Some(hint) = identity_hint(detail) {
+            return msg(hint);
+        }
         if !files.is_empty() {
             return msg(format!(
                 "merge conflicts in {} file(s): {} — merge aborted",
@@ -3002,6 +3023,14 @@ mod tests {
         sh(dir.path(), &["config", "user.name", "Test"]);
         sh(dir.path(), &["config", "user.email", "test@example.com"]);
         dir
+    }
+
+    #[test]
+    fn explains_a_missing_identity() {
+        let hint =
+            identity_hint("Committer identity unknown\n\n*** Please tell me who you are.").unwrap();
+        assert!(hint.contains("Settings"));
+        assert!(identity_hint("merge conflict in a.txt").is_none());
     }
 
     fn root(dir: &tempfile::TempDir) -> String {

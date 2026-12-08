@@ -54,6 +54,10 @@ import { PullsPanel } from "@/components/PullsPanel";
 import { RepoPanel } from "@/components/RepoPanel";
 import { Onboarding } from "@/components/Onboarding";
 import { SettingsDialog } from "@/components/SettingsDialog";
+import { IdentityDialog } from "@/components/IdentityDialog";
+import { IdentityBanner } from "@/components/IdentityBanner";
+import { GhBanner } from "@/components/GhBanner";
+import { GitMissingGate } from "@/components/SystemCheck";
 import { EmptyState } from "@/components/EmptyState";
 import { Toasts } from "@/components/Toasts";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -97,10 +101,20 @@ export default function App() {
   // Once opened, the Files panel stays mounted so drafts survive tab switches.
   const [filesOpened, setFilesOpened] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState("appearance");
+  const [identityOpen, setIdentityOpen] = useState(false);
+  const [identityVersion, setIdentityVersion] = useState(0);
   const [setupOpen, setSetupOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [setupStep, setSetupStep] = useState(0);
-  const openSettings = useCallback(() => setSettingsOpen(true), []);
+  const openSettings = useCallback(() => {
+    setSettingsTab("appearance");
+    setSettingsOpen(true);
+  }, []);
+  const openSystemCheck = useCallback(() => {
+    setSettingsTab("about");
+    setSettingsOpen(true);
+  }, []);
   const restartSetup = useCallback(() => {
     resetOnboarding();
     setSettingsOpen(false);
@@ -130,7 +144,7 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === ",") {
         e.preventDefault();
-        setSettingsOpen(true);
+        openSettings();
       }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "b") {
         e.preventDefault();
@@ -167,7 +181,7 @@ export default function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [openSettings]);
 
   const staged = files.filter((f) => f.staged).length;
   const changed = files.filter((f) => !f.staged).length;
@@ -284,6 +298,15 @@ export default function App() {
 
       <main className="flex min-w-0 flex-1 flex-col">
         <Header />
+
+        {state ? (
+          <IdentityBanner
+            key={`${repoRoot ?? "none"}:${identityVersion}`}
+            root={repoRoot}
+            onConfigure={() => setIdentityOpen(true)}
+          />
+        ) : null}
+        <GhBanner onOpenSystemCheck={openSystemCheck} />
 
         {!state ? (
           <EmptyState />
@@ -458,8 +481,20 @@ export default function App() {
       <SettingsDialog
         open={settingsOpen}
         onOpenChange={setSettingsOpen}
+        initialTab={settingsTab}
         onRunSetup={restartSetup}
+        onConfigureIdentity={() => {
+          setSettingsOpen(false);
+          setIdentityOpen(true);
+        }}
       />
+      <IdentityDialog
+        open={identityOpen}
+        onOpenChange={setIdentityOpen}
+        root={repoRoot}
+        onSaved={() => setIdentityVersion((value) => value + 1)}
+      />
+      <GitMissingGate />
       <Toasts />
       <ConflictModal />
       <UpdateDialog />

@@ -21,6 +21,7 @@ import {
   ShieldCheck,
   Sparkles,
   Sun,
+  UserRound,
   Wifi,
   XCircle,
 } from "lucide-react";
@@ -29,6 +30,8 @@ import { api, errorText } from "@/lib/ipc";
 import type { AuditEntry, DiagnosticsInfo, GitAuthInfo, GitAuthTest, Settings } from "@/lib/types";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { useUpdater } from "@/lib/updater";
+import { useGitIdentity } from "@/lib/useGitIdentity";
+import { SystemPanel } from "@/components/SystemCheck";
 import { resetUiPreferences, usePrefs, type Theme } from "@/lib/prefs";
 import { ACCENTS, NEUTRALS } from "@/lib/palettes";
 import { ARABIC_FONTS, LATIN_FONTS, MONO_FONTS, type FontOption } from "@/lib/fonts";
@@ -201,16 +204,27 @@ function NavItem({
 function SettingsDialogBase({
   open,
   onOpenChange,
+  initialTab,
   onRunSetup,
+  onConfigureIdentity,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  initialTab?: string;
   onRunSetup?: () => void;
+  onConfigureIdentity?: () => void;
 }) {
   const settings = useStore((s) => s.settings);
   const saveSettings = useStore((s) => s.saveSettings);
   const toast = useStore((s) => s.toast);
   const repoRemote = useStore((s) => s.state?.summary.remoteUrl ?? "");
+  const repoRoot = useStore((s) => s.state?.summary.root ?? null);
+  const {
+    identity,
+    loading: identityLoading,
+    error: identityError,
+    reload: reloadIdentity,
+  } = useGitIdentity(repoRoot);
   const { t, locale } = useI18n();
   const theme = usePrefs((s) => s.theme);
   const lang = usePrefs((s) => s.lang);
@@ -231,6 +245,7 @@ function SettingsDialogBase({
   const [audits, setAudits] = useState<AuditEntry[]>([]);
   const [auditsLoading, setAuditsLoading] = useState(false);
   const [diagnostics, setDiagnostics] = useState<DiagnosticsInfo | null>(null);
+  const [diagnosticsChecking, setDiagnosticsChecking] = useState(false);
   const [auth, setAuth] = useState<GitAuthInfo | null>(null);
   const [authLoading, setAuthLoading] = useState(false);
   const [testUrl, setTestUrl] = useState("");
@@ -250,24 +265,27 @@ function SettingsDialogBase({
       setModel(settings.model);
       setApiKey("");
       setProtectMain(settings.protectMain);
-      setTab("appearance");
+      setTab(initialTab ?? "appearance");
       setTestResult(null);
       setAuth(null);
     }
-  }, [open, settings]);
+  }, [open, settings, initialTab]);
+
+  const loadDiagnostics = () => {
+    setDiagnosticsChecking(true);
+    api
+      .diagnostics()
+      .then(setDiagnostics)
+      .catch(() => undefined)
+      .finally(() => setDiagnosticsChecking(false));
+  };
 
   useEffect(() => {
     if (!open) return;
-    let cancelled = false;
-    api
-      .diagnostics()
-      .then((info) => {
-        if (!cancelled) setDiagnostics(info);
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
+    loadDiagnostics();
+    reloadIdentity();
+    // Diagnostics are re-read every time the dialog opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   useEffect(() => {
@@ -415,10 +433,15 @@ function SettingsDialogBase({
 
   const copyDiagnostics = async () => {
     if (!diagnostics) return;
+    const identityLine = identity
+      ? `${identity.effectiveName || "—"} <${identity.effectiveEmail || "—"}> (global: ${identity.globalName || "—"} <${identity.globalEmail || "—"}>)`
+      : "—";
     const text = [
       `Gitwright ${diagnostics.app}`,
       `git: ${diagnostics.git}`,
       `gh: ${diagnostics.gh}`,
+      `identity: ${identityLine}`,
+      `package manager: ${diagnostics.packageManager || "unknown"}`,
       `system: ${diagnostics.os} (${diagnostics.arch})`,
       `model: ${settings?.model || "—"}`,
     ].join("\n");
@@ -791,6 +814,34 @@ function SettingsDialogBase({
 
               {tab === "auth" ? (
                 <div className="space-y-4">
+                  <div className="rounded-md border border-border bg-card/40 px-3 py-2">
+                    <div className="flex items-center gap-2">
+                      <UserRound className="size-3.5 shrink-0 text-muted-foreground" />
+                      <span className="text-[11.5px] font-medium">{t("identity.title")}</span>
+                      <span
+                        dir="ltr"
+                        className="ms-auto min-w-0 truncate font-mono text-[10px] text-muted-foreground"
+                      >
+                        {identity === null
+                          ? "…"
+                          : identity.effectiveName
+                            ? `${identity.effectiveName} <${identity.effectiveEmail}>`
+                            : t("identity.none")}
+                      </span>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-6 shrink-0 px-2 text-[10.5px]"
+                        onClick={onConfigureIdentity}
+                      >
+                        {t("identity.open")}
+                      </Button>
+                    </div>
+                    <p className="mt-1 text-[10px] leading-relaxed text-muted-foreground/80">
+                      {t("identity.desc")}
+                    </p>
+                  </div>
+
                   {authLoading && !auth ? (
                     <div className="flex h-40 items-center justify-center">
                       <Loader2 className="size-4 animate-spin text-muted-foreground" />
@@ -984,28 +1035,26 @@ function SettingsDialogBase({
                     </Button>
                   </div>
 
-                  <Section title={t("settings.diagnostics")}>
-                    <div className="grid grid-cols-2 gap-x-6 gap-y-1 rounded-md border border-border bg-background/40 px-3 py-2">
-                      {[
-                        ["Gitwright", diagnostics?.app ?? "—"],
-                        ["git", diagnostics?.git ?? "—"],
-                        ["gh", diagnostics?.gh ?? "—"],
-                        [
-                          "system",
-                          diagnostics ? `${diagnostics.os} · ${diagnostics.arch}` : "—",
-                        ],
-                      ].map(([label, value]) => (
-                        <div key={label} className="flex items-baseline gap-2 text-[10.5px]">
-                          <span className="w-16 shrink-0 text-muted-foreground">{label}</span>
-                          <span
-                            dir="ltr"
-                            className="truncate text-start font-mono text-foreground/80"
-                          >
-                            {value}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
+                  <Section
+                    title={t("system.title")}
+                    hint={
+                      diagnostics
+                        ? `Gitwright ${diagnostics.app} · ${diagnostics.os}/${diagnostics.arch}`
+                        : undefined
+                    }
+                  >
+                    <SystemPanel
+                      diagnostics={diagnostics}
+                      identity={identity}
+                      identityLoading={identityLoading}
+                      identityError={identityError}
+                      checking={diagnosticsChecking}
+                      onRecheck={() => {
+                        loadDiagnostics();
+                        reloadIdentity();
+                      }}
+                      onConfigureIdentity={() => onConfigureIdentity?.()}
+                    />
                     <Button
                       variant="ghost"
                       size="sm"

@@ -113,6 +113,8 @@ Every feature of Gitwright with its current status. For the user-facing overview
 | Accessibility modes (high contrast, colour-blind, `forced-colors`), theme import/export | 🚧 | M |
 | Font size/density and a live preview in Appearance | 🚧 | S |
 | List virtualization and remote-branch pagination for very large repositories | 🚧 | M |
+| System check with git/gh detection, per-platform install commands and a gh warning banner | ✅ | — |
+| Git identity editor (name, email) with a missing-identity banner | ✅ | — |
 | Single-instance guard so two windows cannot share a repository | 🚧 | S |
 | Multi-repository tabs and detached diff windows | 💤 | L |
 | Local model presets (Ollama / LM Studio), provider profiles, proxy support | 💤 | M |
@@ -123,6 +125,8 @@ Every feature of Gitwright with its current status. For the user-facing overview
 | Feature | Status | Effort |
 |---|---|---|
 | Frontend tests (Vitest) for translations, error mapping and preferences | ✅ | — |
+| Agent tests that execute a real plan and honour the protected-branch guard | ✅ | — |
+| Local mock provider and the `TESTING.md` release checklist | ✅ | — |
 | CI: `cargo fmt --check`, `clippy -D warnings`, tests on Linux and macOS, Windows compile check, `tsc` + Vite build | ✅ | — |
 | Automatic update checks with release notes, progress and restart | ✅ | — |
 | E2E tests via `tauri-driver` | 🚧 | M |

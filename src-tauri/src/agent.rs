@@ -658,6 +658,132 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
+    use std::path::Path;
+
+    fn sh(dir: &Path, args: &[&str]) {
+        let out = std::process::Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args(args)
+            .env("GIT_AUTHOR_NAME", "Test")
+            .env("GIT_AUTHOR_EMAIL", "test@example.com")
+            .env("GIT_COMMITTER_NAME", "Test")
+            .env("GIT_COMMITTER_EMAIL", "test@example.com")
+            .output()
+            .expect("run git");
+        assert!(
+            out.status.success(),
+            "git {args:?} failed: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+
+    fn repo() -> tempfile::TempDir {
+        let dir = tempfile::tempdir().unwrap();
+        sh(dir.path(), &["init", "-b", "main"]);
+        sh(dir.path(), &["config", "user.name", "Test"]);
+        sh(dir.path(), &["config", "user.email", "test@example.com"]);
+        dir
+    }
+
+    /// Serves one OpenAI-compatible streaming response on localhost and returns
+    /// its base URL. This keeps the planner path (HTTP, SSE, JSON parsing)
+    /// covered without a key or a network call.
+    fn mock_llm(content: &'static str) -> String {
+        use std::io::{Read, Write};
+        use std::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            let Ok((mut stream, _)) = listener.accept() else {
+                return;
+            };
+            let mut request = Vec::new();
+            let mut buffer = [0u8; 2048];
+            loop {
+                let read = stream.read(&mut buffer).unwrap_or(0);
+                if read == 0 {
+                    break;
+                }
+                request.extend_from_slice(&buffer[..read]);
+                if request.windows(4).any(|window| window == b"\r\n\r\n") {
+                    break;
+                }
+            }
+            let headers = String::from_utf8_lossy(&request).to_string();
+            let length = headers
+                .lines()
+                .find_map(|line| {
+                    let (key, value) = line.split_once(':')?;
+                    if key.eq_ignore_ascii_case("content-length") {
+                        value.trim().parse::<usize>().ok()
+                    } else {
+                        None
+                    }
+                })
+                .unwrap_or(0);
+            let body_start = request
+                .windows(4)
+                .position(|window| window == b"\r\n\r\n")
+                .map(|index| index + 4)
+                .unwrap_or(request.len());
+            while request.len() < body_start + length {
+                let read = stream.read(&mut buffer).unwrap_or(0);
+                if read == 0 {
+                    break;
+                }
+                request.extend_from_slice(&buffer[..read]);
+            }
+
+            let mut response = String::from(
+                "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n",
+            );
+            let chars: Vec<char> = content.chars().collect();
+            for piece in chars.chunks(12) {
+                let text: String = piece.iter().collect();
+                let payload = serde_json::json!({
+                    "choices": [{ "delta": { "content": text } }]
+                });
+                response.push_str(&format!("data: {payload}\n\n"));
+            }
+            response.push_str("data: [DONE]\n\n");
+            let _ = stream.write_all(response.as_bytes());
+        });
+        format!("http://127.0.0.1:{port}/v1")
+    }
+
+    #[tokio::test]
+    async fn plans_through_a_streaming_endpoint() {
+        let dir = repo();
+        let root = dir.path().to_str().unwrap();
+        let base_url = mock_llm(
+            r#"{"rationale":"one branch","steps":[{"kind":"createBranch","name":"feat/x","from":null}]}"#,
+        );
+        let cfg = LlmCfg {
+            base_url,
+            model: "mock-model".into(),
+            api_key: "test".into(),
+        };
+        let cancel = AtomicBool::new(false);
+        let mut streamed = String::new();
+
+        let plan = plan(
+            root,
+            "create a branch",
+            &[],
+            &cfg,
+            |delta| streamed.push_str(delta),
+            &cancel,
+        )
+        .await
+        .expect("plan");
+
+        assert_eq!(plan.rationale, "one branch");
+        assert!(matches!(plan.steps[0], PlannedStep::CreateBranch { .. }));
+        assert!(!streamed.is_empty());
+    }
 
     #[test]
     fn parses_plan_with_fences() {
@@ -693,5 +819,50 @@ mod tests {
             clean_commit_message("\"fix(ui): x\"").unwrap(),
             "fix(ui): x"
         );
+    }
+
+    #[tokio::test]
+    async fn executes_a_branch_commit_and_noop() {
+        let dir = repo();
+        let root = dir.path().to_str().unwrap();
+        fs::write(dir.path().join("a.txt"), "hello\n").unwrap();
+        git::stage(root, &["a.txt".to_string()]).await.unwrap();
+
+        let steps = vec![
+            PlannedStep::CreateBranch {
+                name: "feat/demo".into(),
+                from: None,
+            },
+            PlannedStep::Commit {
+                message: "feat: add a".into(),
+            },
+            PlannedStep::Noop {
+                reason: "done".into(),
+            },
+        ];
+        let result = execute(root, &steps, false).await;
+
+        assert!(result.error.is_none(), "log: {:?}", result.log);
+        assert_eq!(result.state.summary.branch, "feat/demo");
+        assert_eq!(result.state.commits.len(), 1);
+        assert_eq!(result.log.len(), 3);
+        assert!(result.log[2].contains("no action"));
+    }
+
+    #[tokio::test]
+    async fn stops_at_a_protected_branch_commit() {
+        let dir = repo();
+        let root = dir.path().to_str().unwrap();
+        fs::write(dir.path().join("a.txt"), "hello\n").unwrap();
+        git::stage(root, &["a.txt".to_string()]).await.unwrap();
+
+        let steps = vec![PlannedStep::Commit {
+            message: "feat: add a".into(),
+        }];
+        let result = execute(root, &steps, false).await;
+
+        assert!(result.error.is_some());
+        assert_eq!(result.state.commits.len(), 0);
+        assert!(result.log[0].contains("protected branch"));
     }
 }

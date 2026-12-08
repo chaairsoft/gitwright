@@ -380,6 +380,20 @@ export interface DiagnosticsInfo {
   gh: string;
   os: string;
   arch: string;
+  gitFound: boolean;
+  ghFound: boolean;
+  /** apt | dnf | pacman | zypper | winget | brew | "" */
+  packageManager: string;
+}
+
+export interface GitIdentity {
+  globalName: string;
+  globalEmail: string;
+  localName: string;
+  localEmail: string;
+  effectiveName: string;
+  effectiveEmail: string;
+  hasRepo: boolean;
 }
 
 export interface GitHelperInfo {
