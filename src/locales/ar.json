@@ -714,5 +714,10 @@
   "composer.advanced": "متقدّم",
   "composer.amendHint": "يستبدل آخر commit بدل إضافة واحد جديد. جهّز الملفات لتضمينها؛ وبدون تجهيز تتغيّر الرسالة فقط.",
   "composer.amendBadge": "تعديل",
-  "composer.amendCommit": "تعديل commit"
+  "composer.amendCommit": "تعديل commit",
+  "busy.deletingBranch": "جارٍ حذف {name}…",
+  "error.branchNotMerged": "هذا الفرع فيه commits غير مدموجة. احذفه بالقوة فقط إذا كنت متأكدًا.",
+  "sidebar.forceDelete.title": "الفرع غير مدموج بالكامل",
+  "sidebar.forceDelete.body": "‏{name} فيه commits غير مدموجة في مكان آخر. الحذف يزيل اسم الفرع؛ وتبقى الـcommits قابلة للاسترجاع من reflog لفترة.",
+  "sidebar.forceDelete.confirm": "حذف بالقوة"
 }

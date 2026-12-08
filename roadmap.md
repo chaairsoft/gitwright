@@ -29,7 +29,7 @@ Every feature of Gitwright with its current status. For the user-facing overview
 | Feature | Status | Effort |
 |---|---|---|
 | File and hunk staging, commit/amend, protected-branch guard | ✅ | — |
-| Branches: create, switch, rename, delete, compare, check out remote branches | ✅ | — |
+| Branches: create, switch, rename, delete (with a confirmed force for unmerged), compare, check out remote branches | ✅ | — |
 | Merge with an optional merge commit, branch cleanup, a three-pane conflict window, abort and completion | ✅ | — |
 | A rejected push becomes fetch → merge `origin/<branch>` → push | ✅ | — |
 | Remote-tracking base merges for pull-request conflicts, after a fetch and head sync | ✅ | — |

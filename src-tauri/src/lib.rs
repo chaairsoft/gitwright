@@ -412,9 +412,14 @@ async fn push_tag(
 }
 
 #[tauri::command]
-async fn delete_branch(app: AppHandle, repo: String, name: String) -> Result<RepoState, ApiError> {
-    let detail = serde_json::json!({ "repo": &repo, "name": &name });
-    let res = git::delete_branch(&repo, &name).await.map_err(e);
+async fn delete_branch(
+    app: AppHandle,
+    repo: String,
+    name: String,
+    force: bool,
+) -> Result<RepoState, ApiError> {
+    let detail = serde_json::json!({ "repo": &repo, "name": &name, "force": force });
+    let res = git::delete_branch(&repo, &name, force).await.map_err(e);
     audit(&app, "delete_branch", detail, res)
 }
 

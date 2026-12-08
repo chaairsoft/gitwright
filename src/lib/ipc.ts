@@ -104,8 +104,8 @@ export const api = {
     call<RepoState>("delete_remote_branch", { repo, remote, branch }),
   pushTag: (repo: string, remote: string, tag: string) =>
     call<RepoState>("push_tag", { repo, remote, tag }),
-  deleteBranch: (repo: string, name: string) =>
-    call<RepoState>("delete_branch", { repo, name }),
+  deleteBranch: (repo: string, name: string, force: boolean) =>
+    call<RepoState>("delete_branch", { repo, name, force }),
   push: (repo: string, remote: string, branch: string, setUpstream: boolean) =>
     call<RepoState>("push", { repo, remote, branch, setUpstream }),
   pull: (repo: string) => call<RepoState>("pull", { repo }),

@@ -114,7 +114,7 @@ fully bilingual (English/Arabic with true RTL).
 | ✅ Commit / amend | Protected-branch guard on `main`/`master`, with an explicit override |
 | ✅ Merge | Into the current branch, with an optional merge commit and branch cleanup |
 | ✅ Conflicts | Merge stops on conflicts; a three-pane window (incoming / result / current) resolves each one, or the whole file; abort, then commit |
-| ✅ Branches | Create, switch, rename, delete, compare; check out remote branches; default-branch badge |
+| ✅ Branches | Create, switch, rename, delete (with a confirmed force for unmerged), compare; check out remote branches |
 | ✅ Fetch / pull / push | Upstream setup, ahead/behind counts, clear errors |
 | ✅ Stash | Push (incl. untracked), list, apply, pop, drop |
 | ✅ Discard | Per file, with confirmation and path-escape protection |

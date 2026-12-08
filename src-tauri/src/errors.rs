@@ -106,6 +106,9 @@ fn classify(text: &str) -> &'static str {
     if has("still a draft") || has("draft pull request") {
         return "prDraft";
     }
+    if has("not fully merged") {
+        return "branchNotMerged";
+    }
     if has("rate limit") || has("abuse detection") {
         return "rateLimit";
     }

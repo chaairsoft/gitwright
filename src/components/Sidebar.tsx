@@ -79,6 +79,7 @@ function SidebarBase({ onOpenSettings }: { onOpenSettings: () => void }) {
   const [branchName, setBranchName] = useState("");
   const [dropTarget, setDropTarget] = useState<StashEntry | null>(null);
   const [cloneOpen, setCloneOpen] = useState(false);
+  const [forceDelete, setForceDelete] = useState<string | null>(null);
   const [renameFrom, setRenameFrom] = useState<string | null>(null);
   const [renameTo, setRenameTo] = useState("");
   const [mergeTarget, setMergeTarget] = useState<string | null>(null);
@@ -119,6 +120,11 @@ function SidebarBase({ onOpenSettings }: { onOpenSettings: () => void }) {
       ref.branch === mergeTarget &&
       ref.remote === state.summary.defaultRemote,
   ) ?? state?.remoteBranches.find((ref) => ref.branch === mergeTarget);
+
+  const removeBranch = async (name: string) => {
+    const outcome = await deleteBranch(name);
+    if (outcome === "notMerged") setForceDelete(name);
+  };
 
   const chooseFolder = async () => {
     const path = await pickFolder();
@@ -355,7 +361,7 @@ function SidebarBase({ onOpenSettings }: { onOpenSettings: () => void }) {
                 <Tip label={t("sidebar.deleteBranch", { name: branch.name })}>
                   <button
                     className="rounded p-0.5 text-muted-foreground hover:bg-destructive/15 hover:text-destructive"
-                    onClick={() => deleteBranch(branch.name)}
+                    onClick={() => void removeBranch(branch.name)}
                     disabled={!!busy}
                   >
                     <Trash2 className="size-3" />
@@ -574,6 +580,39 @@ function SidebarBase({ onOpenSettings }: { onOpenSettings: () => void }) {
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={forceDelete !== null}
+        onOpenChange={(open) => !open && setForceDelete(null)}
+      >
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-destructive">
+              <Trash2 className="size-4" />
+              {t("sidebar.forceDelete.title")}
+            </DialogTitle>
+            <DialogDescription className="break-words">
+              {t("sidebar.forceDelete.body", { name: forceDelete ?? "" })}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setForceDelete(null)}>
+              {t("common.cancel")}
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={!!busy}
+              onClick={() => {
+                const name = forceDelete;
+                setForceDelete(null);
+                if (name) void deleteBranch(name, true);
+              }}
+            >
+              {t("sidebar.forceDelete.confirm")}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 

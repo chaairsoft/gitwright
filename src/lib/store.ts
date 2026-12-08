@@ -138,7 +138,7 @@ interface Store {
   deleteRemoteBranch: (remote: string, branch: string) => Promise<void>;
   pushTag: (tag: string) => Promise<void>;
   publishRepo: (spec: PublishSpec) => Promise<boolean>;
-  deleteBranch: (name: string) => Promise<void>;
+  deleteBranch: (name: string, force?: boolean) => Promise<"ok" | "notMerged" | "error">;
   writeFile: (path: string, text: string) => Promise<boolean>;
   createDir: (path: string) => Promise<boolean>;
   renamePath: (from: string, to: string) => Promise<boolean>;
@@ -773,13 +773,24 @@ export const useStore = create<Store>((set, get) => {
       return ok;
     },
 
-    deleteBranch: async (name) => {
+    deleteBranch: async (name, force = false) => {
       const state = get().state;
-      if (!state) return;
-      await guard(tr("busy.creatingBranch"), async () => {
-        applyState(await api.deleteBranch(state.summary.root, name));
-        toast("success", tr("toast.branchDeleted", { name }));
+      if (!state) return "error";
+      let outcome: "ok" | "notMerged" | "error" = "error";
+      await guard(tr("busy.deletingBranch", { name }), async () => {
+        try {
+          applyState(await api.deleteBranch(state.summary.root, name, force));
+          outcome = "ok";
+          toast("success", tr("toast.branchDeleted", { name }));
+        } catch (err) {
+          if (!force && errorCode(err) === "branchNotMerged") {
+            outcome = "notMerged";
+          } else {
+            throw err;
+          }
+        }
       });
+      return outcome;
     },
 
     removeRecent: async (path) => {

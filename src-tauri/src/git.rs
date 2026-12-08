@@ -1348,14 +1348,20 @@ pub async fn push_tag(root: &str, remote: &str, tag: &str) -> GResult<RepoState>
     state(root).await
 }
 
-pub async fn delete_branch(root: &str, name: &str) -> GResult<RepoState> {
+/// Deletes a local branch. `-d` refuses unmerged commits; the caller can ask
+/// for `force` explicitly, which maps to `-D`.
+pub async fn delete_branch(root: &str, name: &str, force: bool) -> GResult<RepoState> {
     let _guard = lock_repo(root).await;
     validate_branch_name(name).await?;
     let summary = read_summary(root).await?;
     if summary.branch == name {
         return msg("cannot delete the branch you are currently on");
     }
-    run_ok(root, &["branch", "-d", "--", name]).await?;
+    run_ok(
+        root,
+        &["branch", if force { "-D" } else { "-d" }, "--", name],
+    )
+    .await?;
     state(root).await
 }
 
@@ -3468,6 +3474,26 @@ mod tests_clone {
         assert!(out.deleted);
         assert!(!out.state.branches.iter().any(|b| b.name == "topic"));
         assert!(src.path().join("b.txt").exists());
+    }
+
+    #[tokio::test]
+    async fn delete_branch_requires_force_when_unmerged() {
+        let src = source_repo();
+        let root = src.path().to_str().unwrap().to_string();
+        sh(src.path(), &["switch", "-q", "-c", "topic"]);
+        fs::write(src.path().join("b.txt"), "two\n").unwrap();
+        sh(src.path(), &["add", "."]);
+        sh(src.path(), &["commit", "-q", "-m", "feat: add b"]);
+        sh(src.path(), &["switch", "-q", "main"]);
+
+        let err = delete_branch(&root, "topic", false)
+            .await
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("not fully merged"), "unexpected: {err}");
+
+        let st = delete_branch(&root, "topic", true).await.unwrap();
+        assert!(!st.branches.iter().any(|branch| branch.name == "topic"));
     }
 
     #[tokio::test]
