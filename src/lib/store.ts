@@ -827,12 +827,14 @@ export const useStore = create<Store>((set, get) => {
       if (!state) return false;
       let ok = false;
       await guard(tr("busy.pr"), async () => {
-        // A PR needs the branch on the remote; push first when it has no upstream.
-        if (!state.summary.upstream) {
+        // A PR needs the head branch on the remote; push that branch (which is
+        // not always the checked-out one) when it has no upstream yet.
+        const head = state.branches.find((branch) => branch.name === spec.head);
+        if (head && !head.upstream) {
           await api.push(
             state.summary.root,
             state.summary.defaultRemote,
-            state.summary.branch,
+            spec.head,
             true,
           );
         }
