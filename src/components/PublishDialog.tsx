@@ -7,6 +7,13 @@ import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -113,23 +120,26 @@ export function PublishDialog({ open, onOpenChange }: PublishDialogProps) {
         >
           <div className="space-y-1.5">
             <Label htmlFor="publish-owner">{t("publish.owner")}</Label>
-            <select
-              id="publish-owner"
-              value={owner}
-              onChange={(e) => setOwner(e.target.value)}
+            <Select
+              value={owner || "__me"}
+              onValueChange={(value) => setOwner(value === "__me" ? "" : value)}
               disabled={!!busy || ownersLoading}
-              className="h-8 w-full rounded-md border border-input bg-background/60 px-2 font-mono text-[12px] text-foreground focus:border-ring focus:outline-none disabled:opacity-60"
             >
-              {owners.length === 0 ? (
-                <option value="">{t("publish.currentAccount")}</option>
-              ) : (
-                owners.map((login, index) => (
-                  <option key={login} value={index === 0 ? "" : login}>
-                    {login}
-                  </option>
-                ))
-              )}
-            </select>
+              <SelectTrigger id="publish-owner" className="font-mono">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {owners.length === 0 ? (
+                  <SelectItem value="__me">{t("publish.currentAccount")}</SelectItem>
+                ) : (
+                  owners.map((login, index) => (
+                    <SelectItem key={login} value={index === 0 ? "__me" : login}>
+                      {login}
+                    </SelectItem>
+                  ))
+                )}
+              </SelectContent>
+            </Select>
             {ownersLoading ? (
               <p className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
                 <Loader2 className="size-3 animate-spin" />

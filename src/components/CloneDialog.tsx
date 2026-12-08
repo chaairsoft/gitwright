@@ -10,6 +10,13 @@ import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -232,19 +239,23 @@ export function CloneDialog({
             </div>
 
             {branches.length > 0 ? (
-              <select
-                value={branches.some((b) => b.name === branch) ? branch : ""}
-                onChange={(e) => setBranch(e.target.value)}
+              <Select
+                value={branches.some((b) => b.name === branch) ? branch : "none"}
+                onValueChange={(value) => setBranch(value === "none" ? "" : value)}
                 disabled={busy}
-                className="h-8 w-full rounded-md border border-input bg-background/60 px-2 font-mono text-[12px] text-foreground focus:border-ring focus:outline-none"
               >
-                <option value="">{t("clone.pickBranch")}</option>
-                {branches.map((b) => (
-                  <option key={b.name} value={b.name}>
-                    {b.name}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger className="font-mono">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">{t("clone.pickBranch")}</SelectItem>
+                  {branches.map((b) => (
+                    <SelectItem key={b.name} value={b.name}>
+                      {b.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             ) : null}
 
             {fetchError ? (

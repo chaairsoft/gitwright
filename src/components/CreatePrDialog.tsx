@@ -7,6 +7,13 @@ import { Button } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -111,37 +118,44 @@ export function CreatePrDialog({
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-2">
             <Field label={t("pr.base")} hint={t("pr.baseHint")}>
-              <select
+              <Select
                 value={base}
-                onChange={(e) => {
-                  const next = e.target.value;
+                onValueChange={(next) => {
                   setBase(next);
                   if (head === next) setHead("");
                 }}
-                className="h-8 w-full rounded-md border border-input bg-background/60 px-2 font-mono text-[12px] text-foreground focus:border-ring focus:outline-none"
               >
-                {state?.branches.map((branch) => (
-                  <option key={branch.name} value={branch.name}>
-                    {branch.name}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger className="font-mono">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {state?.branches.map((branch) => (
+                    <SelectItem key={branch.name} value={branch.name}>
+                      {branch.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </Field>
             <Field label={t("pr.head")} hint={t("pr.headHint")}>
-              <select
-                value={head}
-                onChange={(e) => setHead(e.target.value)}
-                className="h-8 w-full rounded-md border border-input bg-background/60 px-2 font-mono text-[12px] text-foreground focus:border-ring focus:outline-none"
+              <Select
+                value={head || "none"}
+                onValueChange={(value) => setHead(value === "none" ? "" : value)}
               >
-                <option value="">{t("pr.pickBranch")}</option>
-                {state?.branches
-                  .filter((branch) => branch.name !== base)
-                  .map((branch) => (
-                    <option key={branch.name} value={branch.name}>
-                      {branch.name}
-                    </option>
-                  ))}
-              </select>
+                <SelectTrigger className="font-mono">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">{t("pr.pickBranch")}</SelectItem>
+                  {state?.branches
+                    .filter((branch) => branch.name !== base)
+                    .map((branch) => (
+                      <SelectItem key={branch.name} value={branch.name}>
+                        {branch.name}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
             </Field>
           </div>
 

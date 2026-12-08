@@ -179,6 +179,7 @@ export default function App() {
   const updateLayout = usePrefs((s) => s.updateLayout);
   const diffFullscreen = usePrefs((s) => s.diffFullscreen);
   const changesView = usePrefs((s) => s.changesView);
+  const direction = usePrefs((s) => s.lang) === "ar" ? "rtl" : "ltr";
   const setDiffFullscreen = usePrefs((s) => s.setDiffFullscreen);
   const applyLayoutForRepo = usePrefs((s) => s.applyLayoutForRepo);
   const splitRef = useRef<HTMLDivElement>(null);
@@ -288,7 +289,11 @@ export default function App() {
               }
             >
               <div className="flex h-10 shrink-0 items-center gap-2 overflow-x-auto px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                <Tabs value={tab} onValueChange={(v) => setTab(v as TabKey)}>
+                <Tabs
+                  value={tab}
+                  onValueChange={(v) => setTab(v as TabKey)}
+                  dir={direction}
+                >
                   <TabsList className="shrink-0">
                     <TabsTrigger value="changes">
                       <GitCommitHorizontal className="size-3" />

@@ -38,6 +38,13 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Dialog,
@@ -154,20 +161,21 @@ function FontRow({
   onChange: (id: string) => void;
 }) {
   return (
-    <label className="flex items-center gap-2">
+    <div className="flex items-center gap-2">
       <span className="w-24 shrink-0 text-[11px] text-muted-foreground">{label}</span>
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="h-7 flex-1 rounded-md border border-input bg-background/60 px-2 text-[11.5px] text-foreground focus:border-ring focus:outline-none"
-      >
-        {options.map((option) => (
-          <option key={option.id} value={option.id}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-    </label>
+      <Select value={value} onValueChange={onChange}>
+        <SelectTrigger className="h-7 flex-1 text-[11.5px]">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((option) => (
+            <SelectItem key={option.id} value={option.id}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
   );
 }
 
@@ -491,6 +499,7 @@ function SettingsDialogBase({
           value={tab}
           onValueChange={setTab}
           orientation="vertical"
+          dir={lang === "ar" ? "rtl" : "ltr"}
           className="flex h-[min(86vh,760px)]"
         >
           <TabsList className="flex h-auto w-56 shrink-0 flex-col items-stretch justify-start gap-0.5 rounded-none border-e border-border bg-panel/60 p-3">
