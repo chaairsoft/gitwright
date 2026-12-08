@@ -1,0 +1,318 @@
+//! GitHub commands: account, remotes, publishing, pull requests, releases.
+use tauri::AppHandle;
+
+use crate::errors::ApiError;
+use crate::github;
+use crate::github::models::*;
+use crate::github::token::GitHubTokenStatus;
+
+use super::{audit, e};
+
+/// The GitHub context and token required by API commands.
+async fn github_context(app: &AppHandle, repo: &str) -> Result<github::GitHubContext, ApiError> {
+    let context = github::context(app, repo)
+        .await
+        .map_err(ApiError::from)?
+        .ok_or_else(|| ApiError::new("githubNoRemote", "no GitHub remote is configured"))?;
+    if context.token.is_none() {
+        return Err(ApiError::new(
+            "githubNoToken",
+            "no token is stored for this host",
+        ));
+    }
+    Ok(context)
+}
+
+// ---------------------------------------------------------------------------
+// GitHub
+// ---------------------------------------------------------------------------
+
+/// Accounts available for publishing: the user first, then organizations.
+#[tauri::command]
+pub async fn github_owners(app: AppHandle, host: String) -> Result<Vec<String>, ApiError> {
+    let host = GitHubHost::for_host(&host);
+    let token = github::token::read(&app, &host.host)
+        .ok_or_else(|| ApiError::new("githubNoToken", "no token is stored for this host"))?;
+    github::account::owners(&host, &token)
+        .await
+        .map_err(ApiError::from)
+}
+
+/// Creates the repository on GitHub, adds origin and pushes the branch.
+#[tauri::command]
+pub async fn publish_repository(
+    app: AppHandle,
+    repo: String,
+    host: String,
+    spec: NewRepository,
+) -> Result<PublishResult, ApiError> {
+    let detail = serde_json::json!({
+        "repo": &repo,
+        "owner": &spec.owner,
+        "name": &spec.name,
+        "private": spec.private,
+    });
+    let host = GitHubHost::for_host(&host);
+    let res = github::publish(&app, &repo, &host, spec)
+        .await
+        .map_err(ApiError::from);
+    audit(&app, "publish_repository", detail, res)
+}
+
+#[tauri::command]
+pub async fn list_pull_requests(
+    app: AppHandle,
+    repo: String,
+    state: String,
+) -> Result<Vec<PullRequest>, ApiError> {
+    let ctx = github_context(&app, &repo).await?;
+    github::pull_requests::pull_requests(
+        &ctx.host,
+        ctx.token.as_deref().unwrap_or_default(),
+        &ctx.repo,
+        &state,
+    )
+    .await
+    .map_err(ApiError::from)
+}
+
+#[tauri::command]
+pub async fn create_pull_request(
+    app: AppHandle,
+    repo: String,
+    spec: NewPullRequest,
+) -> Result<PullRequestLink, ApiError> {
+    let detail = serde_json::json!({
+        "repo": &repo, "title": &spec.title, "base": &spec.base, "head": &spec.head
+    });
+    let ctx = github_context(&app, &repo).await?;
+    let res = github::pull_requests::create_pull_request(
+        &ctx.host,
+        ctx.token.as_deref().unwrap_or_default(),
+        &ctx.repo,
+        spec,
+    )
+    .await
+    .map_err(ApiError::from);
+    audit(&app, "create_pull_request", detail, res)
+}
+
+#[tauri::command]
+pub async fn merge_pull_request(
+    app: AppHandle,
+    repo: String,
+    number: u64,
+    strategy: MergeStrategy,
+    delete_branch: bool,
+) -> Result<(), ApiError> {
+    let detail = serde_json::json!({
+        "repo": &repo, "number": number, "strategy": format!("{strategy:?}"), "deleteBranch": delete_branch
+    });
+    let ctx = github_context(&app, &repo).await?;
+    let res = github::pull_requests::merge_pull_request(
+        &ctx.host,
+        ctx.token.as_deref().unwrap_or_default(),
+        &ctx.repo,
+        number,
+        strategy,
+        delete_branch,
+    )
+    .await
+    .map_err(ApiError::from);
+    audit(&app, "merge_pull_request", detail, res)
+}
+
+#[tauri::command]
+pub async fn create_release(
+    app: AppHandle,
+    repo: String,
+    spec: NewRelease,
+) -> Result<ReleaseLink, ApiError> {
+    let detail = serde_json::json!({ "repo": &repo, "tag": &spec.tag });
+    let ctx = github_context(&app, &repo).await?;
+    let res = github::releases::create(
+        &ctx.host,
+        ctx.token.as_deref().unwrap_or_default(),
+        &ctx.repo,
+        spec,
+    )
+    .await
+    .map_err(ApiError::from);
+    audit(&app, "create_release", detail, res)
+}
+
+#[tauri::command]
+pub async fn pull_request_details(
+    app: AppHandle,
+    repo: String,
+    number: u64,
+) -> Result<PullRequestDetails, ApiError> {
+    let ctx = github_context(&app, &repo).await?;
+    github::pull_requests::pull_request_details(
+        &ctx.host,
+        ctx.token.as_deref().unwrap_or_default(),
+        &ctx.repo,
+        number,
+    )
+    .await
+    .map_err(ApiError::from)
+}
+
+#[tauri::command]
+pub async fn review_pull_request(
+    app: AppHandle,
+    repo: String,
+    number: u64,
+    verdict: String,
+    body: String,
+) -> Result<(), ApiError> {
+    let detail = serde_json::json!({
+        "repo": &repo, "number": number, "verdict": &verdict, "bodyBytes": body.len()
+    });
+    let ctx = github_context(&app, &repo).await?;
+    let res = github::pull_requests::review(
+        &ctx.host,
+        ctx.token.as_deref().unwrap_or_default(),
+        &ctx.repo,
+        number,
+        &verdict,
+        &body,
+    )
+    .await
+    .map_err(ApiError::from);
+    audit(&app, "review_pull_request", detail, res)
+}
+
+#[tauri::command]
+pub async fn set_pull_request_draft(
+    app: AppHandle,
+    repo: String,
+    number: u64,
+    draft: bool,
+) -> Result<(), ApiError> {
+    let detail = serde_json::json!({ "repo": &repo, "number": number, "draft": draft });
+    let ctx = github_context(&app, &repo).await?;
+    let res = github::pull_requests::set_draft(
+        &ctx.host,
+        ctx.token.as_deref().unwrap_or_default(),
+        &ctx.repo,
+        number,
+        draft,
+    )
+    .await
+    .map_err(ApiError::from);
+    audit(&app, "set_pull_request_draft", detail, res)
+}
+
+#[tauri::command]
+pub async fn set_pull_request_state(
+    app: AppHandle,
+    repo: String,
+    number: u64,
+    action: String,
+) -> Result<(), ApiError> {
+    let detail = serde_json::json!({ "repo": &repo, "number": number, "action": &action });
+    let ctx = github_context(&app, &repo).await?;
+    let res = github::pull_requests::set_state(
+        &ctx.host,
+        ctx.token.as_deref().unwrap_or_default(),
+        &ctx.repo,
+        number,
+        &action,
+    )
+    .await
+    .map_err(ApiError::from);
+    audit(&app, "set_pull_request_state", detail, res)
+}
+
+#[tauri::command]
+pub async fn edit_pull_request(
+    app: AppHandle,
+    repo: String,
+    number: u64,
+    title: Option<String>,
+    body: Option<String>,
+) -> Result<(), ApiError> {
+    let detail = serde_json::json!({ "repo": &repo, "number": number });
+    let ctx = github_context(&app, &repo).await?;
+    let res = github::pull_requests::edit(
+        &ctx.host,
+        ctx.token.as_deref().unwrap_or_default(),
+        &ctx.repo,
+        number,
+        title,
+        body,
+    )
+    .await
+    .map_err(ApiError::from);
+    audit(&app, "edit_pull_request", detail, res)
+}
+
+#[tauri::command]
+pub async fn set_pull_request_auto_merge(
+    app: AppHandle,
+    repo: String,
+    number: u64,
+    strategy: MergeStrategy,
+    enabled: bool,
+    delete_branch: bool,
+) -> Result<(), ApiError> {
+    let detail = serde_json::json!({
+        "repo": &repo, "number": number, "strategy": format!("{strategy:?}"),
+        "enabled": enabled, "deleteBranch": delete_branch
+    });
+    let ctx = github_context(&app, &repo).await?;
+    let res = github::pull_requests::set_auto_merge(
+        &ctx.host,
+        ctx.token.as_deref().unwrap_or_default(),
+        &ctx.repo,
+        number,
+        strategy,
+        enabled,
+    )
+    .await
+    .map_err(ApiError::from);
+    audit(&app, "set_pull_request_auto_merge", detail, res)
+}
+
+/// GitHub remotes of the open repository, with token status.
+#[tauri::command]
+pub async fn github_remotes(app: AppHandle, repo: String) -> Result<Vec<GitHubRemote>, ApiError> {
+    github::remotes(&app, &repo).await.map_err(ApiError::from)
+}
+
+/// Stores a GitHub token for one host. The token is never returned.
+#[tauri::command]
+pub fn save_github_token(
+    app: AppHandle,
+    host: String,
+    token: String,
+) -> Result<GitHubTokenStatus, ApiError> {
+    github::token::set(&app, &host, &token).map_err(e)
+}
+
+/// Removes the GitHub token for one host.
+#[tauri::command]
+pub fn clear_github_token(app: AppHandle, host: String) -> Result<GitHubTokenStatus, ApiError> {
+    github::token::clear(&app, &host).map_err(e)
+}
+
+/// Validates a token against GitHub without storing it.
+#[tauri::command]
+pub async fn verify_github_token(host: String, token: String) -> Result<GitHubAccount, ApiError> {
+    let host = GitHubHost::for_host(&host);
+    github::account::viewer(&host, &token)
+        .await
+        .map_err(ApiError::from)
+}
+
+/// Reads the account behind the token already stored for a host.
+#[tauri::command]
+pub async fn github_account(app: AppHandle, host: String) -> Result<GitHubAccount, ApiError> {
+    let host = GitHubHost::for_host(&host);
+    let token = github::token::read(&app, &host.host)
+        .ok_or_else(|| ApiError::new("githubNoToken", "no token is stored for this host"))?;
+    github::account::viewer(&host, &token)
+        .await
+        .map_err(ApiError::from)
+}
