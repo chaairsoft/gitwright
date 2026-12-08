@@ -152,8 +152,8 @@
   "sidebar.mergeDialog.title": "دمج فرع",
   "sidebar.mergeDialog.desc": "دمج {name} في {branch}.",
   "sidebar.mergeDialog.message": "رسالة الدمج",
-  "sidebar.mergeDialog.messagePlaceholder": "اختيارية، لـ commit الدمج",
-  "sidebar.mergeDialog.noFf": "إنشاء commit للدمج (--no-ff)",
+  "sidebar.mergeDialog.messagePlaceholder": "تُستخدم فقط عند إنشاء commit للدمج",
+  "sidebar.mergeDialog.noFf": "إنشاء commit للدمج",
   "sidebar.mergeDialog.conflictHint": "لا يوجد محرر تعارضات: الدمج المتعارض يُلغى تلقائيًا.",
   "sidebar.mergeDialog.merge": "دمج",
   "sidebar.deleteRemoteDialog.title": "حذف فرع بعيد",
@@ -636,5 +636,8 @@
   "publish.hasOrigin": "هذا المستودع لديه remote باسم origin. استخدم Push بدلًا من ذلك.",
   "publish.submit": "إنشاء ودفع",
   "busy.publishing": "جارٍ إنشاء مستودع GitHub…",
-  "toast.published": "نُشر {url}"
+  "toast.published": "نُشر {url}",
+  "sidebar.mergeDialog.noFfOn": "يحفظ commit للدمج، فيبقى الفرع ظاهرًا في السجل.",
+  "sidebar.mergeDialog.noFfOff": "ينقل الفرع للأمام بلا commit إضافي عندما يستطيع Git ذلك (fast-forward).",
+  "sidebar.mergeDialog.noFfTip": "متقدّم: ينفّذ `git merge --no-ff`."
 }

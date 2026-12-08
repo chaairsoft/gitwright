@@ -152,8 +152,8 @@
   "sidebar.mergeDialog.title": "Merge branch",
   "sidebar.mergeDialog.desc": "Merge {name} into {branch}.",
   "sidebar.mergeDialog.message": "Merge message",
-  "sidebar.mergeDialog.messagePlaceholder": "Optional, for a merge commit",
-  "sidebar.mergeDialog.noFf": "Create a merge commit (--no-ff)",
+  "sidebar.mergeDialog.messagePlaceholder": "Used only when a merge commit is created",
+  "sidebar.mergeDialog.noFf": "Create a merge commit",
   "sidebar.mergeDialog.conflictHint": "Conflicts have no editor here: a conflicting merge is aborted.",
   "sidebar.mergeDialog.merge": "Merge",
   "sidebar.deleteRemoteDialog.title": "Delete remote branch",
@@ -636,5 +636,8 @@
   "publish.hasOrigin": "This repository already has an origin remote. Use Push instead.",
   "publish.submit": "Create and push",
   "busy.publishing": "Creating the GitHub repository…",
-  "toast.published": "Published {url}"
+  "toast.published": "Published {url}",
+  "sidebar.mergeDialog.noFfOn": "Keeps a commit for the merge, so the branch stays visible in History.",
+  "sidebar.mergeDialog.noFfOff": "Moves the branch forward without an extra commit when Git can (fast-forward).",
+  "sidebar.mergeDialog.noFfTip": "Advanced: runs `git merge --no-ff`."
 }

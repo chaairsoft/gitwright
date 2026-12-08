@@ -639,11 +639,27 @@ function SidebarBase({ onOpenSettings }: { onOpenSettings: () => void }) {
                 placeholder={t("sidebar.mergeDialog.messagePlaceholder")}
               />
             </div>
-            <div className="flex items-center justify-between gap-3 rounded-md border border-border bg-card/40 px-2.5 py-2">
-              <span className="text-[11.5px] text-foreground/90">
-                {t("sidebar.mergeDialog.noFf")}
-              </span>
-              <Switch checked={mergeNoFf} onCheckedChange={setMergeNoFf} disabled={!!busy} />
+            <div
+              className="space-y-1 rounded-md border border-border bg-card/40 px-2.5 py-2"
+              title={t("sidebar.mergeDialog.noFfTip")}
+            >
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[11.5px] text-foreground/90">
+                  {t("sidebar.mergeDialog.noFf")}
+                </span>
+                <Switch
+                  checked={mergeNoFf}
+                  onCheckedChange={setMergeNoFf}
+                  disabled={!!busy}
+                />
+              </div>
+              <p className="text-[10px] leading-relaxed text-muted-foreground">
+                {t(
+                  mergeNoFf
+                    ? "sidebar.mergeDialog.noFfOn"
+                    : "sidebar.mergeDialog.noFfOff",
+                )}
+              </p>
             </div>
             <p className="text-[10px] leading-relaxed text-muted-foreground">
               {t("sidebar.mergeDialog.conflictHint")}
