@@ -2987,6 +2987,15 @@ mod tests {
         );
     }
 
+    /// macOS reports a temporary directory as `/var/...` while git resolves it
+    /// through the `/private/var` symlink; compare the real paths.
+    fn same_path(left: &str, right: &str) -> bool {
+        let resolve = |value: &str| {
+            std::fs::canonicalize(value).unwrap_or_else(|_| Path::new(value).to_path_buf())
+        };
+        resolve(left) == resolve(right)
+    }
+
     fn repo() -> tempfile::TempDir {
         let dir = tempfile::tempdir().unwrap();
         sh(dir.path(), &["init", "-b", "main"]);
@@ -3082,14 +3091,17 @@ mod tests {
 
         // Calling it again opens the same repository instead of nesting one.
         let again = init_repo(&path).await.unwrap();
-        assert_eq!(again.summary.root, path);
+        assert!(same_path(&again.summary.root, &path));
 
         // A folder inside another repository gets its own repository, which is
         // what an explicit "initialize here" means.
         let nested = dir.path().join("nested");
         fs::create_dir(&nested).unwrap();
         let nested_state = init_repo(nested.to_str().unwrap()).await.unwrap();
-        assert_eq!(nested_state.summary.root, nested.to_str().unwrap());
+        assert!(same_path(
+            &nested_state.summary.root,
+            nested.to_str().unwrap()
+        ));
         assert!(nested.join(".git").is_dir());
 
         let file = dir.path().join("notes.txt");

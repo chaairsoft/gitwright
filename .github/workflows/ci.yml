@@ -75,7 +75,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, macos-latest]
+        # `macos-latest` is an arm64 M1 runner that is frequently starved of
+        # capacity, leaving the job queued until the 15 minute limit. The Intel
+        # image tests the same git behaviour without that queue.
+        os: [ubuntu-22.04, macos-15-intel]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
