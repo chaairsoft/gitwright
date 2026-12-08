@@ -399,8 +399,8 @@ React (WebView)  ──invoke──▶  أوامر Rust  ──argv──▶  gi
 
 | ماذا | أين |
 |---|---|
-| الإعدادات وسجل التدقيق وبديل `0600` | Linux ‏`~/.config/dev.gitwright.desktop/`، macOS ‏`~/Library/Application Support/dev.gitwright.desktop/`، Windows ‏`%APPDATA%\dev.gitwright.desktop\` |
-| مفتاح API | keychain النظام (`dev.gitwright.desktop`) عند توفّره |
+| الإعدادات وسجل التدقيق وبديل `0600` | Linux ‏`~/.config/com.chaairsoft.gitwright/`، macOS ‏`~/Library/Application Support/com.chaairsoft.gitwright/`، Windows ‏`%APPDATA%\com.chaairsoft.gitwright\` |
+| مفتاح API | keychain النظام (`com.chaairsoft.gitwright`) عند توفّره |
 | تفضيلات الواجهة (السمة، اللغة، الخطوط، التخطيط) | `localStorage` بمفاتيح تبدأ بـ`gitwright.` |
 | المستودعات المستنسخة | حيث اخترت |
 

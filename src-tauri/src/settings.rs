@@ -82,7 +82,7 @@ fn key_path(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(config_dir(app)?.join("credentials.json"))
 }
 
-const KEYRING_SERVICE: &str = "dev.gitwright.desktop";
+const KEYRING_SERVICE: &str = "com.chaairsoft.gitwright";
 const KEYRING_USER: &str = "llm-api-key";
 
 fn keyring_entry() -> Option<keyring::Entry> {

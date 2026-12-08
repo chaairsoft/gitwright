@@ -411,8 +411,8 @@ Known weak spots (heuristic redaction, string-based error classification) are li
 
 | What | Where |
 |---|---|
-| Settings, audit log, `0600` credential fallback | Linux `~/.config/dev.gitwright.desktop/`, macOS `~/Library/Application Support/dev.gitwright.desktop/`, Windows `%APPDATA%\dev.gitwright.desktop\` |
-| API key | OS keychain (`dev.gitwright.desktop`) when available |
+| Settings, audit log, `0600` credential fallback | Linux `~/.config/com.chaairsoft.gitwright/`, macOS `~/Library/Application Support/com.chaairsoft.gitwright/`, Windows `%APPDATA%\com.chaairsoft.gitwright\` |
+| API key | OS keychain (`com.chaairsoft.gitwright`) when available |
 | UI preferences (theme, language, fonts, layout) | `localStorage`, keys prefixed `gitwright.` |
 | Cloned repositories | Wherever you chose |
 
