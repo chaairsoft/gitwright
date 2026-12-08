@@ -3360,6 +3360,12 @@ mod tests_clone {
             .await
             .unwrap();
         let root = dest.to_str().unwrap().to_string();
+        // A merge commit needs a committer identity; CI has no global config.
+        sh(Path::new(&root), &["config", "user.name", "Test"]);
+        sh(
+            Path::new(&root),
+            &["config", "user.email", "test@example.com"],
+        );
 
         // A feature branch with one commit, merged back with a merge commit.
         sh(Path::new(&root), &["switch", "-q", "-c", "feat/x"]);
