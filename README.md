@@ -122,6 +122,7 @@ fully bilingual (English/Arabic with true RTL).
 | ✅ Remotes | Add, edit URL, remove, multiple remotes |
 | ✅ Files | Browse a `.gitignore`-aware tree, create/rename/delete files and folders, edit in a CodeMirror editor (syntax highlighting, search, ⌘S) |
 | ✅ Initialize | Create a repository in any folder, then open it |
+| ✅ Live refresh | External edits, commits and checkouts refresh the app automatically |
 | ✅ Repository folder | Open the working copy in your file manager |
 | ✅ Undo | Undo the last commit via reflog, safely |
 
@@ -231,7 +232,6 @@ These are deliberate or known gaps — not marketing omissions.
 
 - Diffs are capped at **2000 rows** and **1200 characters per line**; patches at 400k chars.
 - No list virtualization, so very large repositories feel heavy.
-- No file watcher: the UI refreshes on demand, not when files change on disk.
 - No list virtualization and no remote-branch pagination: thousands of remote branches slow
   the sidebar down.
 - Merging into a protected branch is not blocked: the guard covers commits and the agent,
@@ -239,7 +239,7 @@ These are deliberate or known gaps — not marketing omissions.
 
 ### Testing and security limits
 
-- **57 Rust tests and 15 frontend tests, but no E2E yet.** End-to-end coverage is still missing.
+- **59 Rust tests and 15 frontend tests, but no E2E yet.** End-to-end coverage is still missing.
 - Secret redaction before sending context to the model is **heuristic** (markers and
   patterns). Very short or unlabelled secrets can slip through.
 - The app inherits your Git identity: it can reach anything your credentials can. There are
@@ -428,7 +428,7 @@ reset from `Settings → Appearance`.
 ## Tests and CI
 
 ```bash
-cargo test --manifest-path src-tauri/Cargo.toml     # 57 tests
+cargo test --manifest-path src-tauri/Cargo.toml     # 59 tests
 npm test                                            # 15 frontend tests
 npm run build                                       # typecheck + bundle
 npm test                                            # Vitest

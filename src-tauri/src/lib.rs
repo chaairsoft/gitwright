@@ -6,6 +6,7 @@ mod git;
 mod llm;
 mod remote;
 mod settings;
+mod watch;
 
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -55,6 +56,7 @@ async fn init_repo(app: AppHandle, path: String) -> Result<RepoState, ApiError> 
     let res = git::init_repo(&path).await.map_err(e);
     if let Ok(state) = &res {
         let _ = settings::touch_recent(&app, &state.summary.root);
+        let _ = watch::start(&app, &state.summary.root);
     }
     audit(&app, "init_repo", detail, res)
 }
@@ -64,7 +66,13 @@ async fn open_repo(app: AppHandle, path: String) -> Result<RepoState, ApiError> 
     let root = git::resolve_root(&path).await.map_err(e)?;
     let state = git::state(&root).await.map_err(e)?;
     let _ = settings::touch_recent(&app, &root);
+    let _ = watch::start(&app, &root);
     Ok(state)
+}
+
+#[tauri::command]
+async fn unwatch_repo(app: AppHandle) {
+    watch::stop(&app);
 }
 
 /// Cancellation flag for the clone that is currently running, if any.
@@ -140,6 +148,7 @@ async fn clone_repo(
 
     let result = audit(&app, "clone_repo", detail, result)?;
     let _ = settings::touch_recent(&app, &result.summary.root);
+    let _ = watch::start(&app, &result.summary.root);
     Ok(result)
 }
 
@@ -1060,6 +1069,7 @@ pub fn run() {
     tauri::Builder::default()
         .manage(CloneControl::default())
         .manage(LlmControl::default())
+        .manage(watch::RepoWatcher::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
@@ -1081,6 +1091,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             init_repo,
             open_repo,
+            unwatch_repo,
             clone_repo,
             cancel_clone,
             remote_branches,

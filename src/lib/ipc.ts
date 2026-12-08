@@ -60,6 +60,7 @@ export const api = {
   publishRepo: (repo: string, spec: PublishSpec) =>
     call<PublishResult>("publish_repo", { repo, spec }),
   refresh: (repo: string) => call<RepoState>("refresh", { repo }),
+  unwatchRepo: () => call<void>("unwatch_repo"),
   listRecent: () => call<Settings>("get_settings"),
   fileDiff: (repo: string, file: string, staged: boolean) =>
     call<DiffPayload>("file_diff", { repo, file, staged }),

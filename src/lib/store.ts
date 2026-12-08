@@ -791,6 +791,7 @@ export const useStore = create<Store>((set, get) => {
         const current = get().state?.summary.root;
         const close = current === path || settings.recentRepos.length === 0;
         set({ settings, ...(close ? closedRepo() : {}) });
+        if (close) void api.unwatchRepo();
       } catch (err) {
         toast("error", errorText(err));
       }
@@ -800,6 +801,7 @@ export const useStore = create<Store>((set, get) => {
       try {
         const settings = await api.clearRecentRepos();
         set({ settings, ...closedRepo() });
+        void api.unwatchRepo();
       } catch (err) {
         toast("error", errorText(err));
       }

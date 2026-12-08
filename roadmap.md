@@ -106,7 +106,8 @@ Every feature of Gitwright with its current status. For the user-facing overview
 | Signed auto-update from GitHub Releases | ✅ | — |
 | Full icon set (`.ico`, `.icns`, store assets), MIT license | ✅ | — |
 | Typed Rust error codes translated in the UI | ✅ | — |
-| Window state persistence, file watcher, command palette (`⌘K`) | 🚧 | S |
+| File watcher that refreshes after external edits, commits and checkouts | ✅ | — |
+| Window state persistence and command palette (`⌘K`) | 🚧 | S |
 | Open in external editor at the selected line; desktop notifications; tray icon | 🚧 | M |
 | Accessibility modes (high contrast, colour-blind, `forced-colors`), theme import/export | 🚧 | M |
 | Font size/density and a live preview in Appearance | 🚧 | S |

@@ -7,6 +7,8 @@ import {
   useState,
 } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { usePrefs } from "@/lib/prefs";
 import { cn } from "@/lib/utils";
 import { SidebarHandle, SplitHandle } from "@/components/SplitHandle";
@@ -186,6 +188,47 @@ export default function App() {
   useEffect(() => {
     if (tab === "files") setFilesOpened(true);
   }, [tab]);
+
+  // The repository can change outside the app (a terminal commit, another
+  // editor). The backend debounces the events; here we just refresh.
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    let disposed = false;
+    void listen<string>("repo-changed", (event) => {
+      const store = useStore.getState();
+      if (!store.state || event.payload !== store.state.summary.root) return;
+      if (store.busy) return;
+      void store.refresh();
+    }).then((stop) => {
+      if (disposed) stop();
+      else unlisten = stop;
+    }).catch(() => undefined);
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, []);
+
+  // Missed events while the window was in the background are caught here.
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    let disposed = false;
+    void getCurrentWindow()
+      .onFocusChanged(({ payload: focused }) => {
+        if (!focused) return;
+        const store = useStore.getState();
+        if (store.state && !store.busy) void store.refresh();
+      })
+      .then((stop) => {
+        if (disposed) stop();
+        else unlisten = stop;
+      })
+      .catch(() => undefined);
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, []);
 
   // Layout is remembered per repository.
   useEffect(() => {
