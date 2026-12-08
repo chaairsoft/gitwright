@@ -805,5 +805,13 @@
   "settings.hosts.choose": "Choose provider",
   "settings.hosts.saved": "Provider saved for this host.",
   "settings.hosts.cleared": "Provider reset to automatic detection.",
-  "settings.hosts.reset": "Reset to automatic detection"
+  "settings.hosts.reset": "Reset to automatic detection",
+  "settings.hosts.connected": "Connected ({storage})",
+  "settings.hosts.addToken": "Add token",
+  "settings.hosts.signOut": "Sign out",
+  "settings.hosts.tokenNote": "Stored in the OS keychain, or a 0600 file when no keychain is available. GitHub needs the repo scope; GitLab needs api.",
+  "settings.hosts.createToken": "Create token",
+  "settings.hosts.tokenSaved": "Token saved.",
+  "settings.hosts.tokenCleared": "Token removed.",
+  "settings.hosts.soon": "Provider support comes later."
 }

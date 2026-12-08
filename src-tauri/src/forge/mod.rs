@@ -6,6 +6,7 @@ pub mod error;
 pub mod host;
 pub mod model;
 pub mod registry;
+pub mod tokens;
 
 use crate::git;
 
@@ -40,6 +41,8 @@ pub async fn remote_hosts(
                         kind,
                         transport: found.transport,
                         overridden: saved.is_some(),
+                        has_token: false,
+                        token_storage: "none".into(),
                         web_base: Some(profile.web_base),
                         api_base: profile.api_base,
                     }
@@ -52,6 +55,8 @@ pub async fn remote_hosts(
                     kind: ForgeKind::Unknown,
                     transport: Transport::Other,
                     overridden: false,
+                    has_token: false,
+                    token_storage: "none".into(),
                     web_base: None,
                     api_base: None,
                 },

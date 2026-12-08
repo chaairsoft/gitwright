@@ -304,6 +304,9 @@ export interface RemoteHost {
   transport: ForgeTransport;
   /** True when the kind comes from a saved override. */
   overridden: boolean;
+  hasToken: boolean;
+  /** "keychain" | "file" | "none" */
+  tokenStorage: string;
   webBase: string | null;
   apiBase: string | null;
 }

@@ -993,7 +993,31 @@ async fn test_llm(base_url: String, model: String, api_key: String) -> Result<St
 #[tauri::command]
 async fn forge_hosts(app: AppHandle, repo: String) -> Result<Vec<forge::RemoteHost>, ApiError> {
     let overrides = forge::registry::overrides(&app);
-    forge::remote_hosts(&repo, &overrides).await.map_err(e)
+    let mut hosts = forge::remote_hosts(&repo, &overrides).await.map_err(e)?;
+    for host in &mut hosts {
+        if let Some(name) = host.host.as_deref() {
+            let status = forge::tokens::status(&app, name);
+            host.has_token = status.has_token;
+            host.token_storage = status.storage;
+        }
+    }
+    Ok(hosts)
+}
+
+/// Stores a forge token for one host. The token is never returned.
+#[tauri::command]
+fn set_forge_token(
+    app: AppHandle,
+    host: String,
+    token: String,
+) -> Result<forge::tokens::TokenStatus, ApiError> {
+    forge::tokens::set(&app, &host, &token).map_err(e)
+}
+
+/// Removes the token for one host.
+#[tauri::command]
+fn clear_forge_token(app: AppHandle, host: String) -> Result<forge::tokens::TokenStatus, ApiError> {
+    forge::tokens::clear(&app, &host).map_err(e)
 }
 
 /// Classifies one host by hand: GitHub Enterprise, self-hosted GitLab or Gitea.
@@ -1294,6 +1318,8 @@ pub fn run() {
             forge_hosts,
             set_forge_host,
             clear_forge_host,
+            set_forge_token,
+            clear_forge_token,
             git_identity,
             set_git_identity,
             git_auth_info,

@@ -191,6 +191,9 @@ export const api = {
   setForgeHost: (host: string, kind: ForgeKind) =>
     call<void>("set_forge_host", { host, kind }),
   clearForgeHost: (host: string) => call<void>("clear_forge_host", { host }),
+  setForgeToken: (host: string, token: string) =>
+    call<void>("set_forge_token", { host, token }),
+  clearForgeToken: (host: string) => call<void>("clear_forge_token", { host }),
   gitIdentity: (repo: string | null) =>
     call<GitIdentity>("git_identity", { repo }),
   setGitIdentity: (

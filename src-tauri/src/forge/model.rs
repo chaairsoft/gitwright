@@ -124,6 +124,10 @@ pub struct RemoteHost {
     pub transport: Transport,
     /// True when the kind comes from a saved override rather than detection.
     pub overridden: bool,
+    /// Whether a forge token is stored for this host.
+    pub has_token: bool,
+    /// "keychain" | "file" | "none"
+    pub token_storage: String,
     pub web_base: Option<String>,
     pub api_base: Option<String>,
 }
