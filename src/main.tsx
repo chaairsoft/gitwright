@@ -9,15 +9,30 @@ import "@fontsource-variable/jetbrains-mono";
 import "@fontsource-variable/fira-code";
 
 import ReactDOM from "react-dom/client";
+import { DirectionProvider } from "@radix-ui/react-direction";
 import App from "./App";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { initPrefs } from "@/lib/prefs";
+import { initPrefs, usePrefs } from "@/lib/prefs";
 import "./index.css";
 
 initPrefs();
 
+/**
+ * Radix primitives (Tabs, DropdownMenu, Tooltip…) default to `ltr` unless a
+ * DirectionProvider tells them otherwise. Without it only the text flipped,
+ * while tab bars and the settings navigation stayed left-to-right.
+ */
+function Root() {
+  const lang = usePrefs((state) => state.lang);
+  return (
+    <DirectionProvider dir={lang === "ar" ? "rtl" : "ltr"}>
+      <TooltipProvider delayDuration={300}>
+        <App />
+      </TooltipProvider>
+    </DirectionProvider>
+  );
+}
+
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
-  <TooltipProvider delayDuration={300}>
-    <App />
-  </TooltipProvider>,
+  <Root />,
 );
