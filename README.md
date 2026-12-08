@@ -239,7 +239,7 @@ These are deliberate or known gaps — not marketing omissions.
 
 ### Testing and security limits
 
-- **59 Rust tests and 15 frontend tests, but no E2E yet.** End-to-end coverage is still missing.
+- **61 Rust tests and 15 frontend tests, but no E2E yet.** End-to-end coverage is still missing.
 - Secret redaction before sending context to the model is **heuristic** (markers and
   patterns). Very short or unlabelled secrets can slip through.
 - The app inherits your Git identity: it can reach anything your credentials can. There are
@@ -436,7 +436,7 @@ reset from `Settings → Appearance`.
 ## Tests and CI
 
 ```bash
-cargo test --manifest-path src-tauri/Cargo.toml     # 59 tests
+cargo test --manifest-path src-tauri/Cargo.toml     # 61 tests
 npm test                                            # 15 frontend tests
 npm run build                                       # typecheck + bundle
 npm test                                            # Vitest
