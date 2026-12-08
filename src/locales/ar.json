@@ -719,5 +719,20 @@
   "error.branchNotMerged": "هذا الفرع فيه commits غير مدموجة. احذفه بالقوة فقط إذا كنت متأكدًا.",
   "sidebar.forceDelete.title": "الفرع غير مدموج بالكامل",
   "sidebar.forceDelete.body": "‏{name} فيه commits غير مدموجة في مكان آخر. الحذف يزيل اسم الفرع؛ وتبقى الـcommits قابلة للاسترجاع من reflog لفترة.",
-  "sidebar.forceDelete.confirm": "حذف بالقوة"
+  "sidebar.forceDelete.confirm": "حذف بالقوة",
+  "update.title": "يتوفر تحديث",
+  "update.body": "الإصدار {version} جاهز. سيُنزَّل، ويُتحقّق من توقيعه، ثم يُعاد تشغيل التطبيق.",
+  "update.date": "نُشر {date}",
+  "update.progress": "{received} من {total} · {percent}%",
+  "update.installing": "جارٍ التثبيت… سيُعاد تشغيل التطبيق.",
+  "update.later": "لاحقًا",
+  "update.background": "المتابعة في الخلفية",
+  "update.install": "تنزيل وتثبيت",
+  "update.pill": "تحديث {version}",
+  "update.pillProgress": "جارٍ التحديث {percent}%",
+  "settings.update.auto": "التحقق من التحديثات تلقائيًا",
+  "settings.update.autoHint": "مرة يوميًا وبهدوء. الإصدارات الموقّعة فقط.",
+  "settings.update.lastCheck": "آخر تحقق {when}",
+  "settings.update.neverChecked": "لم يُجرَ تحقق على هذا الجهاز بعد.",
+  "settings.update.dev": "فحص التحديثات معطّل في نسخ التطوير."
 }

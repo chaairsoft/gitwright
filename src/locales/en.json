@@ -719,5 +719,20 @@
   "error.branchNotMerged": "This branch has commits that are not merged. Force delete it only if you are sure.",
   "sidebar.forceDelete.title": "Branch not fully merged",
   "sidebar.forceDelete.body": "{name} has commits that are not merged anywhere else. Deleting it removes the branch name; the commits stay recoverable from the reflog for a while.",
-  "sidebar.forceDelete.confirm": "Force delete"
+  "sidebar.forceDelete.confirm": "Force delete",
+  "update.title": "Update available",
+  "update.body": "Version {version} is ready. It downloads, verifies the signature and restarts the app.",
+  "update.date": "Published {date}",
+  "update.progress": "{received} of {total} · {percent}%",
+  "update.installing": "Installing… the app will restart.",
+  "update.later": "Later",
+  "update.background": "Continue in background",
+  "update.install": "Download and install",
+  "update.pill": "Update {version}",
+  "update.pillProgress": "Updating {percent}%",
+  "settings.update.auto": "Check for updates automatically",
+  "settings.update.autoHint": "Once a day, quietly. Signed releases only.",
+  "settings.update.lastCheck": "Last checked {when}",
+  "settings.update.neverChecked": "Never checked on this device.",
+  "settings.update.dev": "Update checks are disabled in development builds."
 }

@@ -3,6 +3,7 @@ import {
   ArrowDown,
   ArrowUp,
   CloudDownload,
+  Download,
   ExternalLink,
   FolderOpen,
   GitBranch,
@@ -17,6 +18,7 @@ import {
 } from "lucide-react";
 import { openPath, openUrl } from "@tauri-apps/plugin-opener";
 import { useStore } from "@/lib/store";
+import { useUpdater } from "@/lib/updater";
 import { useI18n } from "@/lib/i18n";
 import { usePrefs } from "@/lib/prefs";
 import { repoWebUrl } from "@/lib/utils";
@@ -37,6 +39,10 @@ function HeaderBase() {
   const toast = useStore((s) => s.toast);
   const { t } = useI18n();
   const [publishOpen, setPublishOpen] = useState(false);
+  const updatePhase = useUpdater((s) => s.phase);
+  const updateVersion = useUpdater((s) => s.version);
+  const updateProgress = useUpdater((s) => s.progress);
+  const openUpdate = useUpdater((s) => s.openDialog);
   const cancelable =
     busy === t("busy.fetching") ||
     busy === t("busy.pulling") ||
@@ -158,6 +164,27 @@ function HeaderBase() {
               <ExternalLink className="size-3.5" />
             </Button>
           </Tip>
+        ) : null}
+        {updatePhase === "available" ? (
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-1.5"
+            onClick={openUpdate}
+          >
+            <Download className="size-3.5" />
+            {t("update.pill", { version: updateVersion ?? "" })}
+          </Button>
+        ) : updatePhase === "downloading" ? (
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-1.5"
+            onClick={openUpdate}
+          >
+            <Loader2 className="size-3.5 animate-spin" />
+            {t("update.pillProgress", { percent: updateProgress })}
+          </Button>
         ) : null}
         <Tip label={t("header.themeToggle")}>
           <Button

@@ -41,6 +41,8 @@ import { CommitComposer } from "@/components/CommitComposer";
 import { HistoryPanel } from "@/components/HistoryPanel";
 import { AgentPanel } from "@/components/AgentPanel";
 import { ConflictModal } from "@/components/ConflictModal";
+import { UpdateDialog } from "@/components/UpdateDialog";
+import { useUpdater } from "@/lib/updater";
 
 /** CodeMirror and its grammars load on the first visit to the Files tab. */
 const FilesPanel = lazy(() =>
@@ -81,6 +83,7 @@ export default function App() {
   const initPrompt = useStore((s) => s.initPrompt);
   const initRepo = useStore((s) => s.initRepo);
   const dismissInit = useStore((s) => s.dismissInit);
+  const initUpdater = useUpdater((s) => s.init);
   const pushRejected = useStore((s) => s.pushRejected);
   const dismissPushRejected = useStore((s) => s.dismissPushRejected);
   const integrateAndPush = useStore((s) => s.integrateAndPush);
@@ -191,6 +194,10 @@ export default function App() {
   useEffect(() => {
     if (tab === "files") setFilesOpened(true);
   }, [tab]);
+
+  useEffect(() => {
+    initUpdater();
+  }, [initUpdater]);
 
   // The repository can change outside the app (a terminal commit, another
   // editor). The backend debounces the events; here we just refresh.
@@ -455,6 +462,7 @@ export default function App() {
       />
       <Toasts />
       <ConflictModal />
+      <UpdateDialog />
       <Onboarding open={setupOpen} startStep={setupStep} onFinish={finishSetup} />
 
       <Dialog open={protectedPrompt} onOpenChange={(v) => !v && dismissProtected()}>

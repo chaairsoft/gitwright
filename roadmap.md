@@ -104,7 +104,7 @@ Every feature of Gitwright with its current status. For the user-facing overview
 | Keychain storage with `0600` fallback, Git status panel with a live `ls-remote` test | ✅ | — |
 | Per-repository write mutex; fetch, pull, push and the model call can be stopped | ✅ | — |
 | About tab with diagnostics, UI preferences reset | ✅ | — |
-| Signed auto-update from GitHub Releases | ✅ | — |
+| Signed auto-update: daily check, release notes, progress and restart | ✅ | — |
 | Full icon set (`.ico`, `.icns`, store assets), MIT license | ✅ | — |
 | Typed Rust error codes translated in the UI | ✅ | — |
 | File watcher that refreshes after external edits, commits and checkouts | ✅ | — |
@@ -124,6 +124,7 @@ Every feature of Gitwright with its current status. For the user-facing overview
 |---|---|---|
 | Frontend tests (Vitest) for translations, error mapping and preferences | ✅ | — |
 | CI: `cargo fmt --check`, `clippy -D warnings`, tests on Linux and macOS, Windows compile check, `tsc` + Vite build | ✅ | — |
+| Automatic update checks with release notes, progress and restart | ✅ | — |
 | E2E tests via `tauri-driver` | 🚧 | M |
 | Log levels and an exportable diagnostics bundle | 🚧 | S |
 | Stronger secret redaction (entropy detection, file denylist) | 🚧 | M |

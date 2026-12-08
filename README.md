@@ -330,12 +330,14 @@ The release workflow produces `latest.json` alongside the bundles; the app reads
 
 ## Auto-update
 
-`Settings → footer → Check for updates` calls the Tauri updater, shows the new version,
-downloads with a progress bar and restarts the app.
+The app checks GitHub Releases for a signed `latest.json` once a day (Settings → About can
+switch it off) and offers the update in a dialog: release notes, a signed download with
+progress, and a restart once it is installed. A small **Update x.y.z** button appears in the
+header while an update waits, and **Settings → About → Check now** runs the same check.
 
-- The manifest and every artifact are signed with minisign; the app verifies the signature
-  against the embedded public key before installing.
-- Nothing is downloaded or checked automatically at launch. The check is always explicit.
+- The manifest and every artifact are signed with minisign; the signature is verified
+  against the embedded public key before anything is installed.
+- Development builds skip checks; the updater only runs in a real bundle.
 - If the repository moves, update `plugins.updater.endpoints` in `tauri.conf.json`.
 
 ---
