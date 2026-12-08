@@ -6,7 +6,7 @@ const Dropdown = DropdownPrimitive.Root;
 const DropdownTrigger = DropdownPrimitive.Trigger;
 
 const DropdownContent = React.forwardRef<
-  React.ElementRef<typeof DropdownPrimitive.Content>,
+  React.ComponentRef<typeof DropdownPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DropdownPrimitive.Content>
 >(({ className, sideOffset = 6, ...props }, ref) => (
   <DropdownPrimitive.Portal>
@@ -24,7 +24,7 @@ const DropdownContent = React.forwardRef<
 DropdownContent.displayName = "DropdownContent";
 
 const DropdownItem = React.forwardRef<
-  React.ElementRef<typeof DropdownPrimitive.Item>,
+  React.ComponentRef<typeof DropdownPrimitive.Item>,
   React.ComponentPropsWithoutRef<typeof DropdownPrimitive.Item>
 >(({ className, ...props }, ref) => (
   <DropdownPrimitive.Item
