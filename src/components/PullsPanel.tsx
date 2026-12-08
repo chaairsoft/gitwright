@@ -251,7 +251,13 @@ function MergeDialog({
               if (auto) {
                 if (!state) return;
                 try {
-                  await api.setAutoMerge(state.summary.root, pr.number, strategy, true);
+                  await api.setAutoMerge(
+                    state.summary.root,
+                    pr.number,
+                    strategy,
+                    true,
+                    deleteBranch,
+                  );
                   toast("success", t("toast.autoMerge", { number: pr.number }));
                   onChanged();
                   onClose();

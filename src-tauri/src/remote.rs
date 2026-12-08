@@ -874,7 +874,12 @@ pub async fn edit_pr(
     Ok(())
 }
 
-pub fn pr_auto_merge_args(number: u64, strategy: MergeStrategy, enabled: bool) -> Vec<String> {
+pub fn pr_auto_merge_args(
+    number: u64,
+    strategy: MergeStrategy,
+    enabled: bool,
+    delete_branch: bool,
+) -> Vec<String> {
     let mut args = vec!["pr".to_string(), "merge".to_string(), number.to_string()];
     if enabled {
         args.push("--auto".to_string());
@@ -882,6 +887,9 @@ pub fn pr_auto_merge_args(number: u64, strategy: MergeStrategy, enabled: bool) -
             MergeStrategy::Squash => args.push("--squash".to_string()),
             MergeStrategy::Merge => args.push("--merge".to_string()),
             MergeStrategy::Rebase => args.push("--rebase".to_string()),
+        }
+        if delete_branch {
+            args.push("--delete-branch".to_string());
         }
     } else {
         args.push("--disable-auto".to_string());
@@ -894,11 +902,16 @@ pub async fn set_auto_merge(
     number: u64,
     strategy: MergeStrategy,
     enabled: bool,
+    delete_branch: bool,
 ) -> Result<(), String> {
     if number == 0 {
         return Err("invalid pull request number".into());
     }
-    run_gh(repo, &pr_auto_merge_args(number, strategy, enabled)).await?;
+    run_gh(
+        repo,
+        &pr_auto_merge_args(number, strategy, enabled, delete_branch),
+    )
+    .await?;
     Ok(())
 }
 
@@ -1075,11 +1088,16 @@ mod tests {
 
     #[test]
     fn auto_merge_args_switch_mode() {
-        let on = pr_auto_merge_args(5, MergeStrategy::Squash, true);
+        let on = pr_auto_merge_args(5, MergeStrategy::Squash, true, true);
         assert!(on.contains(&"--auto".to_string()));
-        let off = pr_auto_merge_args(5, MergeStrategy::Squash, false);
+        assert!(on.contains(&"--squash".to_string()));
+        assert!(on.contains(&"--delete-branch".to_string()));
+        let keep = pr_auto_merge_args(5, MergeStrategy::Squash, true, false);
+        assert!(!keep.contains(&"--delete-branch".to_string()));
+        let off = pr_auto_merge_args(5, MergeStrategy::Squash, false, true);
         assert!(off.contains(&"--disable-auto".to_string()));
         assert!(!off.contains(&"--auto".to_string()));
+        assert!(!off.contains(&"--delete-branch".to_string()));
     }
 
     #[test]

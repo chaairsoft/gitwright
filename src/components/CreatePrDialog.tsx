@@ -39,13 +39,17 @@ export function CreatePrDialog({
   useEffect(() => {
     if (!open || !state) return;
     const names = state.branches.map((b) => b.name);
-    const fallbackBase = names.includes("main")
+    let fallbackBase = names.includes("main")
       ? "main"
       : names.includes("master")
         ? "master"
-        : (state.summary.upstream?.split("/").slice(1).join("/") ?? "main");
-    setHead(state.summary.branch);
+        : (state.summary.upstream?.split("/").slice(1).join("/") ?? "");
+    if (!names.includes(fallbackBase)) fallbackBase = names[0] ?? "";
     setBase(fallbackBase);
+    // On the base branch there is nothing to merge: let the user pick a head.
+    setHead(
+      state.summary.branch !== fallbackBase ? state.summary.branch : "",
+    );
     setTitle(state.commits[0]?.summary ?? "");
     setBody("");
     setDraft(false);
@@ -68,7 +72,8 @@ export function CreatePrDialog({
     else setError(t("pr.failed"));
   };
 
-  const needsPush = state ? !state.summary.upstream : false;
+  const headBranch = state?.branches.find((branch) => branch.name === head);
+  const needsPush = !!headBranch && !headBranch.upstream;
 
   const generate = async () => {
     if (!state || !base || !head) return;
@@ -105,28 +110,46 @@ export function CreatePrDialog({
 
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-2">
-            <Field label={t("pr.base")}>
-              <Input
+            <Field label={t("pr.base")} hint={t("pr.baseHint")}>
+              <select
                 value={base}
-                onChange={(e) => setBase(e.target.value)}
-                list="pr-branches"
-                className="font-mono text-[12px]"
-                spellCheck={false}
-              />
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setBase(next);
+                  if (head === next) setHead("");
+                }}
+                className="h-8 w-full rounded-md border border-input bg-background/60 px-2 font-mono text-[12px] text-foreground focus:border-ring focus:outline-none"
+              >
+                {state?.branches.map((branch) => (
+                  <option key={branch.name} value={branch.name}>
+                    {branch.name}
+                  </option>
+                ))}
+              </select>
             </Field>
-            <Field label={t("pr.head")}>
-              <Input
+            <Field label={t("pr.head")} hint={t("pr.headHint")}>
+              <select
                 value={head}
                 onChange={(e) => setHead(e.target.value)}
-                list="pr-branches"
-                className="font-mono text-[12px]"
-                spellCheck={false}
-              />
+                className="h-8 w-full rounded-md border border-input bg-background/60 px-2 font-mono text-[12px] text-foreground focus:border-ring focus:outline-none"
+              >
+                <option value="">{t("pr.pickBranch")}</option>
+                {state?.branches
+                  .filter((branch) => branch.name !== base)
+                  .map((branch) => (
+                    <option key={branch.name} value={branch.name}>
+                      {branch.name}
+                    </option>
+                  ))}
+              </select>
             </Field>
           </div>
-          <datalist id="pr-branches">
-            {state?.branches.map((b) => <option key={b.name} value={b.name} />)}
-          </datalist>
+
+          {!head && state?.summary.branch === base ? (
+            <p className="rounded-md border border-border bg-muted/40 px-2 py-1.5 text-[10.5px] leading-relaxed text-muted-foreground">
+              {t("pr.onBaseHint", { branch: base })}
+            </p>
+          ) : null}
 
           {head === base ? (
             <p className="text-[11px] text-destructive">

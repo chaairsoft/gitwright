@@ -186,7 +186,8 @@ export const api = {
     number: number,
     strategy: MergeStrategy,
     enabled: boolean,
-  ) => call<void>("set_auto_merge", { repo, number, strategy, enabled }),
+    deleteBranch: boolean,
+  ) => call<void>("set_auto_merge", { repo, number, strategy, enabled, deleteBranch }),
   reflog: (repo: string, limit = 60) =>
     call<ReflogEntry[]>("reflog", { repo, limit }),
   undoLastCommit: (repo: string, confirm: boolean) =>

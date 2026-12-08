@@ -756,11 +756,13 @@ async fn set_auto_merge(
     number: u64,
     strategy: MergeStrategy,
     enabled: bool,
+    delete_branch: bool,
 ) -> Result<(), ApiError> {
     let detail = serde_json::json!({
-        "repo": &repo, "number": number, "strategy": format!("{strategy:?}"), "enabled": enabled
+        "repo": &repo, "number": number, "strategy": format!("{strategy:?}"),
+        "enabled": enabled, "deleteBranch": delete_branch
     });
-    let res = remote::set_auto_merge(&repo, number, strategy, enabled)
+    let res = remote::set_auto_merge(&repo, number, strategy, enabled, delete_branch)
         .await
         .map_err(e);
     audit(&app, "set_auto_merge", detail, res)
