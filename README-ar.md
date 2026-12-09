@@ -59,7 +59,7 @@
   <img src="docs/screenshots/about.png" alt="تبويب حول: الإصدار والكاتب والروابط والتشخيص والتحديثات" width="920" />
 </p>
 
-<p align="center"><sub>اللقطات من مستودع تجريبي خيالي باسم <code>acme-dashboard</code>، والواجهة معروضة بالإنجليزية والعربية.</sub></p>
+<p align="center"><sub>اللقطات من مستودع تجريبي باسم <code>testrepo</code>، والواجهة معروضة بالإنجليزية والعربية.</sub></p>
 
 ### الوضع الفاتح
 
