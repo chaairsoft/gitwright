@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 — 2026-12-09
 
 - Release builds strip the binary (`strip = true`), so Linux packages are smaller.
 - Show whether the GitHub repository is public, private or internal in the header.
