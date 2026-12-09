@@ -23,6 +23,9 @@ Every feature of Gitwright with its current status. For the user-facing overview
 | Append-only audit log for every write operation | ✅ | — |
 | Optional "run approved checks after the plan" step | 🚧 | M |
 | Prompt templates per task, and an in-app `.gitwright/rules.md` editor | 🚧 | S |
+| GitHub context in Plan and Explain: permissions, branch protection and CI checks | 🚧 | M |
+| Optional toggle and short-lived cache for the GitHub context | 🚧 | S |
+| Explain a failed check from its output and annotations | 🚧 | M |
 
 ## Git
 
@@ -72,6 +75,9 @@ Every feature of Gitwright with its current status. For the user-facing overview
 | Releases, with AI-drafted notes | ✅ | — |
 | Release asset upload with progress and cancel | 🚧 | M |
 | Branch protection and rulesets | 🚧 | M |
+| Repository permissions (admin, maintain, push, triage, pull) | 🚧 | S |
+| Branch protection summary from rulesets and classic protection | 🚧 | M |
+| Check-run output, annotations and failed-step detail | 🚧 | M |
 | Publish a repository (owner, name, description, public/private) | ✅ | — |
 | Repository visibility badge (public, private, internal) in the header | ✅ | — |
 | Resolve PR conflicts locally from the merge dialog | ✅ | — |
@@ -82,12 +88,30 @@ Every feature of Gitwright with its current status. For the user-facing overview
 | List pagination up to 1000 items (3000 pull request files) | ✅ | — |
 | PR diffs, inline comments, threads and resolve | 🚧 | L |
 | Re-run CI checks and show the full logs | 🚧 | S |
+| Clear 403/404 handling when the token lacks actions or admin access | 🚧 | S |
 | File tree with a read-only viewer wired to blame and history | 🚧 | M |
 | Fork-aware PR creation and checkout | 💤 | M |
 | GitHub Enterprise and SSO-aware error handling | 💤 | M |
 | GitLab merge requests, approvals and pipelines | 💤 | L |
 | GitHub REST/GraphQL without `gh` (reviews, drafts, auto-merge, releases) | ✅ | — |
 | Bitbucket, Gitea and Azure DevOps providers | 💤 | L |
+
+## GitHub Actions and workflows
+
+| Feature | Status | Effort |
+|---|---|---|
+| List workflow runs with branch, status and actor filters | 🚧 | M |
+| Jobs and steps with conclusions and durations | 🚧 | M |
+| Failed annotations and check output inside the run view | 🚧 | S |
+| Open a run or its logs on GitHub | 🚧 | S |
+| Re-run failed jobs or the whole run | 🚧 | S |
+| Cancel an in-progress run | 🚧 | S |
+| Agent context: summarise failing jobs and annotations | 🚧 | M |
+| Workflow dispatch with typed inputs and explicit confirmation | 💤 | M |
+| Enable or disable a workflow | 💤 | S |
+| Download run artifacts | 💤 | M |
+| In-app log viewer with redaction and size limits | 💤 | L |
+| Create or edit workflow files with a reviewable diff | 💤 | M |
 
 ## Diffs and inspection
 
