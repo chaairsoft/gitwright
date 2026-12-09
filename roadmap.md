@@ -162,8 +162,7 @@ Every feature of Gitwright with its current status. For the user-facing overview
 |---|---|---|
 | Frontend tests (Vitest) for translations, error mapping and preferences | ✅ | — |
 | Agent tests that execute a real plan and honour the protected-branch guard | ✅ | — |
-| `TESTING.md` release checklist | ✅ | — |
-| CI: `cargo fmt --check`, `clippy -D warnings`, tests on Linux and macOS, Windows compile check, `tsc` + Vite build | ✅ | — |
+| CI: frontend build, Vitest, `cargo fmt --check` and `cargo test` on Ubuntu; clippy on demand | ✅ | — |
 | Automatic update checks with release notes, progress and restart | ✅ | — |
 | E2E tests via `tauri-driver` | 🚧 | M |
 | Log levels and an exportable diagnostics bundle | 🚧 | S |

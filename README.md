@@ -250,8 +250,7 @@ These are deliberate or known gaps — not marketing omissions.
 
 ### Testing and security limits
 
-- **95 Rust tests and 26 frontend tests, but no E2E yet.** End-to-end coverage is still missing; the
-  manual release checklist is in [TESTING.md](TESTING.md).
+- **95 Rust tests and 26 frontend tests, but no E2E yet.** End-to-end coverage is still missing.
 - Secret redaction before sending context to the model is **heuristic** (markers and
   patterns). Very short or unlabelled secrets can slip through.
 - The app inherits your Git identity: it can reach anything your credentials can. There are
