@@ -8,7 +8,6 @@ Every feature of Gitwright with its current status. For the user-facing overview
 - ✅ **Available now** — shipped and covered by tests where it matters
 - 🚧 **Coming next** — designed and planned, not started or in progress
 - 💤 **Later** — wanted, but after the next list
-- 🚫 **Out of scope** — deliberately not built
 
 **Effort** for pending work: S (days), M (1–2 weeks), L (a month), XL (a project).
 
@@ -63,7 +62,6 @@ Every feature of Gitwright with its current status. For the user-facing overview
 | CodeMirror editor: highlighting, search, ⌘S, 2 MB/binary read-only limits | ✅ | — |
 | Open the repository or a file in the default app | ✅ | — |
 | Line-level three-way conflict editor with a base pane | 💤 | L |
-| A full IDE (language servers, diagnostics, multi-file tabs) | 🚫 | — |
 
 ## GitHub and review
 
@@ -173,15 +171,3 @@ Every feature of Gitwright with its current status. For the user-facing overview
 | Publish v0.1.0 and make the repository public so the updater can serve it | 🚧 | S |
 | Code signing and notarization (Authenticode, Apple) | 💤 | M |
 | Sandboxed packaging (Flatpak/Snap) that still reaches git config, the SSH agent and the keychain | 💤 | L |
-
-## Out of scope
-
-- Force-push from the UI; use the terminal when you need it.
-- Managing LFS or submodules (status display is planned, management is not).
-- A complete in-app code review experience; GitHub does that better.
-- Splash screens, a theme marketplace or a plugin system.
-- Loading fonts from the internet (breaks CSP and offline use).
-- A full code editor; "open in your editor" is the intended path for real work.
-
-Every item above must keep the security invariants: argv only, a closed action schema, explicit
-approval, and an audit line for each write.
