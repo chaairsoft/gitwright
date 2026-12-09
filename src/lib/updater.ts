@@ -9,6 +9,7 @@ import {
 import { api } from "./ipc";
 import type { UpdateProgress } from "./types";
 import { tr } from "./i18n";
+import { releaseNotesForApp } from "./release-notes";
 import { useStore } from "./store";
 
 /**
@@ -198,7 +199,7 @@ export const useUpdater = create<UpdaterState>((set, get) => ({
       set({
         phase: result.cached ? "ready" : "available",
         version: result.version,
-        notes: result.notes || null,
+        notes: releaseNotesForApp(result.notes || null),
         date: result.date,
         size: result.size,
         cached: result.cached,

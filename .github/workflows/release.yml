@@ -128,6 +128,10 @@ jobs:
           fi
 
           {
+            echo "## What's new"
+            echo
+            awk -v ver="$version" 'index($0, "## " ver) == 1 { found=1; next } found && /^## / { exit } found { print }' CHANGELOG.md
+            echo
             echo "## Download"
             echo
             echo "| System | File |"
@@ -141,10 +145,6 @@ jobs:
             echo "| macOS, Intel | [Gitwright_${version}_x64.dmg](${base}/Gitwright_${version}_x64.dmg) |"
             echo
             echo "Files ending in \`.sig\`, \`.app.tar.gz\`, and \`latest.json\` belong to the automatic updater; they are not installers."
-            echo
-            echo "## What's new"
-            echo
-            awk -v ver="$version" 'index($0, "## " ver) == 1 { found=1; next } found && /^## / { exit } found { print }' CHANGELOG.md
           } > "$notes"
 
           {

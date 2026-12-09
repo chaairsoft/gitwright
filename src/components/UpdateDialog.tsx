@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Download, Loader2, Rocket } from "lucide-react";
 import { useUpdater, formatBytes, formatDuration } from "@/lib/updater";
 import { useI18n } from "@/lib/i18n";
@@ -10,6 +11,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+
+const MarkdownMessage = lazy(() =>
+  import("@/components/MarkdownMessage").then((module) => ({
+    default: module.MarkdownMessage,
+  })),
+);
 
 export function UpdateDialog() {
   const phase = useUpdater((s) => s.phase);
@@ -58,8 +65,12 @@ export function UpdateDialog() {
         </div>
 
         {notes ? (
-          <div className="max-h-48 overflow-y-auto whitespace-pre-wrap break-words rounded-md border border-border bg-background/50 px-2.5 py-2 text-[11px] leading-relaxed text-foreground/85">
-            {notes}
+          <div className="max-h-48 overflow-y-auto rounded-md border border-border bg-background/50 px-2.5 py-2 text-[11px] leading-relaxed text-foreground/85">
+            <Suspense
+              fallback={<div className="whitespace-pre-wrap break-words">{notes}</div>}
+            >
+              <MarkdownMessage text={notes} className="text-[11px]" />
+            </Suspense>
           </div>
         ) : null}
 
