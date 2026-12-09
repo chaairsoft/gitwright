@@ -49,17 +49,6 @@ pub struct SshAgent {
     pub reachable: bool,
 }
 
-#[derive(Serialize, Clone, Debug, Default)]
-#[serde(rename_all = "camelCase")]
-pub struct GhAuth {
-    pub installed: bool,
-    pub authenticated: bool,
-    pub account: Option<String>,
-    pub scopes: Vec<String>,
-    /// "https" | "ssh" | other value reported by gh.
-    pub protocol: Option<String>,
-}
-
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct GitAuthInfo {
@@ -67,14 +56,13 @@ pub struct GitAuthInfo {
     pub helpers: Vec<HelperInfo>,
     /// Effective masked helper for `https://github.com`.
     pub github_helper: Option<String>,
+    /// Kind of that helper: "gh", "libsecret", "manager"…
+    pub github_helper_kind: Option<String>,
     /// An HTTPS helper is configured, so private HTTPS clones can succeed.
     pub https_ready: bool,
     /// `~/.git-credentials` exists (contents are never read).
     pub credential_file: bool,
-    /// `GIT_ASKPASS`/`SSH_ASKPASS` is set; the app disables prompts regardless.
-    pub askpass: bool,
     pub ssh: SshAgent,
-    pub gh: GhAuth,
     /// "https" | "ssh" | "none" — the path git will most likely take.
     pub recommended: String,
 }
@@ -99,7 +87,6 @@ async fn run(program: &str, args: &[&str], limit: Duration) -> Result<Out, Strin
     let mut cmd = Command::new(program);
     cmd.args(args)
         .env("GIT_TERMINAL_PROMPT", "0")
-        .env("GH_PROMPT_DISABLED", "1")
         .env("NO_COLOR", "1")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -265,49 +252,6 @@ async fn ssh_agent() -> SshAgent {
     agent
 }
 
-fn gh_output_after<'a>(text: &'a str, marker: &str) -> Option<&'a str> {
-    text.lines()
-        .find(|line| line.contains(marker))
-        .and_then(|line| line.split_once(':'))
-        .map(|(_, rest)| rest.trim())
-}
-
-async fn gh_auth() -> GhAuth {
-    let mut gh = GhAuth::default();
-    if run("gh", &["--version"], PROBE_TIMEOUT).await.is_err() {
-        return gh;
-    }
-    gh.installed = true;
-
-    let Ok(out) = run("gh", &["auth", "status"], PROBE_TIMEOUT).await else {
-        return gh;
-    };
-    // gh writes the report to stderr and exits non-zero when logged out.
-    let text = if out.stderr.trim().is_empty() {
-        out.stdout.clone()
-    } else {
-        out.stderr.clone()
-    };
-    gh.authenticated = out.code == 0;
-
-    gh.account = text
-        .split(" account ")
-        .nth(1)
-        .and_then(|rest| rest.split_whitespace().next())
-        .map(|s| s.trim_matches(|c: char| c == '(' || c == ')').to_string());
-
-    gh.protocol = gh_output_after(&text, "Git operations protocol").map(|s| s.to_string());
-
-    if let Some(scopes) = gh_output_after(&text, "Token scopes") {
-        gh.scopes = scopes
-            .split(',')
-            .map(|s| s.trim().trim_matches('\'').to_string())
-            .filter(|s| !s.is_empty())
-            .collect();
-    }
-    gh
-}
-
 pub async fn info() -> GitAuthInfo {
     let git_version = run("git", &["--version"], PROBE_TIMEOUT)
         .await
@@ -317,18 +261,15 @@ pub async fn info() -> GitAuthInfo {
 
     let helpers = read_helpers().await;
     let github_helper = github_helper().await;
+    let github_helper_kind = github_helper
+        .as_deref()
+        .map(helper_kind)
+        .map(str::to_string);
     let ssh = ssh_agent().await;
-    let gh = gh_auth().await;
 
     let credential_file = home_dir()
         .map(|home| home.join(".git-credentials").is_file())
         .unwrap_or(false);
-    let askpass = ["GIT_ASKPASS", "SSH_ASKPASS"].iter().any(|key| {
-        std::env::var_os(key)
-            .map(|v| !v.is_empty())
-            .unwrap_or(false)
-    });
-
     let https_ready = github_helper.is_some();
     let recommended = if https_ready {
         "https"
@@ -342,11 +283,10 @@ pub async fn info() -> GitAuthInfo {
         git_version,
         helpers,
         github_helper,
+        github_helper_kind,
         https_ready,
         credential_file,
-        askpass,
         ssh,
-        gh,
         recommended: recommended.to_string(),
     }
 }

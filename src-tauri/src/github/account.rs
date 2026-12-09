@@ -1,9 +1,11 @@
 //! The signed-in account and the accounts available for publishing.
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
+use tauri::AppHandle;
 
 use super::client;
 use super::error::GitHubError;
 use super::models::{GitHubAccount, GitHubHost};
+use super::token;
 
 #[derive(Deserialize)]
 struct GitHubUser {
@@ -33,6 +35,99 @@ pub async fn viewer(host: &GitHubHost, token: &str) -> Result<GitHubAccount, Git
         name: user.name,
         url: user.html_url,
         avatar_url: user.avatar_url,
+    })
+}
+
+/// The signed-in account together with what the stored token can do. Scopes
+/// and quota come from GitHub's response headers, never from `gh`.
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct GitHubSession {
+    pub host: String,
+    pub login: String,
+    pub name: Option<String>,
+    pub url: Option<String>,
+    pub avatar_url: Option<String>,
+    /// OAuth scopes GitHub reports for this token. Empty for fine-grained
+    /// tokens, which do not expose scopes through this header.
+    pub scopes: Vec<String>,
+    /// "keychain" | "file" | "none"
+    pub storage: String,
+    pub remaining: Option<u64>,
+    pub limit: Option<u64>,
+}
+
+/// Reads the stored session for a host. Missing tokens are not an error.
+pub async fn session(
+    app: &AppHandle,
+    host_name: &str,
+) -> Result<Option<GitHubSession>, GitHubError> {
+    let status = token::status(app, host_name);
+    if !status.has_token {
+        return Ok(None);
+    }
+    let Some(token) = token::read(app, host_name) else {
+        return Ok(None);
+    };
+    let host = GitHubHost::for_host(host_name);
+    session_with(&host, &token, &status.storage).await.map(Some)
+}
+
+/// Validates the token against `/user` and reads its metadata from headers.
+pub async fn session_with(
+    host: &GitHubHost,
+    token: &str,
+    storage: &str,
+) -> Result<GitHubSession, GitHubError> {
+    if token.trim().is_empty() {
+        return Err(GitHubError::Unauthorized);
+    }
+    let client = client::client()?;
+    let response = client::request(
+        &client,
+        reqwest::Method::GET,
+        format!("{}/user", host.api_base),
+        token.trim(),
+    )
+    .send()
+    .await
+    .map_err(|error| GitHubError::Network(error.to_string()))?;
+    let response = client::ensure_success(response).await?;
+    let headers = response.headers().clone();
+    let user: GitHubUser = response
+        .json()
+        .await
+        .map_err(|error| GitHubError::Message(format!("could not read the response: {error}")))?;
+
+    let scopes = headers
+        .get("x-oauth-scopes")
+        .and_then(|value| value.to_str().ok())
+        .map(|value| {
+            value
+                .split(',')
+                .map(str::trim)
+                .filter(|scope| !scope.is_empty())
+                .map(str::to_string)
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    let number = |name: &str| {
+        headers
+            .get(name)
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| value.trim().parse::<u64>().ok())
+    };
+
+    Ok(GitHubSession {
+        host: host.host.clone(),
+        login: user.login,
+        name: user.name,
+        url: user.html_url,
+        avatar_url: user.avatar_url,
+        scopes,
+        storage: storage.to_string(),
+        remaining: number("x-ratelimit-remaining"),
+        limit: number("x-ratelimit-limit"),
     })
 }
 
@@ -67,6 +162,14 @@ mod tests {
     use std::sync::mpsc::{channel, Receiver};
 
     fn serve_once(status: u16, body: &'static str) -> (String, Receiver<String>) {
+        serve_once_with(status, body, "")
+    }
+
+    fn serve_once_with(
+        status: u16,
+        body: &'static str,
+        extra_headers: &'static str,
+    ) -> (String, Receiver<String>) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
         let (sender, receiver) = channel();
@@ -91,7 +194,7 @@ mod tests {
 
             let reason = if status == 200 { "OK" } else { "Error" };
             let response = format!(
-                "HTTP/1.1 {status} {reason}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                "HTTP/1.1 {status} {reason}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n{extra_headers}Connection: close\r\n\r\n{body}",
                 body.len()
             );
             let _ = stream.write_all(response.as_bytes());
@@ -122,6 +225,25 @@ mod tests {
         assert!(request
             .to_lowercase()
             .contains("authorization: bearer ghp_test"));
+    }
+
+    #[tokio::test]
+    async fn reads_scopes_and_quota_from_headers() {
+        let body = r#"{"login":"octocat","name":null,"html_url":null,"avatar_url":null}"#;
+        let (base, _request) = serve_once_with(
+            200,
+            body,
+            "X-OAuth-Scopes: repo, read:org\r\nX-RateLimit-Remaining: 4999\r\nX-RateLimit-Limit: 5000\r\n",
+        );
+
+        let session = session_with(&host(base), "gho_test", "keychain")
+            .await
+            .unwrap();
+        assert_eq!(session.login, "octocat");
+        assert_eq!(session.scopes, vec!["repo", "read:org"]);
+        assert_eq!(session.storage, "keychain");
+        assert_eq!(session.remaining, Some(4999));
+        assert_eq!(session.limit, Some(5000));
     }
 
     #[tokio::test]

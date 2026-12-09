@@ -329,6 +329,17 @@ pub async fn verify_github_token(host: String, token: String) -> Result<GitHubAc
         .map_err(ApiError::from)
 }
 
+/// Reads the stored session (account, scopes, quota) for a host.
+#[tauri::command]
+pub async fn github_session(
+    app: AppHandle,
+    host: String,
+) -> Result<Option<github::account::GitHubSession>, ApiError> {
+    github::account::session(&app, &host)
+        .await
+        .map_err(ApiError::from)
+}
+
 /// Reads the account behind the token already stored for a host.
 #[tauri::command]
 pub async fn github_account(app: AppHandle, host: String) -> Result<GitHubAccount, ApiError> {

@@ -180,7 +180,7 @@ fully bilingual (English/Arabic with true RTL).
 |---|---|
 | ✅ API key storage | OS keychain (Secret Service / Keychain / Credential Manager), `0600` file fallback |
 | ✅ Audit log | Append-only JSONL for every write operation, viewable in-app, 0600, rotated at 2 MB |
-| ✅ Git status | Effective HTTPS helper, SSH agent, optional gh account/scopes and a live `ls-remote` test |
+| ✅ Git status | HTTPS helper, SSH agent, the signed-in GitHub account with token scopes and a live `ls-remote` test |
 | ✅ GitHub sign-in | OAuth Device Flow; the token stays in the keychain and no secret is shipped |
 | ✅ System check | Git and optional gh versions, the package manager and the Git install command for this OS |
 | ✅ Git identity | Name and email globally or per repository; a banner warns before a commit can fail |

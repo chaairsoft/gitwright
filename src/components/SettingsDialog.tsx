@@ -3,10 +3,10 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   AlertTriangle,
   CheckCircle2,
+  Info,
   Copy,
   Code2,
   ExternalLink,
-  Info,
   KeyRound,
   Loader2,
   Lock,
@@ -34,6 +34,7 @@ import type {
   GitAuthInfo,
   GitAuthTest,
   GitHubRemote,
+  GitHubSession,
   Settings,
 } from "@/lib/types";
 import { useI18n, type MessageKey } from "@/lib/i18n";
@@ -256,6 +257,7 @@ function SettingsDialogBase({
   const [diagnostics, setDiagnostics] = useState<DiagnosticsInfo | null>(null);
   const [diagnosticsChecking, setDiagnosticsChecking] = useState(false);
   const [auth, setAuth] = useState<GitAuthInfo | null>(null);
+  const [session, setSession] = useState<GitHubSession | null>(null);
   const [authLoading, setAuthLoading] = useState(false);
   const [testUrl, setTestUrl] = useState("");
   const [authTesting, setAuthTesting] = useState(false);
@@ -332,15 +334,27 @@ function SettingsDialogBase({
       .finally(() => setAuthLoading(false));
   };
 
+  const loadSession = (list: GitHubRemote[]) => {
+    const host = list.find((entry) => entry.hasToken)?.host ?? "github.com";
+    api
+      .githubSession(host)
+      .then(setSession)
+      .catch(() => setSession(null));
+  };
+
   const loadHosts = () => {
     if (!repoRoot) {
       setHosts([]);
+      loadSession([]);
       return;
     }
     setHostsLoading(true);
     api
       .githubRemotes(repoRoot)
-      .then(setHosts)
+      .then((list) => {
+        setHosts(list);
+        loadSession(list);
+      })
       .catch((err) => toast("error", errorText(err)))
       .finally(() => setHostsLoading(false));
   };
@@ -469,28 +483,63 @@ function SettingsDialogBase({
     ? contrastRatio(appearance.customAccent, resolved === "dark" ? "#09090b" : "#ffffff")
     : 0;
 
-  const authRows: [string, string][] = auth
+  /** Friendly name for the effective git credential helper. */
+  const helperLabel = (kind: string | null, raw: string | null) => {
+    if (!raw) return t("settings.auth.missing");
+    const suffix = session ? ` (${t("settings.auth.fallback")})` : "";
+    switch (kind) {
+      case "gh":
+        return `${t("settings.auth.helperGh")}${suffix}`;
+      case "osxkeychain":
+        return `${t("settings.auth.helperKeychain")}${suffix}`;
+      case "manager":
+        return `${t("settings.auth.helperManager")}${suffix}`;
+      case "libsecret":
+        return `${t("settings.auth.helperLibsecret")}${suffix}`;
+      case "store":
+        return `${t("settings.auth.helperStore")}${suffix}`;
+      case "cache":
+        return `${t("settings.auth.helperCache")}${suffix}`;
+      case "custom":
+        return `${t("settings.auth.helperCustom")}${suffix}`;
+      case "reset":
+        return t("settings.auth.helperDisabled");
+      default:
+        return `${raw}${suffix}`;
+    }
+  };
+
+  type AuthRow = [label: string, value: string, title?: string];
+  const authRows: AuthRow[] = auth
     ? [
         [t("settings.auth.git"), auth.gitVersion ?? "—"],
-        [t("settings.auth.https"), auth.githubHelper ?? t("settings.auth.missing")],
         [
           t("settings.auth.ssh"),
           auth.ssh.reachable
             ? t("settings.auth.identities", { count: auth.ssh.identities })
             : t("settings.auth.missing"),
         ],
+        ...(session
+          ? ([
+              [t("settings.auth.account"), `@${session.login}`],
+              [t("settings.auth.transport"), t("settings.auth.transportToken")],
+              [
+                t("settings.auth.scopes"),
+                session.scopes.length ? session.scopes.join(", ") : "—",
+              ],
+              [
+                t("settings.auth.quota"),
+                session.remaining !== null && session.limit !== null
+                  ? `${session.remaining} / ${session.limit}`
+                  : "—",
+              ],
+            ] as AuthRow[])
+          : []),
         [
-          t("settings.auth.gh"),
-          auth.gh.authenticated
-            ? (auth.gh.account ?? t("settings.auth.ready"))
-            : t("settings.auth.missing"),
+          t("settings.auth.https"),
+          helperLabel(auth.githubHelperKind, auth.githubHelper),
+          auth.githubHelper ?? undefined,
         ],
-        [t("settings.auth.protocol"), auth.gh.protocol ?? "—"],
-        [
-          t("settings.auth.scopes"),
-          auth.gh.scopes.length ? auth.gh.scopes.join(", ") : "—",
-        ],
-        [t("settings.auth.askpass"), auth.askpass ? t("settings.auth.ready") : t("common.none")],
         [
           t("settings.auth.credFile"),
           auth.credentialFile ? t("settings.auth.ready") : t("common.none"),
@@ -498,10 +547,14 @@ function SettingsDialogBase({
       ]
     : [];
 
+  const connected = Boolean(session);
+  const fallbackReady = auth ? auth.recommended !== "none" : false;
+
   const authWarnings: string[] = auth ? [] : [];
   if (auth) {
-    if (!auth.ssh.reachable && !auth.httpsReady) authWarnings.push(t("settings.auth.noSocket"));
-    if (auth.ssh.reachable && auth.ssh.identities === 0 && auth.recommended !== "https")
+    if (!session && !auth.ssh.reachable && !auth.httpsReady)
+      authWarnings.push(t("settings.auth.noSocket"));
+    if (!session && auth.ssh.reachable && auth.ssh.identities === 0 && auth.recommended !== "https")
       authWarnings.push(t("settings.auth.noIdentities"));
   }
 
@@ -513,7 +566,6 @@ function SettingsDialogBase({
     const text = [
       `Gitwright ${diagnostics.app}`,
       `git: ${diagnostics.git}`,
-      `gh: ${diagnostics.gh}`,
       `identity: ${identityLine}`,
       `package manager: ${diagnostics.packageManager || "unknown"}`,
       `system: ${diagnostics.os} (${diagnostics.arch})`,
@@ -944,6 +996,18 @@ function SettingsDialogBase({
                                 GitHub
                               </span>
                               <span
+                                className={cn(
+                                  "rounded px-1.5 py-0.5 text-[9.5px] font-medium",
+                                  host.hasToken
+                                    ? "bg-success/10 text-success"
+                                    : "bg-muted text-muted-foreground",
+                                )}
+                              >
+                                {host.hasToken
+                                  ? t("settings.hosts.statusConnected")
+                                  : t("settings.hosts.statusNotConnected")}
+                              </span>
+                              <span
                                 dir="ltr"
                                 className="ms-auto min-w-0 truncate font-mono text-[10px] text-muted-foreground"
                               >
@@ -1107,21 +1171,32 @@ function SettingsDialogBase({
                       <div
                         className={cn(
                           "flex items-start gap-2 rounded-md border px-3 py-2",
-                          auth.recommended === "none"
-                            ? "border-warning/40 bg-warning/10"
-                            : "border-success/40 bg-success/10",
+                          connected
+                            ? "border-success/40 bg-success/10"
+                            : fallbackReady
+                              ? "border-border/70 bg-background/40"
+                              : "border-warning/40 bg-warning/10",
                         )}
                       >
-                        {auth.recommended === "none" ? (
-                          <XCircle className="mt-0.5 size-3.5 shrink-0 text-warning" />
-                        ) : (
+                        {connected ? (
                           <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-success" />
+                        ) : fallbackReady ? (
+                          <Info className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+                        ) : (
+                          <XCircle className="mt-0.5 size-3.5 shrink-0 text-warning" />
                         )}
-                        <p className="text-[11.5px] leading-relaxed text-foreground/90">
-                          {auth.recommended === "https"
-                            ? t("settings.auth.okHttps", { helper: auth.githubHelper ?? "git" })
-                            : auth.recommended === "ssh"
-                              ? t("settings.auth.okSsh", { count: auth.ssh.identities })
+                        <p
+                          className={cn(
+                            "text-[11.5px] leading-relaxed",
+                            connected || !fallbackReady
+                              ? "text-foreground/90"
+                              : "text-muted-foreground",
+                          )}
+                        >
+                          {connected
+                            ? t("settings.auth.okToken", { login: session?.login ?? "" })
+                            : fallbackReady
+                              ? t("settings.auth.notConnectedInfo")
                               : t("settings.auth.noAuth")}
                         </p>
                       </div>
@@ -1141,12 +1216,12 @@ function SettingsDialogBase({
                       ) : null}
 
                       <div className="grid grid-cols-2 gap-x-6 gap-y-1 rounded-md border border-border bg-background/40 px-3 py-2">
-                        {authRows.map(([label, value]) => (
+                        {authRows.map(([label, value, title]) => (
                           <div key={label} className="flex items-baseline gap-2 text-[10.5px]">
-                            <span className="w-24 shrink-0 text-muted-foreground">{label}</span>
+                            <span className="w-28 shrink-0 text-muted-foreground">{label}</span>
                             <span
                               dir="auto"
-                              title={value}
+                              title={title ?? value}
                               className="truncate text-start font-mono text-foreground/80"
                             >
                               {value}

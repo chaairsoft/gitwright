@@ -129,6 +129,7 @@ pub fn run() {
             clear_github_token,
             verify_github_token,
             github_account,
+            github_session,
             git_identity,
             set_git_identity,
             git_auth_info,

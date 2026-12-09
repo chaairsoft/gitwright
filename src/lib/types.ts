@@ -443,25 +443,30 @@ export interface GitSshAgent {
   reachable: boolean;
 }
 
-export interface GitGhAuth {
-  installed: boolean;
-  authenticated: boolean;
-  account: string | null;
-  scopes: string[];
-  protocol: string | null;
-}
-
 export interface GitAuthInfo {
   gitVersion: string | null;
   helpers: GitHelperInfo[];
   githubHelper: string | null;
+  githubHelperKind: string | null;
   httpsReady: boolean;
   credentialFile: boolean;
-  askpass: boolean;
   ssh: GitSshAgent;
-  gh: GitGhAuth;
   /** https | ssh | none */
   recommended: string;
+}
+
+/** The account behind the stored token, with scopes and quota from GitHub. */
+export interface GitHubSession {
+  host: string;
+  login: string;
+  name: string | null;
+  url: string | null;
+  avatarUrl: string | null;
+  scopes: string[];
+  /** "keychain" | "file" | "none" */
+  storage: string;
+  remaining: number | null;
+  limit: number | null;
 }
 
 export interface GitAuthTest {
