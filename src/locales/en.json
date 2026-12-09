@@ -847,5 +847,7 @@
   "settings.loadModels": "Load models",
   "settings.loadModelsHint": "Fetch the list from GET /models.",
   "settings.modelsFound": "{count} model(s) loaded.",
-  "settings.baseUrlRequired": "Add an API base URL first."
+  "settings.baseUrlRequired": "Add an API base URL first.",
+  "settings.chooseModel": "Choose a model…",
+  "settings.customModel": "Other model id…"
 }

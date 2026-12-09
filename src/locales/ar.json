@@ -847,5 +847,7 @@
   "settings.loadModels": "جلب النماذج",
   "settings.loadModelsHint": "اجلب القائمة من GET /models.",
   "settings.modelsFound": "تم جلب {count} نموذجًا.",
-  "settings.baseUrlRequired": "أضف عنوان base URL أولًا."
+  "settings.baseUrlRequired": "أضف عنوان base URL أولًا.",
+  "settings.chooseModel": "اختر نموذجًا…",
+  "settings.customModel": "معرّف نموذج آخر…"
 }

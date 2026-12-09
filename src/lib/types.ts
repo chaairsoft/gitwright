@@ -453,6 +453,12 @@ export interface GitAuthInfo {
   recommended: string;
 }
 
+/** One entry from a provider's GET /models response. */
+export interface LlmModel {
+  id: string;
+  name: string;
+}
+
 /** What GitHub reports about the open repository's visibility. */
 export interface RepositoryVisibility {
   private: boolean;

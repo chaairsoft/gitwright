@@ -4,6 +4,7 @@
 //! does not have to allow any external origin. Tokens are forwarded through a
 //! callback so the UI can render the answer while it is being generated, and a
 //! shared flag stops the request between chunks.
+use serde::Serialize;
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
@@ -248,7 +249,14 @@ fn models_endpoint(base: &str, explicit: Option<&str>) -> String {
     }
 }
 
-fn model_ids(value: &Value) -> Vec<String> {
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct LlmModel {
+    pub id: String,
+    pub name: String,
+}
+
+fn model_entries(value: &Value) -> Vec<LlmModel> {
     let items = value
         .get("data")
         .and_then(Value::as_array)
@@ -256,25 +264,41 @@ fn model_ids(value: &Value) -> Vec<String> {
     let Some(items) = items else {
         return Vec::new();
     };
-    let mut ids: Vec<String> = items
+    let mut models: Vec<LlmModel> = items
         .iter()
         .filter_map(|item| {
-            item.as_str()
+            let id = item
+                .as_str()
                 .map(str::to_string)
-                .or_else(|| item.get("id").and_then(Value::as_str).map(str::to_string))
+                .or_else(|| item.get("id").and_then(Value::as_str).map(str::to_string))?;
+            let id = id.trim().to_string();
+            if id.is_empty() {
+                return None;
+            }
+            let name = item
+                .get("name")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|name| !name.is_empty())
+                .unwrap_or(&id)
+                .to_string();
+            Some(LlmModel { id, name })
         })
-        .map(|id| id.trim().to_string())
-        .filter(|id| !id.is_empty())
         .collect();
-    ids.sort();
-    ids.dedup();
-    ids.truncate(500);
-    ids
+    models.sort_by(|a, b| {
+        a.name
+            .to_lowercase()
+            .cmp(&b.name.to_lowercase())
+            .then_with(|| a.id.cmp(&b.id))
+    });
+    models.dedup_by(|a, b| a.id == b.id);
+    models.truncate(500);
+    models
 }
 
 /// Reads the provider's model list. The endpoint is never guessed from the
 /// model field, and a missing key is allowed only for local servers.
-pub async fn list_models(cfg: &LlmCfg, models_url: Option<&str>) -> Result<Vec<String>, String> {
+pub async fn list_models(cfg: &LlmCfg, models_url: Option<&str>) -> Result<Vec<LlmModel>, String> {
     if cfg.base_url.trim().is_empty() {
         return Err("No API base URL configured. Open Settings and add one.".into());
     }
@@ -309,11 +333,11 @@ pub async fn list_models(cfg: &LlmCfg, models_url: Option<&str>) -> Result<Vec<S
         .json()
         .await
         .map_err(|_| "the model list was not JSON".to_string())?;
-    let ids = model_ids(&value);
-    if ids.is_empty() {
+    let models = model_entries(&value);
+    if models.is_empty() {
         return Err("the endpoint returned no models".into());
     }
-    Ok(ids)
+    Ok(models)
 }
 
 /// Strips markdown fences and wrapping quotes a model may add around JSON/answers.
@@ -388,15 +412,26 @@ mod tests {
     }
 
     #[test]
-    fn reads_model_ids_from_both_shapes() {
+    fn reads_model_ids_and_names_from_both_shapes() {
         let openai = serde_json::json!({
-            "data": [{ "id": "b" }, { "id": "a" }, { "id": "a" }]
+            "data": [
+                { "id": "b", "name": "Model B" },
+                { "id": "a", "name": "Model A" },
+                { "id": "a", "name": "Model A" }
+            ]
         });
-        assert_eq!(model_ids(&openai), vec!["a", "b"]);
+        let models = model_entries(&openai);
+        assert_eq!(models.len(), 2);
+        assert_eq!(models[0].id, "a");
+        assert_eq!(models[0].name, "Model A");
+        assert_eq!(models[1].name, "Model B");
 
         let plain = serde_json::json!(["m2", "m1"]);
-        assert_eq!(model_ids(&plain), vec!["m1", "m2"]);
-        assert!(model_ids(&serde_json::json!({ "data": [] })).is_empty());
+        let models = model_entries(&plain);
+        assert_eq!(models[0].id, "m1");
+        assert_eq!(models[0].name, "m1");
+
+        assert!(model_entries(&serde_json::json!({ "data": [] })).is_empty());
     }
 
     #[test]

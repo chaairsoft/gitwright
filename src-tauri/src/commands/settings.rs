@@ -201,7 +201,7 @@ pub async fn list_llm_models(
     base_url: String,
     api_key: String,
     models_url: Option<String>,
-) -> Result<Vec<String>, ApiError> {
+) -> Result<Vec<llm::LlmModel>, ApiError> {
     let key = if api_key.trim().is_empty() {
         settings::load_key(&app)
     } else {

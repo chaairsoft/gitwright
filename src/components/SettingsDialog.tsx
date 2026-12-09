@@ -40,6 +40,7 @@ import type {
   GitAuthTest,
   GitHubRemote,
   GitHubSession,
+  LlmModel,
   Settings,
 } from "@/lib/types";
 import { useI18n, type MessageKey } from "@/lib/i18n";
@@ -262,8 +263,9 @@ function SettingsDialogBase({
   const [baseUrl, setBaseUrl] = useState("");
   const [model, setModel] = useState("");
   const [provider, setProvider] = useState("custom");
-  const [models, setModels] = useState<string[]>([]);
+  const [models, setModels] = useState<LlmModel[]>([]);
   const [modelsLoading, setModelsLoading] = useState(false);
+  const [customModel, setCustomModel] = useState(false);
   const [apiKey, setApiKey] = useState("");
   const [protectMain, setProtectMain] = useState(true);
   const [testing, setTesting] = useState(false);
@@ -302,6 +304,7 @@ function SettingsDialogBase({
       setModel(settings.model);
       setProvider(findProviderPreset(settings.baseUrl)?.id ?? "custom");
       setModels([]);
+      setCustomModel(false);
       setApiKey("");
       setProtectMain(settings.protectMain);
       setTab(initialTab ?? "appearance");
@@ -503,11 +506,13 @@ function SettingsDialogBase({
 
   const providerPreset =
     AI_PROVIDER_PRESETS.find((entry) => entry.id === provider) ?? null;
+  const modelInList = models.some((entry) => entry.id === model);
   const localEndpoint = Boolean(providerPreset?.local) || isLocalAiBaseUrl(baseUrl);
 
   const chooseProvider = (id: string) => {
     setProvider(id);
     setModels([]);
+    setCustomModel(false);
     const preset = AI_PROVIDER_PRESETS.find((entry) => entry.id === id);
     if (preset?.baseUrl) setBaseUrl(preset.baseUrl);
   };
@@ -515,6 +520,7 @@ function SettingsDialogBase({
   const updateBaseUrl = (value: string) => {
     setBaseUrl(value);
     setModels([]);
+    setCustomModel(false);
     setProvider(findProviderPreset(value)?.id ?? "custom");
   };
 
@@ -531,7 +537,8 @@ function SettingsDialogBase({
         providerPreset?.modelsUrl,
       );
       setModels(list);
-      if (!model.trim() && list.length > 0) setModel(list[0]);
+      setCustomModel(false);
+      if (!model.trim() && list.length > 0) setModel(list[0].id);
       toast("success", t("settings.modelsFound", { count: list.length }));
     } catch (err) {
       toast("error", errorText(err));
@@ -1094,37 +1101,103 @@ function SettingsDialogBase({
                   </Field>
 
                   <Field label={t("settings.model")} hint={t("settings.modelHint")}>
-                    <div className="flex gap-1.5">
-                      <Input
-                        list="llm-model-options"
-                        value={model}
-                        onChange={(e) => setModel(e.target.value)}
-                        placeholder={providerPreset?.modelPlaceholder ?? "provider/model-name"}
-                        spellCheck={false}
-                        className="flex-1 font-mono text-[12px]"
-                      />
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="h-8 shrink-0 gap-1.5"
-                        onClick={() => void loadModels()}
-                        disabled={modelsLoading || !baseUrl.trim()}
-                        title={t("settings.loadModelsHint")}
-                      >
-                        {modelsLoading ? (
-                          <Loader2 className="size-3.5 animate-spin" />
-                        ) : (
-                          <RefreshCw className="size-3.5" />
-                        )}
-                        {t("settings.loadModels")}
-                      </Button>
-                    </div>
-                    <datalist id="llm-model-options">
-                      {models.map((id) => (
-                        <option key={id} value={id} />
-                      ))}
-                    </datalist>
+                    {models.length > 0 ? (
+                      <>
+                        <div className="flex gap-1.5">
+                          <Select
+                            value={customModel || !modelInList ? "__custom__" : model}
+                            onValueChange={(value) => {
+                              if (value === "__custom__") {
+                                setCustomModel(true);
+                              } else {
+                                setCustomModel(false);
+                                setModel(value);
+                              }
+                            }}
+                          >
+                            <SelectTrigger className="flex-1 text-[12px]" title={model}>
+                              <SelectValue placeholder={t("settings.chooseModel")} />
+                            </SelectTrigger>
+                            <SelectContent className="max-h-72">
+                              {models.map((entry) => (
+                                <SelectItem
+                                  key={entry.id}
+                                  value={entry.id}
+                                  title={entry.id}
+                                >
+                                  <span className="flex min-w-0 flex-col">
+                                    <span className="truncate">{entry.name}</span>
+                                    {entry.name !== entry.id ? (
+                                      <span className="truncate font-mono text-[10px] text-muted-foreground">
+                                        {entry.id}
+                                      </span>
+                                    ) : null}
+                                  </span>
+                                </SelectItem>
+                              ))}
+                              <SelectItem value="__custom__">
+                                {t("settings.customModel")}
+                              </SelectItem>
+                            </SelectContent>
+                          </Select>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-8 shrink-0 gap-1.5"
+                            onClick={() => void loadModels()}
+                            disabled={modelsLoading || !baseUrl.trim()}
+                            title={t("settings.loadModelsHint")}
+                          >
+                            {modelsLoading ? (
+                              <Loader2 className="size-3.5 animate-spin" />
+                            ) : (
+                              <RefreshCw className="size-3.5" />
+                            )}
+                            {t("settings.loadModels")}
+                          </Button>
+                        </div>
+                        {customModel || !modelInList ? (
+                          <Input
+                            value={model}
+                            onChange={(e) => setModel(e.target.value)}
+                            placeholder={
+                              providerPreset?.modelPlaceholder ?? "provider/model-name"
+                            }
+                            spellCheck={false}
+                            className="mt-1.5 font-mono text-[12px]"
+                          />
+                        ) : null}
+                      </>
+                    ) : (
+                      <div className="flex gap-1.5">
+                        <Input
+                          value={model}
+                          onChange={(e) => setModel(e.target.value)}
+                          placeholder={
+                            providerPreset?.modelPlaceholder ?? "provider/model-name"
+                          }
+                          spellCheck={false}
+                          className="flex-1 font-mono text-[12px]"
+                        />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="h-8 shrink-0 gap-1.5"
+                          onClick={() => void loadModels()}
+                          disabled={modelsLoading || !baseUrl.trim()}
+                          title={t("settings.loadModelsHint")}
+                        >
+                          {modelsLoading ? (
+                            <Loader2 className="size-3.5 animate-spin" />
+                          ) : (
+                            <RefreshCw className="size-3.5" />
+                          )}
+                          {t("settings.loadModels")}
+                        </Button>
+                      </div>
+                    )}
                   </Field>
 
                   <div className="flex items-center justify-between rounded-md border border-border bg-card/40 px-3 py-2">

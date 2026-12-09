@@ -291,7 +291,8 @@ local presets and need no API key; **Custom** keeps a manual URL, including a fu
 `api-key` header, need a custom gateway for now.
 
 The API key field comes before the model field so **Load models** can call the provider's
-`GET /models` endpoint and fill a pick list; you can still type any id by hand. The HTTP
+`GET /models` endpoint and fill a pick list. The list shows the provider's display name and
+keeps the request id next to it; you can still type any id by hand. The HTTP
 client honours `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` from the environment.
 
 ---
