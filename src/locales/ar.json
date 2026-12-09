@@ -865,5 +865,7 @@
   "settings.agentHistoryEmpty": "لا توجد محادثات محفوظة.",
   "pulls.githubFailed": "فشل طلب GitHub",
   "pulls.noRemote": "لا يوجد remote لـGitHub",
-  "pulls.noRemoteHint": "انشر هذا المستودع أو أضف remote لـGitHub أولًا."
+  "pulls.noRemoteHint": "انشر هذا المستودع أو أضف remote لـGitHub أولًا.",
+  "pulls.publishAction": "نشر المستودع",
+  "pulls.openSettings": "فتح الإعدادات"
 }

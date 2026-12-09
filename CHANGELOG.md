@@ -28,7 +28,8 @@
 - The Agent composer places Send and Stop outside the text area instead of overlaying the
   text.
 - The Pulls panel distinguishes a missing GitHub remote from a missing token, disables the
-  PR and release actions in both cases, and points to Publish instead of asking for a token.
+  PR and release actions in both cases, and replaces the flat warning with a centered action:
+  Publish repository, or open Settings for a token.
 - Agent conversations persist per repository in a private `0600` app-data file, capped at
   50 messages. A Settings switch can disable saving, Clear conversation deletes the current
   one, Delete all Agent history removes every stored conversation after a confirmation, and

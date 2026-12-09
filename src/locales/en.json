@@ -865,5 +865,7 @@
   "settings.agentHistoryEmpty": "No stored conversations.",
   "pulls.githubFailed": "GitHub request failed",
   "pulls.noRemote": "No GitHub remote",
-  "pulls.noRemoteHint": "Publish this repository or add a GitHub remote first."
+  "pulls.noRemoteHint": "Publish this repository or add a GitHub remote first.",
+  "pulls.publishAction": "Publish repository",
+  "pulls.openSettings": "Open Settings"
 }

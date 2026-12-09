@@ -107,10 +107,13 @@ export default function App() {
   const [setupOpen, setSetupOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [setupStep, setSetupStep] = useState(0);
-  const openSettings = useCallback(() => {
-    setSettingsTab("appearance");
+  const openSettingsTab = useCallback((tab: string) => {
+    setSettingsTab(tab);
     setSettingsOpen(true);
   }, []);
+  const openSettings = useCallback(() => {
+    openSettingsTab("appearance");
+  }, [openSettingsTab]);
   const restartSetup = useCallback(() => {
     resetOnboarding();
     setSettingsOpen(false);
@@ -423,7 +426,9 @@ export default function App() {
               >
                 {tab === "changes" ? <ChangesPanel /> : null}
                 {tab === "history" ? <HistoryPanel /> : null}
-                {tab === "pulls" ? <PullsPanel /> : null}
+                {tab === "pulls" ? (
+                  <PullsPanel onOpenSettings={() => openSettingsTab("auth")} />
+                ) : null}
                 {tab === "repo" ? <RepoPanel /> : null}
                 {tab === "agent" ? <AgentPanel /> : null}
               </div>

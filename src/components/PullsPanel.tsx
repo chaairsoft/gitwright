@@ -1,9 +1,11 @@
 import { useEffect, useState, memo } from "react";
 import {
   AlertTriangle,
+  CloudUpload,
   ExternalLink,
   GitMerge,
   GitPullRequest,
+  KeyRound,
   Loader2,
   RefreshCw,
   Rocket,
@@ -28,6 +30,7 @@ import {
 } from "@/components/ui/dialog";
 import { CreatePullRequestDialog } from "@/components/CreatePullRequestDialog";
 import { PullRequestDetailsDialog } from "@/components/PullRequestDetailsDialog";
+import { PublishDialog } from "@/components/PublishDialog";
 import { ReleaseDialog } from "@/components/ReleaseDialog";
 
 const FILTERS: { key: PullsFilter; label: MessageKey }[] = [
@@ -348,7 +351,7 @@ function MergeDialog({
   );
 }
 
-function PullsPanelBase() {
+function PullsPanelBase({ onOpenSettings }: { onOpenSettings: () => void }) {
   const state = useStore((s) => s.state);
   const pullsError = useStore((s) => s.pullsError);
   const pullsErrorKind = useStore((s) => s.pullsErrorKind);
@@ -361,6 +364,7 @@ function PullsPanelBase() {
   const { t } = useI18n();
   const [createOpen, setCreateOpen] = useState(false);
   const [releaseOpen, setReleaseOpen] = useState(false);
+  const [publishOpen, setPublishOpen] = useState(false);
   const [mergeTarget, setMergeTarget] = useState<PullRequest | null>(null);
   const [detailsTarget, setDetailsTarget] = useState<PullRequest | null>(null);
 
@@ -444,20 +448,64 @@ function PullsPanelBase() {
 
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
         {pullsError ? (
-          <div className="mx-auto mt-6 max-w-md rounded-lg border border-warning/25 bg-warning/[0.07] p-4">
-            <p className="flex items-center gap-2 text-[12px] font-medium text-warning">
-              <AlertTriangle className="size-3.5" />
-              {errorTitle}
-            </p>
-            <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
-              {pullsError}
-            </p>
-            {errorHint ? (
-              <p className="mt-2 text-[10.5px] leading-relaxed text-muted-foreground/70">
-                {errorHint}
+          pullsErrorKind === "noRemote" || pullsErrorKind === "noToken" ? (
+            <div className="mx-auto mt-10 max-w-sm text-center">
+              <div
+                className={cn(
+                  "mx-auto grid size-10 place-items-center rounded-full ring-1",
+                  pullsErrorKind === "noRemote"
+                    ? "bg-primary/10 text-primary ring-primary/20"
+                    : "bg-warning/10 text-warning ring-warning/25",
+                )}
+              >
+                {pullsErrorKind === "noRemote" ? (
+                  <CloudUpload className="size-4" />
+                ) : (
+                  <KeyRound className="size-4" />
+                )}
+              </div>
+              <h3 className="mt-3 text-[13px] font-semibold">{errorTitle}</h3>
+              <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
+                {pullsError}
               </p>
-            ) : null}
-          </div>
+              {errorHint ? (
+                <p className="mt-1 text-[10.5px] leading-relaxed text-muted-foreground/70">
+                  {errorHint}
+                </p>
+              ) : null}
+              <Button
+                size="sm"
+                className="mt-4 gap-1.5"
+                onClick={() =>
+                  pullsErrorKind === "noRemote"
+                    ? setPublishOpen(true)
+                    : onOpenSettings()
+                }
+              >
+                {pullsErrorKind === "noRemote" ? (
+                  <>
+                    <CloudUpload className="size-3.5" />
+                    {t("pulls.publishAction")}
+                  </>
+                ) : (
+                  <>
+                    <KeyRound className="size-3.5" />
+                    {t("pulls.openSettings")}
+                  </>
+                )}
+              </Button>
+            </div>
+          ) : (
+            <div className="mx-auto mt-6 max-w-md rounded-lg border border-destructive/20 bg-destructive/[0.06] p-4">
+              <p className="flex items-center gap-2 text-[12px] font-medium text-destructive">
+                <AlertTriangle className="size-3.5" />
+                {errorTitle}
+              </p>
+              <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
+                {pullsError}
+              </p>
+            </div>
+          )
         ) : loading && pulls.length === 0 ? (
           <div className="flex h-full items-center justify-center">
             <Loader2 className="size-4 animate-spin text-muted-foreground" />
@@ -490,6 +538,13 @@ function PullsPanelBase() {
       </div>
 
       <CreatePullRequestDialog open={createOpen} onOpenChange={setCreateOpen} />
+      <PublishDialog
+        open={publishOpen}
+        onOpenChange={(open) => {
+          setPublishOpen(open);
+          if (!open) void loadPullRequests(filter);
+        }}
+      />
       <ReleaseDialog open={releaseOpen} onOpenChange={setReleaseOpen} />
       <MergeDialog
         pr={mergeTarget}
