@@ -1,6 +1,11 @@
 //! GitHub pull requests: list, details, create and merge.
 use serde::{Deserialize, Serialize};
 
+/// GitHub returns at most 100 items per page. These caps keep a huge pull
+/// request from filling memory or spending the whole hourly quota.
+const MAX_LIST_PAGES: usize = 10;
+const MAX_FILE_PAGES: usize = 30;
+
 use super::client;
 use super::error::GitHubError;
 use super::models::{
@@ -213,10 +218,12 @@ pub async fn pull_requests(
         _ => "all",
     };
     let client = client::client()?;
-    let raw: Vec<RawPr> = client::get_json(
+    let raw: Vec<RawPr> = client::get_json_all(
         &client,
         format!("{base}/pulls?state={state}&per_page=100"),
         token,
+        &host.api_base,
+        MAX_LIST_PAGES,
     )
     .await?;
 
@@ -267,10 +274,12 @@ pub async fn pull_request_details(
         .map(|head| head.sha.clone())
         .unwrap_or_default();
 
-    let reviews: Vec<ReviewInfo> = match client::get_json::<Vec<RawReview>>(
+    let reviews: Vec<ReviewInfo> = match client::get_json_all::<RawReview>(
         &client,
         format!("{url}/reviews?per_page=100"),
         token,
+        &host.api_base,
+        MAX_LIST_PAGES,
     )
     .await
     {
@@ -286,10 +295,12 @@ pub async fn pull_request_details(
         Err(_) => Vec::new(),
     };
 
-    let commits: Vec<PullRequestCommit> = match client::get_json::<Vec<RawCommit>>(
+    let commits: Vec<PullRequestCommit> = match client::get_json_all::<RawCommit>(
         &client,
         format!("{url}/commits?per_page=100"),
         token,
+        &host.api_base,
+        MAX_LIST_PAGES,
     )
     .await
     {
@@ -308,20 +319,25 @@ pub async fn pull_request_details(
         Err(_) => Vec::new(),
     };
 
-    let files: Vec<PullRequestFile> =
-        match client::get_json::<Vec<RawFile>>(&client, format!("{url}/files?per_page=100"), token)
-            .await
-        {
-            Ok(items) => items
-                .into_iter()
-                .map(|file| PullRequestFile {
-                    path: file.filename,
-                    additions: file.additions,
-                    deletions: file.deletions,
-                })
-                .collect(),
-            Err(_) => Vec::new(),
-        };
+    let files: Vec<PullRequestFile> = match client::get_json_all::<RawFile>(
+        &client,
+        format!("{url}/files?per_page=100"),
+        token,
+        &host.api_base,
+        MAX_FILE_PAGES,
+    )
+    .await
+    {
+        Ok(items) => items
+            .into_iter()
+            .map(|file| PullRequestFile {
+                path: file.filename,
+                additions: file.additions,
+                deletions: file.deletions,
+            })
+            .collect(),
+        Err(_) => Vec::new(),
+    };
 
     let mut checks: Vec<CheckInfo> = Vec::new();
     if !sha.is_empty() {

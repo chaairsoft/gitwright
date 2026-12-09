@@ -212,10 +212,12 @@ pub async fn owners(host: &GitHubHost, token: &str) -> Result<Vec<String>, GitHu
     let mut owners = vec![account.login];
     let client = client::client()?;
 
-    if let Ok(orgs) = client::get_json::<Vec<ApiOrg>>(
+    if let Ok(orgs) = client::get_json_all::<ApiOrg>(
         &client,
         format!("{}/user/orgs?per_page=100", host.api_base),
         token.trim(),
+        &host.api_base,
+        5,
     )
     .await
     {
