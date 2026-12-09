@@ -120,6 +120,27 @@ fn load_in(dir: &Path, repo: &str) -> Result<Vec<Value>, String> {
     Ok(capped(stored.messages))
 }
 
+fn clear_all_in(dir: &Path) -> Result<u32, String> {
+    let entries = match fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(0),
+        Err(error) => return Err(format!("could not read {dir:?}: {error}")),
+    };
+    let mut removed = 0;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|extension| extension.to_str()) != Some("json") {
+            continue;
+        }
+        match fs::remove_file(&path) {
+            Ok(()) => removed += 1,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(format!("could not remove {path:?}: {error}")),
+        }
+    }
+    Ok(removed)
+}
+
 fn clear_in(dir: &Path, repo: &str) -> Result<(), String> {
     let path = history_path(dir, repo);
     match fs::remove_file(&path) {
@@ -139,6 +160,12 @@ pub fn save(app: &AppHandle, repo: &str, messages: Vec<Value>) -> Result<(), Str
 
 pub fn clear(app: &AppHandle, repo: &str) -> Result<(), String> {
     clear_in(&history_dir(app)?, repo)
+}
+
+/// Removes every stored conversation. Only `.json` files in the history
+/// directory are touched.
+pub fn clear_all(app: &AppHandle) -> Result<u32, String> {
+    clear_all_in(&history_dir(app)?)
 }
 
 #[cfg(test)]
@@ -164,6 +191,26 @@ mod tests {
 
         clear_in(dir.path(), "/tmp/repo").unwrap();
         assert!(load_in(dir.path(), "/tmp/repo").unwrap().is_empty());
+    }
+
+    #[test]
+    fn clears_every_stored_conversation() {
+        let dir = tempfile::tempdir().unwrap();
+        save_in(
+            dir.path(),
+            "/tmp/one",
+            vec![json!({ "role": "user", "text": "a" })],
+        )
+        .unwrap();
+        save_in(
+            dir.path(),
+            "/tmp/two",
+            vec![json!({ "role": "user", "text": "b" })],
+        )
+        .unwrap();
+        assert_eq!(clear_all_in(dir.path()).unwrap(), 2);
+        assert!(load_in(dir.path(), "/tmp/one").unwrap().is_empty());
+        assert!(load_in(dir.path(), "/tmp/two").unwrap().is_empty());
     }
 
     #[test]

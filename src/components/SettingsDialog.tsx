@@ -269,6 +269,8 @@ function SettingsDialogBase({
   const [apiKey, setApiKey] = useState("");
   const [protectMain, setProtectMain] = useState(true);
   const [saveAgentHistory, setSaveAgentHistory] = useState(true);
+  const [confirmClearHistory, setConfirmClearHistory] = useState(false);
+  const [clearingHistory, setClearingHistory] = useState(false);
   const [testing, setTesting] = useState(false);
 
   const [confirmReset, setConfirmReset] = useState(false);
@@ -309,6 +311,7 @@ function SettingsDialogBase({
       setApiKey("");
       setProtectMain(settings.protectMain);
       setSaveAgentHistory(settings.saveAgentHistory);
+      setConfirmClearHistory(false);
       setTab(initialTab ?? "appearance");
       setTestResult(null);
       setAuth(null);
@@ -561,6 +564,25 @@ function SettingsDialogBase({
     };
     const ok = await saveSettings(next);
     if (ok) onOpenChange(false);
+  };
+
+  const clearAllAgentHistory = async () => {
+    setClearingHistory(true);
+    try {
+      const count = await api.clearAllAgentHistory();
+      useStore.getState().clearAgent();
+      setConfirmClearHistory(false);
+      toast(
+        count > 0 ? "success" : "info",
+        count > 0
+          ? t("settings.agentHistoryCleared", { count })
+          : t("settings.agentHistoryEmpty"),
+      );
+    } catch (err) {
+      toast("error", errorText(err));
+    } finally {
+      setClearingHistory(false);
+    }
   };
 
   const test = async () => {
@@ -1226,6 +1248,54 @@ function SettingsDialogBase({
                       checked={saveAgentHistory}
                       onCheckedChange={setSaveAgentHistory}
                     />
+                  </div>
+
+                  <div className="rounded-md border border-destructive/25 bg-destructive/[0.04] px-3 py-2">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="pe-3">
+                        <p className="text-[12px] font-medium">
+                          {t("settings.agentHistoryClear")}
+                        </p>
+                        <p className="text-[10.5px] leading-relaxed text-muted-foreground">
+                          {t("settings.agentHistoryClearHint")}
+                        </p>
+                      </div>
+                      {confirmClearHistory ? (
+                        <div className="flex shrink-0 items-center gap-1">
+                          <Button
+                            variant="destructive"
+                            size="sm"
+                            className="h-7 px-2 text-[10px]"
+                            disabled={clearingHistory}
+                            onClick={() => void clearAllAgentHistory()}
+                          >
+                            {clearingHistory ? (
+                              <Loader2 className="size-3 animate-spin" />
+                            ) : (
+                              t("settings.agentHistoryClearConfirm")
+                            )}
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 px-2 text-[10px]"
+                            disabled={clearingHistory}
+                            onClick={() => setConfirmClearHistory(false)}
+                          >
+                            {t("common.cancel")}
+                          </Button>
+                        </div>
+                      ) : (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-7 shrink-0 px-2 text-[10px]"
+                          onClick={() => setConfirmClearHistory(true)}
+                        >
+                          {t("settings.agentHistoryClear")}
+                        </Button>
+                      )}
+                    </div>
                   </div>
 
                   <div className="flex items-start gap-2 rounded-md border border-border/70 bg-background/40 px-3 py-2 text-[10.5px] leading-relaxed text-muted-foreground">

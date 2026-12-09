@@ -44,6 +44,11 @@ pub fn clear_agent_history(app: AppHandle, repo: String) -> Result<(), ApiError>
 }
 
 #[tauri::command]
+pub fn clear_all_agent_history(app: AppHandle) -> Result<u32, ApiError> {
+    crate::agent_history::clear_all(&app).map_err(e)
+}
+
+#[tauri::command]
 pub async fn generate_commit_message(
     app: AppHandle,
     control: tauri::State<'_, LlmControl>,

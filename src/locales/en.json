@@ -857,5 +857,10 @@
   "agent.send": "Send",
   "agent.resumeInterrupted": "The app closed before this plan ran. Ask again.",
   "settings.agentHistory": "Save Agent conversations",
-  "settings.agentHistoryHint": "Keep up to 50 messages per repository in a private 0600 file. Clear conversation deletes it."
+  "settings.agentHistoryHint": "Keep up to 50 messages per repository in a private 0600 file. Clear conversation deletes it.",
+  "settings.agentHistoryClear": "Delete all Agent history",
+  "settings.agentHistoryClearHint": "Removes stored conversations for every repository. This cannot be undone.",
+  "settings.agentHistoryClearConfirm": "Delete all",
+  "settings.agentHistoryCleared": "{count} conversation(s) deleted.",
+  "settings.agentHistoryEmpty": "No stored conversations."
 }

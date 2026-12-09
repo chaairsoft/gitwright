@@ -202,6 +202,7 @@ export const api = {
     call<void>("save_agent_history", { repo, messages }),
   clearAgentHistory: (repo: string) =>
     call<void>("clear_agent_history", { repo }),
+  clearAllAgentHistory: () => call<number>("clear_all_agent_history"),
   githubLoginAvailable: () => call<boolean>("github_login_available"),
   startGitHubLogin: () => call<DeviceCode>("start_github_login"),
   pollGitHubLogin: (deviceCode: string) =>
