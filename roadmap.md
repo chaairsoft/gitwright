@@ -157,6 +157,13 @@ Every feature of Gitwright with its current status. For the user-facing overview
 | Multiple saved provider profiles with separate keys | 🚧 | M |
 | Cost and rate limits with usage display | 💤 | M |
 
+## Community
+
+| Feature | Status | Effort |
+|---|---|---|
+| GitHub Discussions with a welcome guide and bilingual support | ✅ | — |
+| Discord community after 100–300 active users | 💤 | M |
+
 ## Quality and release
 
 | Feature | Status | Effort |

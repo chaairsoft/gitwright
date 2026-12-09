@@ -497,6 +497,13 @@ Continuous integration runs on every push and pull request:
 
 ---
 
+## Community
+
+Questions, ideas and setup showcases belong in
+[GitHub Discussions](https://github.com/chaairsoft/gitwright/discussions). Reproducible bugs belong
+in Issues. Security problems use the private reporting path in [SECURITY.md](SECURITY.md); never
+post a token, API key or an unredacted diff.
+
 ## Contributing
 
 1. Create a branch, keep commits focused.
@@ -506,7 +513,7 @@ Continuous integration runs on every push and pull request:
 5. Destructive features need a confirmation and an undo/recovery story.
 6. Forks must use their own GitHub OAuth app. Never commit `src-tauri/github-client-id.txt`.
 
-Open an issue before large features so the design can be discussed first.
+Open a discussion or issue before large features so the design can be discussed first.
 
 ---
 
