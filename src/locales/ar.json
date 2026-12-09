@@ -862,5 +862,8 @@
   "settings.agentHistoryClearHint": "يحذف محادثات كل المستودعات المحفوظة. لا يمكن التراجع.",
   "settings.agentHistoryClearConfirm": "حذف الكل",
   "settings.agentHistoryCleared": "حُذف {count} محادثة.",
-  "settings.agentHistoryEmpty": "لا توجد محادثات محفوظة."
+  "settings.agentHistoryEmpty": "لا توجد محادثات محفوظة.",
+  "pulls.githubFailed": "فشل طلب GitHub",
+  "pulls.noRemote": "لا يوجد remote لـGitHub",
+  "pulls.noRemoteHint": "انشر هذا المستودع أو أضف remote لـGitHub أولًا."
 }

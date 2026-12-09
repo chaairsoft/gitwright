@@ -91,6 +91,7 @@ interface Store {
   pullsFilter: PullsFilter;
   pullsLoading: boolean;
   pullsError: string | null;
+  pullsErrorKind: "noRemote" | "noToken" | "other" | null;
   stashes: StashEntry[];
   agentMode: AskMode;
   selectedCommit: string | null;
@@ -284,6 +285,7 @@ export const useStore = create<Store>((set, get) => {
     pulls: [],
     pullsLoading: false,
     pullsError: null,
+    pullsErrorKind: null,
     selectedCommit: null,
     commitDetails: null,
     commitLoading: false,
@@ -325,6 +327,7 @@ export const useStore = create<Store>((set, get) => {
     pullsFilter: "open",
     pullsLoading: false,
     pullsError: null,
+    pullsErrorKind: null,
     stashes: [],
     agentMode: "plan",
     selectedCommit: null,
@@ -352,7 +355,9 @@ export const useStore = create<Store>((set, get) => {
       set({
         busy: tr("busy.opening"),
         pulls: [],
-            stashes: [],
+        pullsError: null,
+        pullsErrorKind: null,
+        stashes: [],
         initPrompt: null,
         conflictPath: null,
         pushRejected: false,
@@ -1112,17 +1117,25 @@ export const useStore = create<Store>((set, get) => {
           (host) => host.remote === state.summary.defaultRemote,
         );
         if (!remote) {
-          set({ pulls: [], pullsError: tr("error.githubNoRemote") });
+          set({
+            pulls: [],
+            pullsError: tr("error.githubNoRemote"),
+            pullsErrorKind: "noRemote",
+          });
           return;
         }
         if (!remote.hasToken) {
-          set({ pulls: [], pullsError: tr("error.githubNoToken") });
+          set({
+            pulls: [],
+            pullsError: tr("error.githubNoToken"),
+            pullsErrorKind: "noToken",
+          });
           return;
         }
         const pulls = await api.listPullRequests(state.summary.root, nextFilter);
-        set({ pulls, pullsError: null });
+        set({ pulls, pullsError: null, pullsErrorKind: null });
       } catch (err) {
-        set({ pulls: [], pullsError: errorText(err) });
+        set({ pulls: [], pullsError: errorText(err), pullsErrorKind: "other" });
       } finally {
         set({ pullsLoading: false });
       }

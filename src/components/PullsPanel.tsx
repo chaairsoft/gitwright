@@ -351,6 +351,7 @@ function MergeDialog({
 function PullsPanelBase() {
   const state = useStore((s) => s.state);
   const pullsError = useStore((s) => s.pullsError);
+  const pullsErrorKind = useStore((s) => s.pullsErrorKind);
   const pulls = useStore((s) => s.pulls);
   const loading = useStore((s) => s.pullsLoading);
   const filter = useStore((s) => s.pullsFilter);
@@ -364,6 +365,19 @@ function PullsPanelBase() {
   const [detailsTarget, setDetailsTarget] = useState<PullRequest | null>(null);
 
   const root = state?.summary.root;
+  const blocked = pullsErrorKind === "noRemote" || pullsErrorKind === "noToken";
+  const errorTitle =
+    pullsErrorKind === "noRemote"
+      ? t("pulls.noRemote")
+      : pullsErrorKind === "noToken"
+        ? t("pulls.githubRequired")
+        : t("pulls.githubFailed");
+  const errorHint =
+    pullsErrorKind === "noRemote"
+      ? t("pulls.noRemoteHint")
+      : pullsErrorKind === "noToken"
+        ? t("pulls.tokenHint")
+        : null;
 
   useEffect(() => {
     if (root) void loadPullRequests("open");
@@ -411,7 +425,7 @@ function PullsPanelBase() {
             size="sm"
             className="gap-1.5"
             onClick={() => setReleaseOpen(true)}
-            disabled={!!busy}
+            disabled={!!busy || blocked}
           >
             <Rocket className="size-3.5" />
             {t("pulls.release")}
@@ -420,7 +434,7 @@ function PullsPanelBase() {
             size="sm"
             className="gap-1.5"
             onClick={() => setCreateOpen(true)}
-            disabled={!!busy}
+            disabled={!!busy || blocked}
           >
             <GitPullRequest className="size-3.5" />
             {t("pulls.new")}
@@ -433,14 +447,16 @@ function PullsPanelBase() {
           <div className="mx-auto mt-6 max-w-md rounded-lg border border-warning/25 bg-warning/[0.07] p-4">
             <p className="flex items-center gap-2 text-[12px] font-medium text-warning">
               <AlertTriangle className="size-3.5" />
-              {t("pulls.githubRequired")}
+              {errorTitle}
             </p>
             <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
               {pullsError}
             </p>
-            <p className="mt-2 text-[10.5px] leading-relaxed text-muted-foreground/70">
-              {t("pulls.tokenHint")}
-            </p>
+            {errorHint ? (
+              <p className="mt-2 text-[10.5px] leading-relaxed text-muted-foreground/70">
+                {errorHint}
+              </p>
+            ) : null}
           </div>
         ) : loading && pulls.length === 0 ? (
           <div className="flex h-full items-center justify-center">

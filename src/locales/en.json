@@ -862,5 +862,8 @@
   "settings.agentHistoryClearHint": "Removes stored conversations for every repository. This cannot be undone.",
   "settings.agentHistoryClearConfirm": "Delete all",
   "settings.agentHistoryCleared": "{count} conversation(s) deleted.",
-  "settings.agentHistoryEmpty": "No stored conversations."
+  "settings.agentHistoryEmpty": "No stored conversations.",
+  "pulls.githubFailed": "GitHub request failed",
+  "pulls.noRemote": "No GitHub remote",
+  "pulls.noRemoteHint": "Publish this repository or add a GitHub remote first."
 }
