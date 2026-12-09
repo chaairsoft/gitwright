@@ -108,7 +108,7 @@ fully bilingual (English/Arabic with true RTL).
 | ✅ Formatted answers | GitHub-flavored Markdown: headings, lists, tables, code blocks and safe links |
 | ✅ Real context | Branch, remotes, upstream, ahead/behind, diff, recent commits and repository counts |
 | ✅ Live examples | Suggestion chips use the current branch, base and upstream, and submit the translated prompt |
-| ✅ Conversation history | Per repository, local `0600` file capped at 50 messages; Clear deletes it |
+| ✅ Conversation history | Per repository, local `0600` file capped at 50 messages; can be disabled; Clear deletes it |
 
 ### Daily Git
 

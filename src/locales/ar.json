@@ -855,5 +855,7 @@
   "agent.suggest.explain.stats": "كم عدد الـcommits والفروع والوسوم في هذا المستودع؟",
   "agent.suggest.explain.workingTree": "ما الموجود في شجرة العمل الآن ({count} ملفًا)؟",
   "agent.send": "إرسال",
-  "agent.resumeInterrupted": "أُغلق التطبيق قبل تنفيذ هذه الخطة. اطلبها من جديد."
+  "agent.resumeInterrupted": "أُغلق التطبيق قبل تنفيذ هذه الخطة. اطلبها من جديد.",
+  "settings.agentHistory": "حفظ محادثات Agent",
+  "settings.agentHistoryHint": "احفظ حتى 50 رسالة لكل مستودع في ملف خاص 0600. زر «مسح» يحذفه."
 }

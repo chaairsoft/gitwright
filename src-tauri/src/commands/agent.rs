@@ -20,6 +20,9 @@ pub fn load_agent_history(
     app: AppHandle,
     repo: String,
 ) -> Result<Vec<serde_json::Value>, ApiError> {
+    if !settings::agent_history_enabled(&app) {
+        return Ok(Vec::new());
+    }
     crate::agent_history::load(&app, &repo).map_err(e)
 }
 
@@ -29,6 +32,9 @@ pub fn save_agent_history(
     repo: String,
     messages: Vec<serde_json::Value>,
 ) -> Result<(), ApiError> {
+    if !settings::agent_history_enabled(&app) {
+        return Ok(());
+    }
     crate::agent_history::save(&app, &repo, messages).map_err(e)
 }
 

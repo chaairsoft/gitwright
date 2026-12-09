@@ -855,5 +855,7 @@
   "agent.suggest.explain.stats": "How many commits, branches and tags does this repository have?",
   "agent.suggest.explain.workingTree": "What is in the working tree right now ({count} files)?",
   "agent.send": "Send",
-  "agent.resumeInterrupted": "The app closed before this plan ran. Ask again."
+  "agent.resumeInterrupted": "The app closed before this plan ran. Ask again.",
+  "settings.agentHistory": "Save Agent conversations",
+  "settings.agentHistoryHint": "Keep up to 50 messages per repository in a private 0600 file. Clear conversation deletes it."
 }

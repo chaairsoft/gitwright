@@ -180,6 +180,10 @@ const uid = () =>
 let agentSaveTimer: ReturnType<typeof setTimeout> | undefined;
 let pendingAgentSave: { root: string; messages: AgentMessage[] } | null = null;
 
+function agentHistoryEnabled() {
+  return useStore.getState().settings?.saveAgentHistory !== false;
+}
+
 function cancelAgentSave() {
   if (agentSaveTimer) clearTimeout(agentSaveTimer);
   agentSaveTimer = undefined;
@@ -187,6 +191,10 @@ function cancelAgentSave() {
 }
 
 async function flushAgentSave() {
+  if (!agentHistoryEnabled()) {
+    cancelAgentSave();
+    return;
+  }
   if (!pendingAgentSave) return;
   const pending = pendingAgentSave;
   pendingAgentSave = null;
@@ -201,6 +209,10 @@ async function flushAgentSave() {
 
 function scheduleAgentSave(root: string, messages: AgentMessage[]) {
   if (!root || messages.length === 0) return;
+  if (!agentHistoryEnabled()) {
+    cancelAgentSave();
+    return;
+  }
   pendingAgentSave = { root, messages };
   if (agentSaveTimer) clearTimeout(agentSaveTimer);
   agentSaveTimer = setTimeout(() => {
@@ -365,7 +377,10 @@ export const useStore = create<Store>((set, get) => {
         if (state.summary.merging && state.summary.mergeMessage) {
           set({ message: state.summary.mergeMessage });
         }
-        const history = await api.loadAgentHistory(state.summary.root).catch(() => []);
+        const history =
+          get().settings?.saveAgentHistory === false
+            ? []
+            : await api.loadAgentHistory(state.summary.root).catch(() => []);
         set({ agent: resumeAgentHistory(history) });
         await get().loadStashes();
       } catch (err) {
@@ -402,7 +417,10 @@ export const useStore = create<Store>((set, get) => {
         });
         const settings = await api.getSettings();
         set({ settings });
-        const history = await api.loadAgentHistory(state.summary.root).catch(() => []);
+        const history =
+          get().settings?.saveAgentHistory === false
+            ? []
+            : await api.loadAgentHistory(state.summary.root).catch(() => []);
         set({ agent: resumeAgentHistory(history) });
         await get().loadStashes();
         toast("success", tr("toast.initialized", { path }));

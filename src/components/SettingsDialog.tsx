@@ -268,6 +268,7 @@ function SettingsDialogBase({
   const [customModel, setCustomModel] = useState(false);
   const [apiKey, setApiKey] = useState("");
   const [protectMain, setProtectMain] = useState(true);
+  const [saveAgentHistory, setSaveAgentHistory] = useState(true);
   const [testing, setTesting] = useState(false);
 
   const [confirmReset, setConfirmReset] = useState(false);
@@ -307,6 +308,7 @@ function SettingsDialogBase({
       setCustomModel(false);
       setApiKey("");
       setProtectMain(settings.protectMain);
+      setSaveAgentHistory(settings.saveAgentHistory);
       setTab(initialTab ?? "appearance");
       setTestResult(null);
       setAuth(null);
@@ -555,6 +557,7 @@ function SettingsDialogBase({
       model: model.trim(),
       apiKey,
       protectMain,
+      saveAgentHistory,
     };
     const ok = await saveSettings(next);
     if (ok) onOpenChange(false);
@@ -1208,6 +1211,21 @@ function SettingsDialogBase({
                       </p>
                     </div>
                     <Switch checked={protectMain} onCheckedChange={setProtectMain} />
+                  </div>
+
+                  <div className="flex items-center justify-between rounded-md border border-border bg-card/40 px-3 py-2">
+                    <div className="pe-3">
+                      <p className="text-[12px] font-medium">
+                        {t("settings.agentHistory")}
+                      </p>
+                      <p className="text-[10.5px] text-muted-foreground">
+                        {t("settings.agentHistoryHint")}
+                      </p>
+                    </div>
+                    <Switch
+                      checked={saveAgentHistory}
+                      onCheckedChange={setSaveAgentHistory}
+                    />
                   </div>
 
                   <div className="flex items-start gap-2 rounded-md border border-border/70 bg-background/40 px-3 py-2 text-[10.5px] leading-relaxed text-muted-foreground">

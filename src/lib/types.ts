@@ -145,6 +145,7 @@ export interface Settings {
   model: string;
   apiKey: string;
   protectMain: boolean;
+  saveAgentHistory: boolean;
   recentRepos: RecentRepo[];
   hasApiKey: boolean;
   keyStorage: string;

@@ -19,12 +19,17 @@ pub struct RecentRepo {
     pub last_opened: u64,
 }
 
+fn default_true() -> bool {
+    true
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Stored {
     pub base_url: String,
     pub model: String,
     pub protect_main: bool,
+    pub save_agent_history: bool,
     pub recent_repos: Vec<RecentRepo>,
     /// "keychain" once a key was written there; empty/"file" means the 0600 file.
     /// Persisted so the boot path never has to touch the OS keychain.
@@ -38,6 +43,7 @@ impl Default for Stored {
             base_url: String::new(),
             model: String::new(),
             protect_main: true,
+            save_agent_history: true,
             recent_repos: Vec::new(),
             key_store: String::new(),
         }
@@ -53,6 +59,8 @@ pub struct SettingsDto {
     #[serde(default)]
     pub api_key: String,
     pub protect_main: bool,
+    #[serde(default = "default_true")]
+    pub save_agent_history: bool,
     pub recent_repos: Vec<RecentRepo>,
     pub has_api_key: bool,
     /// "keychain" | "file" | "none"
@@ -188,6 +196,7 @@ pub fn get(app: &AppHandle) -> SettingsDto {
         model: stored.model,
         api_key: String::new(),
         protect_main: stored.protect_main,
+        save_agent_history: stored.save_agent_history,
         recent_repos: stored.recent_repos,
         has_api_key: !load_key(app).trim().is_empty(),
         key_storage: key_storage(app).to_string(),
@@ -202,6 +211,7 @@ pub fn save(app: &AppHandle, dto: SettingsDto) -> Result<SettingsDto, String> {
     stored.base_url = dto.base_url.trim().to_string();
     stored.model = dto.model.trim().to_string();
     stored.protect_main = dto.protect_main;
+    stored.save_agent_history = dto.save_agent_history;
     stored.recent_repos = dto.recent_repos;
     save_stored(app, &stored)?;
     Ok(get(app))
@@ -247,6 +257,10 @@ pub fn touch_recent(app: &AppHandle, root: &str) -> Result<(), String> {
     save_stored(app, &stored)
 }
 
+pub fn agent_history_enabled(app: &AppHandle) -> bool {
+    load_stored(app).save_agent_history
+}
+
 pub fn llm_config(app: &AppHandle) -> Result<LlmCfg, String> {
     let stored = load_stored(app);
     let api_key = load_key(app);
@@ -276,5 +290,6 @@ mod tests {
         let stored: Stored = serde_json::from_str(old).unwrap();
         assert_eq!(stored.model, "m");
         assert_eq!(stored.base_url, "https://api.example.com/v1");
+        assert!(stored.save_agent_history);
     }
 }
