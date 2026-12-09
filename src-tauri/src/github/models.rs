@@ -238,9 +238,9 @@ mod tests {
     #[test]
     fn joins_owner_and_repository() {
         let repo = GitHubRepo {
-            owner: "acme".into(),
-            name: "demo".into(),
+            owner: "team".into(),
+            name: "repo".into(),
         };
-        assert_eq!(repo.path(), "acme/demo");
+        assert_eq!(repo.path(), "team/repo");
     }
 }

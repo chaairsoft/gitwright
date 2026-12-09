@@ -370,7 +370,10 @@ mod tests {
         assert_eq!(helper_kind("manager-core"), "manager");
         assert_eq!(helper_kind("libsecret"), "libsecret");
         assert_eq!(helper_kind("!/x/y"), "custom");
-        assert_eq!(helper_kind("/usr/lib/git-core/git-credential-foo"), "other");
+        assert_eq!(
+            helper_kind("/usr/lib/git-core/git-credential-custom"),
+            "other"
+        );
     }
 
     #[test]

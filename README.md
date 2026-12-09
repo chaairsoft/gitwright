@@ -59,7 +59,7 @@ plan, then run it against real `git`.
   <img src="docs/screenshots/about.png" alt="About tab: version, author, links, diagnostics and updates" width="920" />
 </p>
 
-<p align="center"><sub>Screenshots use the <code>testrepo</code> demo repository. The UI is shown in both English and Arabic.</sub></p>
+<p align="center"><sub>Screenshots use the <code>testrepo</code> repository. The UI is shown in both English and Arabic.</sub></p>
 
 ### Light mode
 

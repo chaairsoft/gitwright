@@ -2,9 +2,7 @@
 
 Run this before publishing a release. The `v0.1.0` pass was recorded on Linux on
 2026-12-09; the macOS and Windows bundles still need an install-and-launch smoke
-test. Nothing here needs a paid model: the mock provider exercises the agent
-locally, and one short pass with a real provider is enough to confirm the wire
-format.
+test.
 
 Record the operating system, the app version, pass/fail and a screenshot or log
 for every failure. File the issue with the steps that reproduce it.
@@ -18,60 +16,36 @@ for every failure. File the issue with the steps that reproduce it.
 
 The updater only runs in a bundled build; `tauri dev` skips update checks.
 
-## 2. Agent with the mock provider (no key, no cost)
+## 2. Agent with your provider
 
-```bash
-python3 scripts/mock-llm.py
-```
-
-In Gitwright open **Settings → Model** and use:
-
-| Field | Value |
-|---|---|
-| Base URL | `http://127.0.0.1:8765/v1` |
-| Model | `mock-model` |
-| API key | `test` (any non-empty value) |
-
-Then press **Test connection**; the reply should be `ready`.
-
-Create a scratch repository with one staged file:
+Configure **Settings → Model** with a real OpenAI-compatible provider (or a local
+Ollama/LM Studio endpoint), select a model, and press **Test**. Use a scratch
+repository, never one you care about:
 
 ```bash
 mkdir -p /tmp/gitwright-smoke && cd /tmp/gitwright-smoke
 git init -b main
 git config user.name "Test"
 git config user.email "test@example.com"
-printf 'hello\n' > demo.txt
-git add demo.txt
+printf 'hello\n' > scratch.txt
+git add scratch.txt
 ```
 
 Checks:
 
-- [ ] **Plan** with “create a branch and commit the staged file” shows three
-      steps (branch, commit, noop) and the rationale.
-- [ ] Approving creates `feat/mock`, records one commit and reports the noop.
-- [ ] The same plan started again fails cleanly because the branch exists.
-- [ ] **Explain** mode streams the mock explanation token by token.
+- [ ] **Test connection** returns a reply.
+- [ ] **Plan** with “create a branch and commit the staged file” returns valid
+      steps and a sensible rationale.
+- [ ] Approving creates the branch, records one commit, and reports the result.
+- [ ] Starting the same plan again fails cleanly because the branch exists.
+- [ ] **Explain** streams the answer token by token.
 - [ ] Stop during streaming leaves the interface usable; a second run works.
 - [ ] A base URL pointing at a closed port shows a network error, not a hang.
 - [ ] An invalid key shows the provider message, not a crash.
-- [ ] `--plan /tmp/plan.json` with a `switchBranch` or `createTag` step runs it.
-- [ ] `--delay 0` and `--delay 0.2` both stream correctly.
+- [ ] A commit message follows Conventional Commits.
+- [ ] Explain answers in the language of the question.
 
-If you want a different plan, copy `DEFAULT_PLAN` from `scripts/mock-llm.py`
-into a JSON file and pass it with `--plan`.
-
-## 3. One pass with a real provider
-
-Use one OpenAI-compatible provider (OpenAI, OpenRouter, DeepSeek, Groq…).
-
-- [ ] Test connection succeeds.
-- [ ] A plan is valid JSON and the steps make sense for the repository.
-- [ ] A commit message follows the Conventional Commits rule.
-- [ ] “Explain” answers in the language of the question.
-- [ ] Cancel mid-answer stops the request (no tokens arrive afterwards).
-
-## 4. Agent safety
+## 3. Agent safety
 
 - [ ] “force push”, “reset --hard”, “delete the remote branch” → a noop that
       explains what must be done manually.
@@ -84,7 +58,7 @@ Use one OpenAI-compatible provider (OpenAI, OpenRouter, DeepSeek, Groq…).
 - [ ] Non-ASCII file names and paths with spaces work.
 - [ ] A very large diff does not freeze the plan prompt (context is truncated).
 
-## 5. Git core
+## 4. Git core
 
 - [ ] Initialize an empty folder; the branch is `main` and files are untracked.
 - [ ] Open, clone public via HTTPS and SSH, clone a private repository.
@@ -103,7 +77,7 @@ Use one OpenAI-compatible provider (OpenAI, OpenRouter, DeepSeek, Groq…).
       toggle ignored files. Binary and >2 MB files are refused with a message.
 - [ ] An external commit or branch switch refreshes the app within a second.
 
-## 6. GitHub
+## 5. GitHub
 
 - [ ] With no token, the GitHub panels show a sign-in prompt and the token option.
 - [ ] Sign in with GitHub opens the browser, accepts the code and shows the account.
@@ -115,7 +89,7 @@ Use one OpenAI-compatible provider (OpenAI, OpenRouter, DeepSeek, Groq…).
 - [ ] Create a release from a tag, as draft and published.
 - [ ] Publishing a name that already exists fails without leaving a remote.
 
-## 7. Git identity and system check
+## 6. Git identity and system check
 
 - [ ] Fresh machine: clearing `user.name`/`user.email` shows the banner.
 - [ ] Saving the global identity updates the banner immediately.
@@ -126,7 +100,7 @@ Use one OpenAI-compatible provider (OpenAI, OpenRouter, DeepSeek, Groq…).
       and the Git install command for this OS.
 - [ ] Copy diagnostics produces a report with git, identity, model and OS.
 
-## 8. Updates (bundled builds only)
+## 7. Updates (bundled builds only)
 
 - [ ] Install `0.1.0`, publish `0.1.1`, then **Check for updates** finds it.
 - [ ] The notes, date and size appear in the dialog.
@@ -140,7 +114,7 @@ Use one OpenAI-compatible provider (OpenAI, OpenRouter, DeepSeek, Groq…).
 - [ ] A tampered package fails the signature check and installs nothing.
 - [ ] A machine that is offline shows a readable network error.
 
-## 9. Interface, Arabic and RTL
+## 8. Interface, Arabic and RTL
 
 - [ ] Every screen mirrors in Arabic: sidebar, tabs, dialogs, menus, tables,
       progress bars, chevrons and the switch thumb.
@@ -152,7 +126,7 @@ Use one OpenAI-compatible provider (OpenAI, OpenRouter, DeepSeek, Groq…).
 - [ ] Keyboard shortcuts and the shortcuts dialog still work in both languages.
 - [ ] The update dialog, identity dialog and system check are readable in both.
 
-## 10. Sign-off
+## 9. Sign-off
 
 - [ ] `cargo test`, `cargo clippy --all-targets -- -D warnings`, `npx tsc
       --noEmit`, `npm test` and `npm run build` are clean on a fresh checkout.

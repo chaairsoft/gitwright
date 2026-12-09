@@ -747,7 +747,7 @@ mod tests {
     /// Serves one OpenAI-compatible streaming response on localhost and returns
     /// its base URL. This keeps the planner path (HTTP, SSE, JSON parsing)
     /// covered without a key or a network call.
-    fn mock_llm(content: &'static str) -> String {
+    fn test_provider(content: &'static str) -> String {
         use std::io::{Read, Write};
         use std::net::TcpListener;
 
@@ -815,12 +815,12 @@ mod tests {
     async fn plans_through_a_streaming_endpoint() {
         let dir = repo();
         let root = dir.path().to_str().unwrap();
-        let base_url = mock_llm(
+        let base_url = test_provider(
             r#"{"rationale":"one branch","steps":[{"kind":"createBranch","name":"feat/x","from":null}]}"#,
         );
         let cfg = LlmCfg {
             base_url,
-            model: "mock-model".into(),
+            model: "test-model".into(),
             api_key: "test".into(),
         };
         let cancel = AtomicBool::new(false);
@@ -887,7 +887,7 @@ mod tests {
 
         let steps = vec![
             PlannedStep::CreateBranch {
-                name: "feat/demo".into(),
+                name: "feat/agent-test".into(),
                 from: None,
             },
             PlannedStep::Commit {
@@ -900,7 +900,7 @@ mod tests {
         let result = execute(root, &steps, false, None).await;
 
         assert!(result.error.is_none(), "log: {:?}", result.log);
-        assert_eq!(result.state.summary.branch, "feat/demo");
+        assert_eq!(result.state.summary.branch, "feat/agent-test");
         assert_eq!(result.state.commits.len(), 1);
         assert_eq!(result.log.len(), 3);
         assert!(result.log[2].contains("no action"));

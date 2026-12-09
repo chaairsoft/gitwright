@@ -235,9 +235,9 @@ mod tests {
 
     #[test]
     fn accepts_a_valid_name_and_owner() {
-        assert!(repo_name_error("demo").is_none());
-        assert!(repo_name_error("Demo.repo_2").is_none());
-        assert!(owner_error("acme").is_none());
+        assert!(repo_name_error("repo").is_none());
+        assert!(repo_name_error("Repo.repo_2").is_none());
+        assert!(owner_error("team").is_none());
         assert!(owner_error("").is_none());
     }
 
@@ -245,9 +245,9 @@ mod tests {
     fn rejects_bad_names_and_owners() {
         assert!(repo_name_error("").is_some());
         assert!(repo_name_error(".hidden").is_some());
-        assert!(repo_name_error("demo repo").is_some());
-        assert!(owner_error("-acme").is_some());
-        assert!(owner_error("acme org").is_some());
+        assert!(repo_name_error("repo name").is_some());
+        assert!(owner_error("-team").is_some());
+        assert!(owner_error("team org").is_some());
     }
 }
 
@@ -322,21 +322,21 @@ mod api_tests {
 
     fn spec() -> NewRepository {
         NewRepository {
-            name: "demo".into(),
+            name: "repo".into(),
             owner: String::new(),
-            description: "a demo".into(),
+            description: "a repository".into(),
             private: true,
         }
     }
 
     #[tokio::test]
     async fn creates_for_the_user() {
-        let body = r#"{"html_url":"https://example.test/me/demo","clone_url":"https://example.test/me/demo.git","full_name":"me/demo"}"#;
+        let body = r#"{"html_url":"https://example.test/me/repo","clone_url":"https://example.test/me/repo.git","full_name":"me/repo"}"#;
         let (base, request) = serve(201, body);
 
         let repo = create(&host(base), "ghp_test", "", &spec()).await.unwrap();
 
-        assert_eq!(repo.full_name, "me/demo");
+        assert_eq!(repo.full_name, "me/repo");
         let request = request.recv().unwrap();
         assert!(request.starts_with("POST /user/repos"));
         assert!(request.contains("\"auto_init\":false"));
@@ -346,34 +346,34 @@ mod api_tests {
     #[tokio::test]
     async fn reads_repository_visibility() {
         let body =
-            r#"{"private":true,"visibility":"private","html_url":"https://github.com/me/demo"}"#;
+            r#"{"private":true,"visibility":"private","html_url":"https://github.com/me/repo"}"#;
         let (base, request) = serve(200, body);
         let repo = GitHubRepo {
             owner: "me".into(),
-            name: "demo".into(),
+            name: "repo".into(),
         };
 
         let info = visibility(&host(base), "ghp_test", &repo).await.unwrap();
         assert!(info.private);
         assert_eq!(info.visibility, "private");
-        assert_eq!(info.url, "https://github.com/me/demo");
+        assert_eq!(info.url, "https://github.com/me/repo");
 
         let request = request.recv().unwrap();
-        assert!(request.starts_with("GET /repos/me/demo"));
+        assert!(request.starts_with("GET /repos/me/repo"));
     }
 
     #[tokio::test]
     async fn creates_for_an_organization() {
-        let body = r#"{"html_url":"https://example.test/acme/demo","clone_url":"https://example.test/acme/demo.git","full_name":"acme/demo"}"#;
+        let body = r#"{"html_url":"https://example.test/team/repo","clone_url":"https://example.test/team/repo.git","full_name":"team/repo"}"#;
         let (base, request) = serve(201, body);
 
         let mut spec = spec();
-        spec.owner = "acme".into();
-        create(&host(base), "ghp_test", "acme", &spec)
+        spec.owner = "team".into();
+        create(&host(base), "ghp_test", "team", &spec)
             .await
             .unwrap();
 
         let request = request.recv().unwrap();
-        assert!(request.starts_with("POST /orgs/acme/repos"));
+        assert!(request.starts_with("POST /orgs/team/repos"));
     }
 }

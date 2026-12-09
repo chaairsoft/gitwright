@@ -128,7 +128,7 @@ mod tests {
 
     #[tokio::test]
     async fn creates_a_release() {
-        let (base, request) = serve(r#"{"html_url":"https://github.com/me/demo/releases/v1"}"#);
+        let (base, request) = serve(r#"{"html_url":"https://github.com/me/repo/releases/v1"}"#);
         let host = GitHubHost {
             host: "github.com".into(),
             web_base: "https://github.com".into(),
@@ -137,7 +137,7 @@ mod tests {
         };
         let repo = GitHubRepo {
             owner: "me".into(),
-            name: "demo".into(),
+            name: "repo".into(),
         };
 
         let link = create(
@@ -156,9 +156,9 @@ mod tests {
         .await
         .unwrap();
 
-        assert_eq!(link.url, "https://github.com/me/demo/releases/v1");
+        assert_eq!(link.url, "https://github.com/me/repo/releases/v1");
         let request = request.recv().unwrap();
-        assert!(request.starts_with("POST /repos/me/demo/releases"));
+        assert!(request.starts_with("POST /repos/me/repo/releases"));
         assert!(request.contains("\"tag_name\":\"v1.0.0\""));
         assert!(request.contains("\"draft\":true"));
     }

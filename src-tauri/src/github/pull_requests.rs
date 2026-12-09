@@ -744,7 +744,7 @@ mod tests {
     fn repo() -> GitHubRepo {
         GitHubRepo {
             owner: "me".into(),
-            name: "demo".into(),
+            name: "repo".into(),
         }
     }
 
@@ -760,7 +760,7 @@ mod tests {
 
     #[tokio::test]
     async fn lists_pull_requests() {
-        let body = r#"[{"number":7,"title":"feat: x","state":"open","draft":true,"html_url":"https://example.test/me/demo/pull/7","updated_at":"2026-01-01T00:00:00Z","user":{"login":"octocat"},"head":{"ref":"feat/x","sha":"abc"},"base":{"ref":"main"},"merged_at":null,"mergeable_state":"clean"}]"#;
+        let body = r#"[{"number":7,"title":"feat: x","state":"open","draft":true,"html_url":"https://example.test/me/repo/pull/7","updated_at":"2026-01-01T00:00:00Z","user":{"login":"octocat"},"head":{"ref":"feat/x","sha":"abc"},"base":{"ref":"main"},"merged_at":null,"mergeable_state":"clean"}]"#;
         let (base, request) = serve(200, body);
 
         let pulls = pull_requests(&host(base), "ghp_test", &repo(), "open")
@@ -773,12 +773,12 @@ mod tests {
         assert!(pulls[0].draft);
         assert_eq!(pulls[0].mergeable.as_deref(), Some("CLEAN"));
         let request = request.recv().unwrap();
-        assert!(request.starts_with("GET /repos/me/demo/pulls?state=open"));
+        assert!(request.starts_with("GET /repos/me/repo/pulls?state=open"));
     }
 
     #[tokio::test]
     async fn creates_a_pull_request() {
-        let body = r#"{"html_url":"https://example.test/me/demo/pull/7","number":7}"#;
+        let body = r#"{"html_url":"https://example.test/me/repo/pull/7","number":7}"#;
         let (base, request) = serve(201, body);
 
         let created = create_pull_request(&host(base), "ghp_test", &repo(), new_pr())
@@ -787,7 +787,7 @@ mod tests {
 
         assert_eq!(created.number, Some(7));
         let request = request.recv().unwrap();
-        assert!(request.starts_with("POST /repos/me/demo/pulls"));
+        assert!(request.starts_with("POST /repos/me/repo/pulls"));
         assert!(request.contains("\"head\":\"feat/x\""));
         assert!(request.contains("\"draft\":true"));
     }
@@ -808,7 +808,7 @@ mod tests {
         .unwrap();
 
         let request = request.recv().unwrap();
-        assert!(request.starts_with("POST /repos/me/demo/pulls/7/reviews"));
+        assert!(request.starts_with("POST /repos/me/repo/pulls/7/reviews"));
         assert!(request.contains("\"event\":\"REQUEST_CHANGES\""));
         assert!(request.contains("please fix"));
     }
@@ -829,7 +829,7 @@ mod tests {
         .unwrap();
 
         let request = request.recv().unwrap();
-        assert!(request.starts_with("PATCH /repos/me/demo/pulls/7"));
+        assert!(request.starts_with("PATCH /repos/me/repo/pulls/7"));
         assert!(request.contains("\"title\":\"new title\""));
         assert!(request.contains("\"body\":\"new body\""));
     }
@@ -843,7 +843,7 @@ mod tests {
             .unwrap();
 
         let request = request.recv().unwrap();
-        assert!(request.starts_with("PATCH /repos/me/demo/pulls/7"));
+        assert!(request.starts_with("PATCH /repos/me/repo/pulls/7"));
         assert!(request.contains("\"state\":\"closed\""));
     }
 
@@ -863,7 +863,7 @@ mod tests {
         .unwrap();
 
         let request = request.recv().unwrap();
-        assert!(request.starts_with("PUT /repos/me/demo/pulls/7/merge"));
+        assert!(request.starts_with("PUT /repos/me/repo/pulls/7/merge"));
         assert!(request.contains("\"merge_method\":\"squash\""));
     }
 }

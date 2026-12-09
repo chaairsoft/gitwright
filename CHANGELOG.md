@@ -33,8 +33,7 @@ First public release.
 - AI commit messages, pull request descriptions and release notes.
 - Repository conventions from `.gitwright/rules.md`.
 - Append-only audit log for every write operation.
-- Verification tests execute a real plan against a temporary repository, and
-  `scripts/mock-llm.py` serves an OpenAI-compatible endpoint without a key.
+- Verification tests execute a real plan against a temporary repository.
 
 **Git**
 
