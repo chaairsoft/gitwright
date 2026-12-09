@@ -161,7 +161,7 @@ Every feature of Gitwright with its current status. For the user-facing overview
 
 | Feature | Status | Effort |
 |---|---|---|
-| GitHub Discussions with a welcome guide and bilingual support | ✅ | — |
+| GitHub Discussions with a welcome guide and posting rules | ✅ | — |
 | Discord community after 100–300 active users | 💤 | M |
 
 ## Quality and release
