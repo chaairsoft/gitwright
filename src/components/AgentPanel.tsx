@@ -348,7 +348,7 @@ function AgentPanelBase() {
             {mode === "plan" ? t("agent.hint.plan") : t("agent.hint.explain")}
           </span>
         </div>
-        <div className="flex items-end gap-1.5">
+        <div className="flex items-center gap-1.5">
           <Textarea
             dir="auto"
             value={intent}
