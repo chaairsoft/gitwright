@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, memo } from "react";
+import { useEffect, useRef, useState, memo, lazy, Suspense } from "react";
 import {
   ArrowDown,
   ArrowRightLeft,
@@ -23,6 +23,12 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+
+const MarkdownMessage = lazy(() =>
+  import("@/components/MarkdownMessage").then((module) => ({
+    default: module.MarkdownMessage,
+  })),
+);
 
 const PLAN_SUGGESTIONS: MessageKey[] = [
   "agent.suggest.plan.1",
@@ -269,13 +275,21 @@ function AgentPanelBase() {
                   className={cn(
                     "animate-fade-in rounded-lg px-3 py-2 text-[12px] leading-relaxed",
                     msg.role === "user"
-                      ? "ms-6 bg-accent text-foreground"
+                      ? "ms-6 whitespace-pre-wrap break-words bg-accent text-foreground"
                       : msg.error
-                        ? "border border-destructive/25 bg-destructive/10 text-destructive"
+                        ? "whitespace-pre-wrap break-words border border-destructive/25 bg-destructive/10 text-destructive"
                         : "border border-border bg-card/60 text-foreground/85",
                   )}
                 >
-                  {msg.text}
+                  {msg.role === "assistant" && !msg.error ? (
+                    <Suspense
+                      fallback={<span className="whitespace-pre-wrap">{msg.text}</span>}
+                    >
+                      <MarkdownMessage text={msg.text} />
+                    </Suspense>
+                  ) : (
+                    msg.text
+                  )}
                 </div>
               ),
             )}

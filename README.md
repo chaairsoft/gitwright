@@ -105,6 +105,7 @@ fully bilingual (English/Arabic with true RTL).
 | ✅ Explain / diagnose mode | "Why did the push fail?", "What changed here?" — read-only answers |
 | ✅ Repository rules | `.gitwright/rules.md` injects team conventions into commit/PR prompts |
 | ✅ AI text generation | Commit messages, PR descriptions, release notes from the real diff/commits |
+| ✅ Formatted answers | GitHub-flavored Markdown: headings, lists, tables, code blocks and safe links |
 
 ### Daily Git
 
@@ -247,7 +248,7 @@ These are deliberate or known gaps — not marketing omissions.
 
 ### Testing and security limits
 
-- **94 Rust tests and 22 frontend tests, but no E2E yet.** End-to-end coverage is still missing; the
+- **94 Rust tests and 26 frontend tests, but no E2E yet.** End-to-end coverage is still missing; the
   manual release checklist is in [TESTING.md](TESTING.md).
 - Secret redaction before sending context to the model is **heuristic** (markers and
   patterns). Very short or unlabelled secrets can slip through.

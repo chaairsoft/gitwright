@@ -12,6 +12,9 @@
   built correctly, and OpenCode Go receives a stable session header. The API key field
   comes before the model, and **Load models** fetches the provider's `GET /models` list.
   The pick list shows display names and the request id, not just the raw id.
+- Agent answers render as GitHub-flavored Markdown: headings, lists, tables, code
+  blocks and links. Raw HTML stays disabled, links open in the OS browser and remote
+  images are shown as text.
 
 ## 0.1.0 — 2026-12-09
 

@@ -25,6 +25,14 @@ copyright held by its authors (the Inter Project, Google Inc., the Noto Project,
 Project, IBM Corp., the JetBrains Mono Project and the Fira Code Project respectively). The
 full license text is reproduced at the end of this file.
 
+## Markdown rendering
+
+| Package | License |
+|---|---|
+| `react-markdown` | MIT |
+| `remark-gfm` | MIT |
+| `remark-breaks` | MIT |
+
 ## Bundled WebKitGTK libraries
 
 The Linux **AppImage** bundles the WebKitGTK stack that Tauri links against, including
