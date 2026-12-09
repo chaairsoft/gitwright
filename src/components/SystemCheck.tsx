@@ -109,7 +109,7 @@ function ToolRow({
   );
 }
 
-/** Git, optional gh diagnostics and the identity, with install commands for git. */
+/** Git, the identity and the install commands for this machine. */
 export function SystemPanel({
   diagnostics,
   identity,
@@ -138,12 +138,6 @@ export function SystemPanel({
         value={diagnostics?.gitFound ? diagnostics.git : t("system.missing")}
         command={diagnostics && !diagnostics.gitFound ? commands.git : undefined}
         docs={diagnostics && !diagnostics.gitFound ? commands.gitDocs : undefined}
-      />
-      <ToolRow
-        ok={Boolean(diagnostics?.ghFound)}
-        label={t("system.gh")}
-        value={diagnostics?.ghFound ? diagnostics.gh : t("system.missing")}
-        note={t("system.ghOptional")}
       />
       <div className="rounded-md border border-border/70 bg-background/40 px-2.5 py-2">
         <div className="flex items-center gap-1.5">

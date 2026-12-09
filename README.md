@@ -182,7 +182,7 @@ fully bilingual (English/Arabic with true RTL).
 | ✅ Audit log | Append-only JSONL for every write operation, viewable in-app, 0600, rotated at 2 MB |
 | ✅ Git status | HTTPS helper, SSH agent, the signed-in GitHub account with token scopes and a live `ls-remote` test |
 | ✅ GitHub sign-in | OAuth Device Flow; the token stays in the keychain and no secret is shipped |
-| ✅ System check | Git and optional gh versions, the package manager and the Git install command for this OS |
+| ✅ System check | Git version, the package manager and the Git install command for this OS |
 | ✅ Git identity | Name and email globally or per repository; a banner warns before a commit can fail |
 | ✅ About tab | Version, author, license, links, one-click diagnostics and the update check |
 | ✅ Recent repositories | Remove one entry or clear the list; removing the open repository (or the last entry) returns to the start screen. Repositories on disk are untouched |
@@ -264,16 +264,15 @@ What is shipped, what comes next, what is later and what is out of scope lives i
 | | |
 |---|---|
 | Git | 2.23 or newer (2.30+ recommended) |
-| `gh` | Optional; Gitwright no longer needs it for GitHub features |
+| `gh` | Not required. If git is configured to use it as a credential helper, git keeps doing that |
 | Node.js | 22.22+ |
 | Rust | 1.82+ (stable toolchain) |
 | Linux libs | `libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `patchelf` |
 | macOS | 10.15+ |
 | Windows | WebView2 (installed by the installer if missing) |
 
-Gitwright checks Git (and the optional `gh` helper) on launch and in
-**Settings → About → System check**, and shows the Git install command for the package manager
-it finds (apt, dnf, pacman, zypper, winget, brew).
+Gitwright checks Git on launch and in **Settings → About → System check**, and shows the Git
+install command for the package manager it finds (apt, dnf, pacman, zypper, winget, brew).
 
 The model is any OpenAI-compatible endpoint:
 

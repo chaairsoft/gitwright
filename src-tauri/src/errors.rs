@@ -1,6 +1,6 @@
 //! One error shape for every Tauri command.
 //!
-//! Git, gh, the model provider and the settings layer all fail with free-form
+//! Git, the model provider and the settings layer all fail with free-form
 //! English text. The backend classifies that text once into a stable `code`,
 //! and the UI translates the code. The raw `detail` always travels with it, so
 //! nothing is lost when an error is not recognised.
@@ -12,7 +12,7 @@ use serde::Serialize;
 pub struct ApiError {
     /// Stable identifier the UI maps to a translated sentence, e.g. `gitAuth`.
     pub code: &'static str,
-    /// Original message from git/gh/the provider, kept for troubleshooting.
+    /// Original message from git or the provider, kept for troubleshooting.
     pub detail: String,
 }
 

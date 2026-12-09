@@ -2,8 +2,8 @@
 //!
 //! The API key lives in the OS keychain when the platform provides one
 //! (macOS Keychain, Windows Credential Manager, Secret Service on Linux).
-//! When no secret service is available we fall back to a 0600 file — the same
-//! thing gh does on Linux — and the UI reports which store is in use.
+//! When no secret service is available we fall back to a 0600 file, and the UI
+//! reports which store is in use.
 //! The key is never returned to the webview and never written to logs.
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;

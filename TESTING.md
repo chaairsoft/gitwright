@@ -104,10 +104,9 @@ Use one OpenAI-compatible provider (OpenAI, OpenRouter, DeepSeek, Groq…).
 
 ## 6. GitHub
 
-- [ ] With `gh` missing, a dismissible banner appears with the install command and
-      opens the system check; the GitHub panels say what is missing.
-- [ ] Dismissing the banner hides it for later launches; the system check still reports it.
-- [ ] With `gh` logged out, the sign-in instruction is shown.
+- [ ] With no token, the GitHub panels show a sign-in prompt and the token option.
+- [ ] Sign in with GitHub opens the browser, accepts the code and shows the account.
+- [ ] Sign out removes the token and the panels return to the prompt.
 - [ ] Publish a new public and a new private repository; owner list is correct.
 - [ ] Create a PR (base/head/draft), review it, merge with each strategy.
 - [ ] Mark a draft ready, close and reopen a PR, enable auto-merge.
@@ -122,9 +121,9 @@ Use one OpenAI-compatible provider (OpenAI, OpenRouter, DeepSeek, Groq…).
 - [ ] Saving a repository identity overrides the global one; “Use the global
       identity” removes the local pair.
 - [ ] Invalid name/email and an invalid branch name are refused with a message.
-- [ ] The system check reports git/gh versions, the detected package manager
-      and the install commands for this OS.
-- [ ] Copy diagnostics produces a report with git, gh, identity, model and OS.
+- [ ] The system check reports the Git version, the detected package manager
+      and the Git install command for this OS.
+- [ ] Copy diagnostics produces a report with git, identity, model and OS.
 
 ## 8. Updates (bundled builds only)
 

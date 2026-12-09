@@ -409,11 +409,9 @@ export interface BlameResult {
 export interface DiagnosticsInfo {
   app: string;
   git: string;
-  gh: string;
   os: string;
   arch: string;
   gitFound: boolean;
-  ghFound: boolean;
   /** apt | dnf | pacman | zypper | winget | brew | "" */
   packageManager: string;
 }

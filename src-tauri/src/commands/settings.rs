@@ -19,11 +19,9 @@ use super::e;
 pub struct DiagnosticsInfo {
     app: String,
     git: String,
-    gh: String,
     os: String,
     arch: String,
     git_found: bool,
-    gh_found: bool,
     /// The native package manager, used to suggest install commands.
     /// "apt" | "dnf" | "pacman" | "zypper" | "winget" | "brew" | ""
     package_manager: String,
@@ -119,13 +117,10 @@ pub async fn git_auth_test(url: String) -> Result<auth::AuthTest, ApiError> {
 
 pub fn collect_diagnostics() -> DiagnosticsInfo {
     let git = tool_version("git");
-    let gh = tool_version("gh");
     DiagnosticsInfo {
         app: env!("CARGO_PKG_VERSION").to_string(),
         git_found: git.is_some(),
         git: git.unwrap_or_else(|| "not found".into()),
-        gh_found: gh.is_some(),
-        gh: gh.unwrap_or_else(|| "not found".into()),
         os: std::env::consts::OS.to_string(),
         arch: std::env::consts::ARCH.to_string(),
         package_manager: package_manager(),
