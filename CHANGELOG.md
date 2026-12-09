@@ -1,27 +1,6 @@
 # Changelog
 
-## Unreleased
-
-**Setup and identity**
-
-- System check in About: git and gh versions, the detected package manager and the exact
-  install command for the platform, with a blocking screen when git is missing.
-- A dismissible banner warns when the GitHub CLI is missing and copies the install command;
-  local Git work is never blocked.
-- Git identity dialog: name and email at the global or repository scope, plus a
-  banner that warns before a commit fails for a missing identity. A commit or merge
-  that git rejects for a missing identity now points to the dialog.
-- The About report now includes the identity and package manager.
-
-**Agent verification**
-
-- Tests execute a real plan (branch, commit, noop) against a temporary repository, and
-  check that a protected-branch commit is refused.
-- `scripts/mock-llm.py` serves an OpenAI-compatible endpoint for testing the agent without
-  a key or a model cost.
-- `TESTING.md` is the manual checklist that gates the first public release.
-
-## 0.1.0 — 2026-12-08
+## 0.1.0 — 2026-12-09
 
 First public release.
 
@@ -32,6 +11,8 @@ First public release.
 - AI commit messages, pull request descriptions and release notes.
 - Repository conventions from `.gitwright/rules.md`.
 - Append-only audit log for every write operation.
+- Verification tests execute a real plan against a temporary repository, and
+  `scripts/mock-llm.py` serves an OpenAI-compatible endpoint without a key.
 
 **Git**
 
@@ -50,10 +31,24 @@ First public release.
 
 **GitHub**
 
-- Pull requests: list, details, checks, review, merge strategies, auto-merge, releases.
-- Publish a repository (owner, name, description, public/private).
-- Resolve pull request conflicts locally; draft detection with mark ready.
-- Account, protocol and scope detection.
+- Sign in with GitHub through the OAuth Device Flow. The public client id is
+  injected at build time; the token stays in the OS keychain and no secret ships.
+- HTTPS clone, fetch, pull and push use the stored token through a private process
+  environment. SSH and token-less remotes keep the plain git path.
+- Pull requests: list and details with pagination (up to 1000 items and 3000 files),
+  checks, review, edit, close/reopen, draft/ready, merge strategies and auto-merge.
+- Releases with AI-drafted notes, publishing a repository, and the owner list.
+- Git status: the signed-in account, token scopes, core and GraphQL rate limits with
+  reset time and a low-quota warning, plus a live `ls-remote` test.
+- A `gh` credential helper is only reported as a machine fallback; no feature runs `gh`.
+
+**Setup and identity**
+
+- System check: Git version, package manager and the exact install command for the
+  platform, with a blocking screen when Git is missing.
+- Git identity dialog: name and email at the global or repository scope, plus a
+  banner that warns before a commit fails for a missing identity.
+- The About report includes the identity and package manager.
 
 **Platform**
 
@@ -65,8 +60,12 @@ First public release.
 
 **Known limitations**
 
-- No rebase, reset, revert or force-push in the UI.
+- No release asset upload, branch protection editor, rebase, reset, revert or
+  force-push in the UI.
 - Conflicts are resolved per conflict, not line by line.
 - No worktrees, submodules or LFS management.
 - GitHub only; no GitLab, Bitbucket or Gitea yet.
+- Pagination stops at 1000 list items and 3000 pull request files; check runs read
+  the first page.
+- Fine-grained tokens do not expose scopes, so the scopes row is empty for them.
 - No E2E suite and no Windows runtime testing.

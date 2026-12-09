@@ -1,9 +1,10 @@
-# Internal testing before the first public release
+# Internal testing checklist
 
-`v0.1.0` stays a **draft** and the repository stays **private** until this list
-passes. Nothing here needs a paid model: the mock provider exercises the agent
-locally, and one short pass with a real provider is enough to confirm the
-wire format.
+Run this before publishing a release. The `v0.1.0` pass was recorded on Linux on
+2026-12-09; the macOS and Windows bundles still need an install-and-launch smoke
+test. Nothing here needs a paid model: the mock provider exercises the agent
+locally, and one short pass with a real provider is enough to confirm the wire
+format.
 
 Record the operating system, the app version, pass/fail and a screenshot or log
 for every failure. File the issue with the steps that reproduce it.

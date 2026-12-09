@@ -70,10 +70,15 @@ Every feature of Gitwright with its current status. For the user-facing overview
 | Approve / request changes / comment, edit, close/reopen, draft toggle | ✅ | — |
 | Merge (squash / merge / rebase), auto-merge, delete the head branch | ✅ | — |
 | Releases, with AI-drafted notes | ✅ | — |
+| Release asset upload with progress and cancel | 🚧 | M |
+| Branch protection and rulesets | 🚧 | M |
 | Publish a repository (owner, name, description, public/private) | ✅ | — |
 | Resolve PR conflicts locally from the merge dialog | ✅ | — |
 | Draft detection and "mark ready for review" | ✅ | — |
-| Account, protocol and scope detection | ✅ | — |
+| Sign in with GitHub through the OAuth Device Flow; token in the OS keychain | ✅ | — |
+| Account, token scopes, rate limits, reset time and low-quota warning | ✅ | — |
+| Token-aware HTTPS clone, fetch, pull and push | ✅ | — |
+| List pagination up to 1000 items (3000 pull request files) | ✅ | — |
 | PR diffs, inline comments, threads and resolve | 🚧 | L |
 | Re-run CI checks and show the full logs | 🚧 | S |
 | File tree with a read-only viewer wired to blame and history | 🚧 | M |
@@ -115,7 +120,7 @@ Every feature of Gitwright with its current status. For the user-facing overview
 | Accessibility modes (high contrast, colour-blind, `forced-colors`), theme import/export | 🚧 | M |
 | Font size/density and a live preview in Appearance | 🚧 | S |
 | List virtualization and remote-branch pagination for very large repositories | 🚧 | M |
-| System check with Git and optional gh detection, per-platform install commands | ✅ | — |
+| System check with Git detection and per-platform install commands | ✅ | — |
 | Git identity editor (name, email) with a missing-identity banner | ✅ | — |
 | Single-instance guard so two windows cannot share a repository | 🚧 | S |
 | Multi-repository tabs and detached diff windows | 💤 | L |

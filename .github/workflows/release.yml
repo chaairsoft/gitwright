@@ -15,9 +15,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # The arm runner is often starved; build each Mac target on its own
+          # architecture instead of cross-compiling from one runner.
           - platform: macos-latest
             args: --target aarch64-apple-darwin
-          - platform: macos-latest
+          - platform: macos-15-intel
             args: --target x86_64-apple-darwin
           - platform: ubuntu-22.04
             args: ""
@@ -55,7 +57,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Public OAuth client id, injected at build time. Never a secret.
-          GITHUB_CLIENT_ID: ${{ vars.GITHUB_CLIENT_ID }}
+          # Repository variable: GITWRIGHT_CLIENT_ID (GitHub forbids GITHUB_*).
+          GITHUB_CLIENT_ID: ${{ vars.GITWRIGHT_CLIENT_ID }}
           # Generated once with `npm run tauri signer generate -w <path>`.
           # The public half lives in tauri.conf.json (`plugins.updater.pubkey`).
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}

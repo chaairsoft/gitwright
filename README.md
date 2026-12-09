@@ -150,7 +150,8 @@ fully bilingual (English/Arabic with true RTL).
 | ✅ Auto-merge | Where the repository allows it |
 | ✅ Releases | Create a release with AI-drafted notes |
 | ✅ Publish | Create a public or private repository and push the branch |
-| ✅ Auth status | Detects the account, protocol and token scopes |
+| ✅ GitHub session | Account, token scopes, rate limits and reset time, with a live connection test |
+| ✅ Pagination | Every page of pull requests, files, commits, reviews and organisations |
 
 ### Clone and remotes
 
@@ -245,7 +246,7 @@ These are deliberate or known gaps — not marketing omissions.
 
 ### Testing and security limits
 
-- **83 Rust tests and 18 frontend tests, but no E2E yet.** End-to-end coverage is still missing; the
+- **89 Rust tests and 18 frontend tests, but no E2E yet.** End-to-end coverage is still missing; the
   manual release checklist is in [TESTING.md](TESTING.md).
 - Secret redaction before sending context to the model is **heuristic** (markers and
   patterns). Very short or unlabelled secrets can slip through.
@@ -327,8 +328,9 @@ npm run tauri build
 Artifacts land in `src-tauri/target/release/bundle/`. On Linux that means deb, rpm and
 AppImage; on macOS a `.app`/`.dmg`; on Windows an `.msi`/`.exe`.
 
-Official releases get the public `GITHUB_CLIENT_ID` from the repository variable of the same
-name. This is not a secret, but it is injected at build time so forks do not reuse the
+Official releases get the public build-time `GITHUB_CLIENT_ID` from the
+`GITWRIGHT_CLIENT_ID` repository variable (GitHub rejects variable names that start with
+`GITHUB_`). This is not a secret, but it is injected at build time so forks do not reuse the
 official OAuth app by accident. A build without it simply hides the GitHub sign-in button.
 
 Pushing a `v*` tag runs [`.github/workflows/release.yml`](.github/workflows/release.yml),
@@ -366,8 +368,8 @@ header while an update waits, and **Settings → About → Check now** runs the 
   switching tabs does not stop it, a verified package is reused after a restart, and a
   system notification plus a toast announce that it is ready. It can be cancelled while it
   downloads.
-- Public repositories need no token. Private ones would need request headers, which are not
-  exposed yet.
+- Private repositories and GitHub write actions need a token. It lives in the OS keychain,
+  never reaches the webview, and errors are masked.
 - Development builds skip checks; the updater only runs in a real bundle.
 - If the repository moves, update `plugins.updater.endpoints` in `tauri.conf.json`.
 
@@ -418,8 +420,9 @@ does in the terminal.
 9. **The key never returns to the webview.** `apiKey` is always sent empty; the UI only shows
    where it is stored.
 10. **No `--no-verify`.** Repository hooks behave normally.
-11. **Credentials stay in Git.** Gitwright never asks for hosting credentials; git uses your
-    helper or SSH agent. The auth panel shows the state and masks anything secret.
+11. **Credentials stay in the OS keychain.** GitHub tokens live there and reach git only
+    through a private process environment; they never enter the webview or logs. Git can
+    still use your own helper or SSH agent.
 12. **Free text is not a flag.** Values use `--flag=value`, PR state is an allowlist, and tags
     are validated with `check-ref-format`.
 13. **Least privilege.** The Tauri capability set allows only `core`, `dialog`, `opener`,
@@ -461,7 +464,7 @@ reset from `Settings → Appearance`.
 ## Tests and CI
 
 ```bash
-cargo test --manifest-path src-tauri/Cargo.toml     # 83 tests
+cargo test --manifest-path src-tauri/Cargo.toml     # 89 tests
 npm test                                            # 18 frontend tests
 npm run build                                       # typecheck + bundle
 npm test                                            # Vitest
