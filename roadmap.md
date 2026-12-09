@@ -13,7 +13,8 @@ user-facing overview, see [README.md](README.md). Arabic version:
 **Effort** for pending work: S (days), M (1–2 weeks), L (a month), XL (a project).
 
 Limitations listed in the README that can be closed appear here as planned work. Inherent
-constraints, such as repository hooks running normally, stay in the README.
+constraints, such as repository hooks running normally, and cost-bound items, such as platform
+code signing, stay in the README.
 
 ## Agent
 
@@ -189,5 +190,4 @@ constraints, such as repository hooks running normally, stay in the README.
 | Issue and pull request templates | ✅ | — |
 | Publish v0.2.0 | ✅ | — |
 | Make the repository public so the updater can serve it | 🚧 | S |
-| Code signing and notarization (Authenticode, Apple) | 💤 | M |
 | Sandboxed packaging (Flatpak/Snap) that still reaches git config, the SSH agent and the keychain | 💤 | L |

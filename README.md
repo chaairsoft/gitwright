@@ -53,9 +53,35 @@ Installers are attached to the [latest release](https://github.com/chaairsoft/gi
 | macOS, Apple Silicon | `aarch64.dmg` |
 | macOS, Intel | `x64.dmg` |
 
-The AppImage needs `chmod +x` before the first run. macOS and Windows builds are not
-code-signed, so the OS warns on first launch. Files ending in `.sig`, `.app.tar.gz` and
-`latest.json` belong to the automatic updater, not to installation.
+The AppImage needs `chmod +x` before the first run. Files ending in `.sig`, `.app.tar.gz`
+and `latest.json` belong to the automatic updater, not to installation.
+
+### Why the OS warns
+
+Gitwright is open source (MIT), and every release is built by CI from the tagged commit.
+The installers are **not code-signed**, so the operating system may warn on first launch:
+
+- **Windows** may show *"Windows protected your PC"* or an unknown-publisher warning from
+  SmartScreen.
+- **macOS** may show *"cannot be opened because the developer cannot be verified"* or a
+  Gatekeeper warning.
+
+Code signing requires paid certificates and accounts that this project does not currently
+budget for; it is not a malware signal:
+
+- A Windows Authenticode certificate must be bought from a certificate authority and renewed
+  every year. EV certificates cost more.
+- macOS signing and notarization require a paid Apple Developer Program membership.
+
+Only bypass the warning for a file downloaded from the official
+[Releases](https://github.com/chaairsoft/gitwright/releases) page. On macOS, move the app to
+Applications, then right-click it and choose **Open**, or allow it in
+**System Settings → Privacy & Security**. On Windows, choose **More info → Run anyway** only
+if you trust the download. Never disable SmartScreen or Gatekeeper system-wide. The automatic
+updater payloads are signed separately with minisign and verified before installation.
+
+If you prefer not to trust an unsigned binary, build from source: the code is open and CI
+builds every release from the tagged commit.
 
 ---
 
@@ -263,7 +289,8 @@ These are deliberate or known gaps — not marketing omissions.
   those builds are not exercised at runtime. Windows CRLF, long paths, `git.exe` and the
   credential manager remain unverified, and the app has not been manually tested on a Mac.
 - **Binaries are not code-signed** (no Apple notarization, no Windows Authenticode), so the
-  OS will warn on first launch. The updater payload itself *is* signed and verified.
+  OS will warn on first launch. [Download](#download) explains the warning and the signing
+  constraints; the updater payload itself *is* signed and verified.
 - **No sandbox packaging** (Flatpak/Snap): they would block access to `~/.gitconfig`, the
   SSH agent and the keychain.
 - **No single-instance guard**; two windows can open the same repository.
