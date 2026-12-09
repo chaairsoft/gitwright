@@ -140,7 +140,6 @@ Every feature of Gitwright with its current status. For the user-facing overview
 | Full icon set (`.ico`, `.icns`, store assets), MIT license | ✅ | — |
 | Typed Rust error codes translated in the UI | ✅ | — |
 | File watcher that refreshes after external edits, commits and checkouts | ✅ | — |
-| CI and release hardening: permissions, timeouts, version/tag gate, environment approval, Dependabot | ✅ | — |
 | Window state persistence and command palette (`⌘K`) | 🚧 | S |
 | Open in external editor at the selected line; desktop notifications; tray icon | 🚧 | M |
 | Accessibility modes (high contrast, colour-blind, `forced-colors`), theme import/export | 🚧 | M |

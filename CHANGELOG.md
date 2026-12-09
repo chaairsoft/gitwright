@@ -21,10 +21,6 @@
   and merge state, plus the commits and diff introduced since the default branch.
 - A pull request opened by a plan without an explicit base uses the repository's real
   default branch instead of a hardcoded `main`.
-- CI and release hardening: read-only CI token, job timeouts, pinned runner images, a
-  version/tag check, a `release` environment gate, Rust caching in the release build,
-  weekly Dependabot updates, and a release body with a direct download table generated
-  from `CHANGELOG.md`.
 
 ## 0.1.0 — 2026-12-09
 

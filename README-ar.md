@@ -313,8 +313,6 @@ npm run tauri dev      # أو: npm run app
 | `cargo test --manifest-path src-tauri/Cargo.toml` | اختبارات Rust |
 | `cargo fmt --manifest-path src-tauri/Cargo.toml` | تنسيق Rust |
 | `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings` | تحليل Rust |
-| `npm run check:versions` | فحص إصدارات package وCargo وTauri والوسم |
-| `npm run release:notes` | طباعة جسم الإصدار مع جدول التحميل |
 
 افتح **Settings** بـ`⌘,` / `Ctrl+,`، واضبط base URL والنموذج والمفتاح، ثم اختر مستودعًا.
 ميزات النموذج تبقى معطّلة (برسالة واضحة) حتى يُضبط المفتاح.
@@ -330,14 +328,8 @@ npm run tauri build
 المخرجات في `src-tauri/target/release/bundle/`: على Linux ‏deb وrpm وAppImage، وعلى macOS
 ‏`.app`/`.dmg`، وعلى Windows ‏`.msi`/`.exe`.
 
-دفع وسم `v*` يشغّل [`.github/workflows/release.yml`](.github/workflows/release.yml).
-أولًا تتحقق بوابة من تطابق إصدارات package وCargo وTauri، وأن الوسم على `main`، وأن
-بيئة `release` وافقت على التشغيل. ثم يبني على Linux وmacOS (Apple Silicon + Intel)
-وWindows، على صور runners محددة، ويرفع **مسودة** إصدار. يُولَّد جسم الإصدار من
-`CHANGELOG.md` مع جدول تحميل مباشر.
-
-قبل أول وسم، أنشئ **بيئة `release`** في إعدادات المستودع مع مراجعين مطلوبين. واحمِ
-وسوم `v*`. يشغّل CI فحص الإصدارات أيضًا، ويحدّث Dependabot حزم npm وCargo وActions.
+دفع وسم `v*` يشغّل [`.github/workflows/release.yml`](.github/workflows/release.yml) الذي
+يبني على Linux وmacOS (arm64 + x64) وWindows، ويرفع **مسودة** إصدار مع ملف التحديث.
 
 ولّد زوج مفاتيح التوقيع مرة واحدة:
 
