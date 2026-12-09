@@ -196,6 +196,12 @@ export const api = {
   diagnostics: () => call<DiagnosticsInfo>("diagnostics"),
   githubRemotes: (repo: string) =>
     call<GitHubRemote[]>("github_remotes", { repo }),
+  loadAgentHistory: (repo: string) =>
+    call<unknown[]>("load_agent_history", { repo }),
+  saveAgentHistory: (repo: string, messages: unknown[]) =>
+    call<void>("save_agent_history", { repo, messages }),
+  clearAgentHistory: (repo: string) =>
+    call<void>("clear_agent_history", { repo }),
   githubLoginAvailable: () => call<boolean>("github_login_available"),
   startGitHubLogin: () => call<DeviceCode>("start_github_login"),
   pollGitHubLogin: (deviceCode: string) =>

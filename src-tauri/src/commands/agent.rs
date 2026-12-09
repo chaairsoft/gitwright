@@ -16,6 +16,28 @@ use super::repository::{begin_llm, end_llm, LlmControl};
 // ---------------------------------------------------------------------------
 
 #[tauri::command]
+pub fn load_agent_history(
+    app: AppHandle,
+    repo: String,
+) -> Result<Vec<serde_json::Value>, ApiError> {
+    crate::agent_history::load(&app, &repo).map_err(e)
+}
+
+#[tauri::command]
+pub fn save_agent_history(
+    app: AppHandle,
+    repo: String,
+    messages: Vec<serde_json::Value>,
+) -> Result<(), ApiError> {
+    crate::agent_history::save(&app, &repo, messages).map_err(e)
+}
+
+#[tauri::command]
+pub fn clear_agent_history(app: AppHandle, repo: String) -> Result<(), ApiError> {
+    crate::agent_history::clear(&app, &repo).map_err(e)
+}
+
+#[tauri::command]
 pub async fn generate_commit_message(
     app: AppHandle,
     control: tauri::State<'_, LlmControl>,

@@ -27,6 +27,9 @@
   itself.
 - The Agent composer places Send and Stop outside the text area instead of overlaying the
   text.
+- Agent conversations persist per repository in a private `0600` app-data file, capped at
+  50 messages. Clear conversation deletes it, and an interrupted plan is marked failed
+  instead of being resumed automatically.
 
 ## 0.1.0 — 2026-12-09
 

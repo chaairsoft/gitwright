@@ -177,6 +177,78 @@ const uid = () =>
     ? crypto.randomUUID()
     : Math.random().toString(36).slice(2);
 
+let agentSaveTimer: ReturnType<typeof setTimeout> | undefined;
+let pendingAgentSave: { root: string; messages: AgentMessage[] } | null = null;
+
+function cancelAgentSave() {
+  if (agentSaveTimer) clearTimeout(agentSaveTimer);
+  agentSaveTimer = undefined;
+  pendingAgentSave = null;
+}
+
+async function flushAgentSave() {
+  if (!pendingAgentSave) return;
+  const pending = pendingAgentSave;
+  pendingAgentSave = null;
+  if (agentSaveTimer) clearTimeout(agentSaveTimer);
+  agentSaveTimer = undefined;
+  try {
+    await api.saveAgentHistory(pending.root, pending.messages);
+  } catch {
+    /* history is best effort */
+  }
+}
+
+function scheduleAgentSave(root: string, messages: AgentMessage[]) {
+  if (!root || messages.length === 0) return;
+  pendingAgentSave = { root, messages };
+  if (agentSaveTimer) clearTimeout(agentSaveTimer);
+  agentSaveTimer = setTimeout(() => {
+    void flushAgentSave();
+  }, 600);
+}
+
+/** Rejects malformed stored data and turns an interrupted plan into history. */
+function resumeAgentHistory(value: unknown): AgentMessage[] {
+  if (!Array.isArray(value)) return [];
+  const result: AgentMessage[] = [];
+  for (const item of value.slice(-50)) {
+    if (!item || typeof item !== "object") continue;
+    const message = item as Record<string, unknown>;
+    const id = typeof message.id === "string" ? message.id : uid();
+    if (message.role === "user" && typeof message.text === "string") {
+      result.push({ id, role: "user", text: message.text });
+    } else if (message.role === "assistant" && typeof message.text === "string") {
+      result.push({
+        id,
+        role: "assistant",
+        text: message.text,
+        error: message.error === true,
+      });
+    } else if (message.role === "plan" && message.plan && typeof message.plan === "object") {
+      const plan = message.plan as Plan;
+      if (!Array.isArray(plan.steps) || typeof plan.rationale !== "string") continue;
+      const interrupted = message.status === "pending" || message.status === "running";
+      const log = Array.isArray(message.log)
+        ? message.log.filter((line): line is string => typeof line === "string")
+        : [];
+      result.push({
+        id,
+        role: "plan",
+        plan,
+        status: interrupted ? "failed" : message.status === "done" ? "done" : "failed",
+        log,
+        error: interrupted
+          ? tr("agent.resumeInterrupted")
+          : typeof message.error === "string"
+            ? message.error
+            : undefined,
+      });
+    }
+  }
+  return result;
+}
+
 export const useStore = create<Store>((set, get) => {
   const toast = (kind: Toast["kind"], text: string) =>
     set((s) => ({ toasts: [...s.toasts.slice(-3), { id: uid(), kind, text }] }));
@@ -264,6 +336,7 @@ export const useStore = create<Store>((set, get) => {
     },
 
     openRepo: async (path) => {
+      await flushAgentSave();
       set({
         busy: tr("busy.opening"),
         pulls: [],
@@ -292,6 +365,8 @@ export const useStore = create<Store>((set, get) => {
         if (state.summary.merging && state.summary.mergeMessage) {
           set({ message: state.summary.mergeMessage });
         }
+        const history = await api.loadAgentHistory(state.summary.root).catch(() => []);
+        set({ agent: resumeAgentHistory(history) });
         await get().loadStashes();
       } catch (err) {
         // Not a repository yet: offer to create one instead of failing.
@@ -303,6 +378,7 @@ export const useStore = create<Store>((set, get) => {
     },
 
     initRepo: async (path) => {
+      await flushAgentSave();
       set({
         busy: tr("busy.initializing"),
         initPrompt: null,
@@ -326,6 +402,8 @@ export const useStore = create<Store>((set, get) => {
         });
         const settings = await api.getSettings();
         set({ settings });
+        const history = await api.loadAgentHistory(state.summary.root).catch(() => []);
+        set({ agent: resumeAgentHistory(history) });
         await get().loadStashes();
         toast("success", tr("toast.initialized", { path }));
       } catch (err) {
@@ -796,6 +874,7 @@ export const useStore = create<Store>((set, get) => {
 
     removeRecent: async (path) => {
       try {
+        await flushAgentSave();
         const settings = await api.removeRecentRepo(path);
         // Removing the open repository, or the last entry, closes the workspace
         // and returns to the start screen instead of showing a repo that is no
@@ -811,6 +890,7 @@ export const useStore = create<Store>((set, get) => {
 
     clearRecents: async () => {
       try {
+        await flushAgentSave();
         const settings = await api.clearRecentRepos();
         set({ settings, ...closedRepo() });
         void api.unwatchRepo();
@@ -926,6 +1006,7 @@ export const useStore = create<Store>((set, get) => {
         }
       } finally {
         set({ agentBusy: false });
+        void flushAgentSave();
       }
     },
 
@@ -992,9 +1073,15 @@ export const useStore = create<Store>((set, get) => {
         }));
         toast("error", errorText(err));
       }
+      void flushAgentSave();
     },
 
-    clearAgent: () => set({ agent: [] }),
+    clearAgent: () => {
+      const root = get().state?.summary.root;
+      cancelAgentSave();
+      if (root) void api.clearAgentHistory(root).catch(() => undefined);
+      set({ agent: [] });
+    },
 
     loadPullRequests: async (filter) => {
       const state = get().state;
@@ -1226,4 +1313,11 @@ export const useStore = create<Store>((set, get) => {
       }
     },
   };
+});
+
+useStore.subscribe((state, previous) => {
+  if (state.agent === previous.agent) return;
+  const root = state.state?.summary.root;
+  if (!root || state.agent.length === 0) return;
+  scheduleAgentSave(root, state.agent);
 });

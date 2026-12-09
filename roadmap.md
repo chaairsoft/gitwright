@@ -26,6 +26,8 @@ Every feature of Gitwright with its current status. For the user-facing overview
 | Optional toggle and short-lived cache for the GitHub context | 🚧 | S |
 | Explain a failed check from its output and annotations | 🚧 | M |
 | Repository statistics in context: commits, branches, tags, stashes and working tree | ✅ | — |
+| Per-repository conversation history with a clear action | ✅ | — |
+| Dockable Agent side panel beside Changes and PRs, with a tab fallback on narrow screens | 🚧 | M |
 
 ## Git
 

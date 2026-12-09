@@ -854,5 +854,6 @@
   "agent.suggest.explain.release": "لخّص آخر خمسة commits على {branch} لملاحظات إصدار",
   "agent.suggest.explain.stats": "كم عدد الـcommits والفروع والوسوم في هذا المستودع؟",
   "agent.suggest.explain.workingTree": "ما الموجود في شجرة العمل الآن ({count} ملفًا)؟",
-  "agent.send": "إرسال"
+  "agent.send": "إرسال",
+  "agent.resumeInterrupted": "أُغلق التطبيق قبل تنفيذ هذه الخطة. اطلبها من جديد."
 }

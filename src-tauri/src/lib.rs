@@ -1,4 +1,5 @@
 mod agent;
+mod agent_history;
 mod audit;
 mod auth;
 pub mod commands;

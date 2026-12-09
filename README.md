@@ -108,6 +108,7 @@ fully bilingual (English/Arabic with true RTL).
 | ✅ Formatted answers | GitHub-flavored Markdown: headings, lists, tables, code blocks and safe links |
 | ✅ Real context | Branch, remotes, upstream, ahead/behind, diff, recent commits and repository counts |
 | ✅ Live examples | Suggestion chips use the current branch, base and upstream, and submit the translated prompt |
+| ✅ Conversation history | Per repository, local `0600` file capped at 50 messages; Clear deletes it |
 
 ### Daily Git
 
@@ -250,7 +251,7 @@ These are deliberate or known gaps — not marketing omissions.
 
 ### Testing and security limits
 
-- **95 Rust tests and 26 frontend tests, but no E2E yet.** End-to-end coverage is still missing.
+- **98 Rust tests and 26 frontend tests, but no E2E yet.** End-to-end coverage is still missing.
 - Secret redaction before sending context to the model is **heuristic** (markers and
   patterns). Very short or unlabelled secrets can slip through.
 - The app inherits your Git identity: it can reach anything your credentials can. There are
@@ -480,7 +481,7 @@ reset from `Settings → Appearance`.
 ## Tests and CI
 
 ```bash
-cargo test --manifest-path src-tauri/Cargo.toml     # 95 tests
+cargo test --manifest-path src-tauri/Cargo.toml     # 98 tests
 npm test                                            # 18 frontend tests
 npm run build                                       # typecheck + bundle
 npm test                                            # Vitest
