@@ -16,6 +16,7 @@ import { useI18n, type MessageKey } from "@/lib/i18n";
 import { api, errorText } from "@/lib/ipc";
 import type { Settings } from "@/lib/types";
 import { markOnboardingDone } from "@/lib/onboarding";
+import { isLocalAiBaseUrl } from "@/lib/providers";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { CloneDialog } from "@/components/CloneDialog";
@@ -88,7 +89,7 @@ export function Onboarding({
   };
 
   const testConnection = async () => {
-    if (!apiKey.trim()) {
+    if (!apiKey.trim() && !isLocalAiBaseUrl(baseUrl)) {
       toast("info", t("settings.testReenter"));
       return;
     }
@@ -108,7 +109,9 @@ export function Onboarding({
   const canSaveModel =
     baseUrl.trim().length > 0 &&
     model.trim().length > 0 &&
-    (apiKey.trim().length > 0 || !!settings?.hasApiKey);
+    (apiKey.trim().length > 0 ||
+      !!settings?.hasApiKey ||
+      isLocalAiBaseUrl(baseUrl));
 
   const bullets: { icon: React.ReactNode; text: MessageKey }[] = [
     { icon: <ShieldCheck className="size-3.5 text-primary" />, text: "onb.welcome.p1" },

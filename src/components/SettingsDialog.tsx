@@ -27,6 +27,11 @@ import {
   XCircle,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
+import {
+  AI_PROVIDER_PRESETS,
+  findProviderPreset,
+  isLocalAiBaseUrl,
+} from "@/lib/providers";
 import { api, errorText } from "@/lib/ipc";
 import type {
   AuditEntry,
@@ -256,6 +261,9 @@ function SettingsDialogBase({
   const [tab, setTab] = useState("appearance");
   const [baseUrl, setBaseUrl] = useState("");
   const [model, setModel] = useState("");
+  const [provider, setProvider] = useState("custom");
+  const [models, setModels] = useState<string[]>([]);
+  const [modelsLoading, setModelsLoading] = useState(false);
   const [apiKey, setApiKey] = useState("");
   const [protectMain, setProtectMain] = useState(true);
   const [testing, setTesting] = useState(false);
@@ -292,6 +300,8 @@ function SettingsDialogBase({
     if (open && settings) {
       setBaseUrl(settings.baseUrl);
       setModel(settings.model);
+      setProvider(findProviderPreset(settings.baseUrl)?.id ?? "custom");
+      setModels([]);
       setApiKey("");
       setProtectMain(settings.protectMain);
       setTab(initialTab ?? "appearance");
@@ -491,6 +501,45 @@ function SettingsDialogBase({
     }
   };
 
+  const providerPreset =
+    AI_PROVIDER_PRESETS.find((entry) => entry.id === provider) ?? null;
+  const localEndpoint = Boolean(providerPreset?.local) || isLocalAiBaseUrl(baseUrl);
+
+  const chooseProvider = (id: string) => {
+    setProvider(id);
+    setModels([]);
+    const preset = AI_PROVIDER_PRESETS.find((entry) => entry.id === id);
+    if (preset?.baseUrl) setBaseUrl(preset.baseUrl);
+  };
+
+  const updateBaseUrl = (value: string) => {
+    setBaseUrl(value);
+    setModels([]);
+    setProvider(findProviderPreset(value)?.id ?? "custom");
+  };
+
+  const loadModels = async () => {
+    if (!baseUrl.trim()) {
+      toast("info", t("settings.baseUrlRequired"));
+      return;
+    }
+    setModelsLoading(true);
+    try {
+      const list = await api.listLlmModels(
+        baseUrl.trim(),
+        apiKey.trim(),
+        providerPreset?.modelsUrl,
+      );
+      setModels(list);
+      if (!model.trim() && list.length > 0) setModel(list[0]);
+      toast("success", t("settings.modelsFound", { count: list.length }));
+    } catch (err) {
+      toast("error", errorText(err));
+    } finally {
+      setModelsLoading(false);
+    }
+  };
+
   const save = async () => {
     if (!settings) return;
     const next: Settings = {
@@ -505,11 +554,11 @@ function SettingsDialogBase({
   };
 
   const test = async () => {
-    if (!apiKey.trim() && !settings?.hasApiKey) {
+    if (!localEndpoint && !apiKey.trim() && !settings?.hasApiKey) {
       toast("info", t("settings.testNoKey"));
       return;
     }
-    if (!apiKey.trim()) {
+    if (!localEndpoint && !apiKey.trim()) {
       toast("info", t("settings.testReenter"));
       return;
     }
@@ -981,21 +1030,37 @@ function SettingsDialogBase({
 
               {tab === "model" ? (
                 <div className="grid gap-4">
+                  <Field
+                    label={t("settings.provider")}
+                    hint={
+                      providerPreset?.local
+                        ? t("settings.providerLocal")
+                        : providerPreset?.opencode
+                          ? t("settings.providerOpenCode")
+                          : providerPreset?.compatibility
+                            ? t("settings.providerCompatibility")
+                            : t("settings.providerHint")
+                    }
+                  >
+                    <Select value={provider} onValueChange={chooseProvider}>
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {AI_PROVIDER_PRESETS.map((entry) => (
+                          <SelectItem key={entry.id} value={entry.id}>
+                            {entry.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </Field>
+
                   <Field label={t("settings.baseUrl")} hint={t("settings.baseUrlHint")}>
                     <Input
                       value={baseUrl}
-                      onChange={(e) => setBaseUrl(e.target.value)}
+                      onChange={(e) => updateBaseUrl(e.target.value)}
                       placeholder="https://…/v1"
-                      spellCheck={false}
-                      className="font-mono text-[12px]"
-                    />
-                  </Field>
-
-                  <Field label={t("settings.model")} hint={t("settings.modelHint")}>
-                    <Input
-                      value={model}
-                      onChange={(e) => setModel(e.target.value)}
-                      placeholder="provider/model-name"
                       spellCheck={false}
                       className="font-mono text-[12px]"
                     />
@@ -1003,7 +1068,11 @@ function SettingsDialogBase({
 
                   <Field
                     label={t("settings.apiKey")}
-                    hint={`${keyStorageLabel()} ${settings?.hasApiKey ? t("settings.key.keep") : ""}`.trim()}
+                    hint={
+                      localEndpoint
+                        ? t("settings.apiKeyLocal")
+                        : `${keyStorageLabel()} ${settings?.hasApiKey ? t("settings.key.keep") : ""}`.trim()
+                    }
                   >
                     <div className="relative">
                       <KeyRound className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground/60" />
@@ -1011,11 +1080,51 @@ function SettingsDialogBase({
                         type="password"
                         value={apiKey}
                         onChange={(e) => setApiKey(e.target.value)}
-                        placeholder={settings?.hasApiKey ? "•••••••••••• (unchanged)" : "sk-…"}
+                        placeholder={
+                          settings?.hasApiKey
+                            ? "•••••••••••• (unchanged)"
+                            : localEndpoint
+                              ? t("settings.apiKeyOptional")
+                              : "sk-…"
+                        }
                         autoComplete="off"
                         className="ps-8 font-mono text-[12px]"
                       />
                     </div>
+                  </Field>
+
+                  <Field label={t("settings.model")} hint={t("settings.modelHint")}>
+                    <div className="flex gap-1.5">
+                      <Input
+                        list="llm-model-options"
+                        value={model}
+                        onChange={(e) => setModel(e.target.value)}
+                        placeholder={providerPreset?.modelPlaceholder ?? "provider/model-name"}
+                        spellCheck={false}
+                        className="flex-1 font-mono text-[12px]"
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-8 shrink-0 gap-1.5"
+                        onClick={() => void loadModels()}
+                        disabled={modelsLoading || !baseUrl.trim()}
+                        title={t("settings.loadModelsHint")}
+                      >
+                        {modelsLoading ? (
+                          <Loader2 className="size-3.5 animate-spin" />
+                        ) : (
+                          <RefreshCw className="size-3.5" />
+                        )}
+                        {t("settings.loadModels")}
+                      </Button>
+                    </div>
+                    <datalist id="llm-model-options">
+                      {models.map((id) => (
+                        <option key={id} value={id} />
+                      ))}
+                    </datalist>
                   </Field>
 
                   <div className="flex items-center justify-between rounded-md border border-border bg-card/40 px-3 py-2">

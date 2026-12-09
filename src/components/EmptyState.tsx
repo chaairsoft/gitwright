@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useI18n } from "@/lib/i18n";
+import { isLocalAiBaseUrl } from "@/lib/providers";
 import { Button } from "@/components/ui/button";
 import { CloneDialog } from "@/components/CloneDialog";
 
@@ -86,7 +87,7 @@ function EmptyStateBase() {
         <span className="flex items-center gap-1">
           <Sparkles className="size-3" /> {t("empty.engine")}
         </span>
-        {settings?.hasApiKey ? (
+        {settings?.hasApiKey || isLocalAiBaseUrl(settings?.baseUrl ?? "") ? (
           <span className="text-success/80">{t("empty.connected")}</span>
         ) : (
           <span className="text-warning/80">{t("empty.noKey")}</span>

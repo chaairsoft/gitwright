@@ -125,7 +125,11 @@ Every feature of Gitwright with its current status. For the user-facing overview
 | Git identity editor (name, email) with a missing-identity banner | ✅ | — |
 | Single-instance guard so two windows cannot share a repository | 🚧 | S |
 | Multi-repository tabs and detached diff windows | 💤 | L |
-| Local model presets (Ollama / LM Studio), provider profiles, proxy support | 💤 | M |
+| Provider presets that fill the base URL, including local Ollama and LM Studio | ✅ | — |
+| Local endpoints without an API key | ✅ | — |
+| Environment proxy support (`HTTP(S)_PROXY`, `NO_PROXY`) | ✅ | — |
+| Fetch the model list from `GET /models` and pick an id | ✅ | — |
+| Multiple saved provider profiles with separate keys | 🚧 | M |
 | Cost and rate limits with usage display | 💤 | M |
 
 ## Quality and release

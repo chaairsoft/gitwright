@@ -5,6 +5,12 @@
 - Show whether the GitHub repository is public, private or internal in the header.
 - Remove the duplicate "Open repository folder" entry from the sidebar; the header
   button stays.
+- Settings → Model gains provider presets that fill the OpenAI-compatible base URL for
+  OpenAI, Anthropic, Google Gemini, xAI, DeepSeek, Mistral, Groq, OpenRouter, Together,
+  Fireworks, Perplexity, OpenCode and OpenCode Go. Ollama and LM Studio work without an
+  API key, Custom accepts a full `/chat/completions` URL, versioned compatibility paths are
+  built correctly, and OpenCode Go receives a stable session header. The API key field
+  comes before the model, and **Load models** fetches the provider's `GET /models` list.
 
 ## 0.1.0 — 2026-12-09
 

@@ -6,7 +6,8 @@
 //! shared flag stops the request between chunks.
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, Instant};
+use std::sync::OnceLock;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 pub struct LlmCfg {
     pub base_url: String,
@@ -14,20 +15,54 @@ pub struct LlmCfg {
     pub api_key: String,
 }
 
-/// Accepts `https://host`, `https://host/v1`, or a full chat-completions URL.
+/// Accepts `https://host`, `https://host/v1`, a versioned compatibility path
+/// such as Gemini's `/v1beta/openai`, or a full chat-completions URL.
 fn endpoint(base: &str) -> String {
     let b = base.trim().trim_end_matches('/');
     if b.ends_with("/chat/completions") {
-        b.to_string()
-    } else if b.ends_with("/v1") {
+        return b.to_string();
+    }
+    let path = b.split_once("://").map(|(_, rest)| rest).unwrap_or(b);
+    let versioned = path
+        .split('/')
+        .any(|segment| matches!(segment, "v1" | "v1beta" | "v2" | "openai" | "api"));
+    if versioned {
         format!("{b}/chat/completions")
     } else {
         format!("{b}/v1/chat/completions")
     }
 }
 
+/// A stable id for this process, used by OpenCode Go routing.
+fn session_id() -> &'static str {
+    static SESSION: OnceLock<String> = OnceLock::new();
+    SESSION.get_or_init(|| {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|value| value.as_nanos())
+            .unwrap_or(0);
+        format!("gitwright-{}-{nanos}", std::process::id())
+    })
+}
+
+/// A server running on this machine normally ignores the bearer token.
+pub fn is_local(base: &str) -> bool {
+    let lower = base.trim().to_ascii_lowercase();
+    let authority = lower
+        .split_once("://")
+        .map(|(_, rest)| rest)
+        .unwrap_or(&lower)
+        .split('/')
+        .next()
+        .unwrap_or("");
+    authority.starts_with("localhost")
+        || authority.starts_with("127.0.0.1")
+        || authority.starts_with("[::1]")
+        || authority.starts_with("0.0.0.0")
+}
+
 fn validate(cfg: &LlmCfg) -> Result<(), String> {
-    if cfg.api_key.trim().is_empty() {
+    if cfg.api_key.trim().is_empty() && !is_local(&cfg.base_url) {
         return Err("No API key configured. Open Settings and add one.".into());
     }
     if cfg.base_url.trim().is_empty() {
@@ -82,19 +117,24 @@ where
         .build()
         .map_err(|e| format!("could not create http client: {e}"))?;
 
-    let resp = client
+    let mut request = client
         .post(endpoint(&cfg.base_url))
-        .bearer_auth(cfg.api_key.trim())
-        .json(&body)
-        .send()
-        .await
-        .map_err(|e| {
-            if cancel.load(Ordering::SeqCst) {
-                "cancelled".to_string()
-            } else {
-                format!("request failed: {e}")
-            }
-        })?;
+        .header(
+            "User-Agent",
+            format!("Gitwright/{}", env!("CARGO_PKG_VERSION")),
+        )
+        .header("x-opencode-session", session_id())
+        .json(&body);
+    if !cfg.api_key.trim().is_empty() {
+        request = request.bearer_auth(cfg.api_key.trim());
+    }
+    let resp = request.send().await.map_err(|e| {
+        if cancel.load(Ordering::SeqCst) {
+            "cancelled".to_string()
+        } else {
+            format!("request failed: {e}")
+        }
+    })?;
 
     let status = resp.status();
     if !status.is_success() {
@@ -194,6 +234,88 @@ where
     }
 }
 
+/// Where the OpenAI-compatible model list lives. A preset may override it
+/// because some gateways expose `/models` outside the chat path.
+fn models_endpoint(base: &str, explicit: Option<&str>) -> String {
+    if let Some(url) = explicit.map(str::trim).filter(|url| !url.is_empty()) {
+        return url.to_string();
+    }
+    let base = base.trim().trim_end_matches('/');
+    if let Some(prefix) = base.strip_suffix("/chat/completions") {
+        format!("{prefix}/models")
+    } else {
+        format!("{base}/models")
+    }
+}
+
+fn model_ids(value: &Value) -> Vec<String> {
+    let items = value
+        .get("data")
+        .and_then(Value::as_array)
+        .or_else(|| value.as_array());
+    let Some(items) = items else {
+        return Vec::new();
+    };
+    let mut ids: Vec<String> = items
+        .iter()
+        .filter_map(|item| {
+            item.as_str()
+                .map(str::to_string)
+                .or_else(|| item.get("id").and_then(Value::as_str).map(str::to_string))
+        })
+        .map(|id| id.trim().to_string())
+        .filter(|id| !id.is_empty())
+        .collect();
+    ids.sort();
+    ids.dedup();
+    ids.truncate(500);
+    ids
+}
+
+/// Reads the provider's model list. The endpoint is never guessed from the
+/// model field, and a missing key is allowed only for local servers.
+pub async fn list_models(cfg: &LlmCfg, models_url: Option<&str>) -> Result<Vec<String>, String> {
+    if cfg.base_url.trim().is_empty() {
+        return Err("No API base URL configured. Open Settings and add one.".into());
+    }
+    if cfg.api_key.trim().is_empty() && !is_local(&cfg.base_url) {
+        return Err("No API key configured. Open Settings and add one.".into());
+    }
+    let client = reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(20))
+        .timeout(Duration::from_secs(30))
+        .build()
+        .map_err(|error| format!("could not create http client: {error}"))?;
+    let mut request = client
+        .get(models_endpoint(&cfg.base_url, models_url))
+        .header(
+            "User-Agent",
+            format!("Gitwright/{}", env!("CARGO_PKG_VERSION")),
+        )
+        .header("x-opencode-session", session_id());
+    if !cfg.api_key.trim().is_empty() {
+        request = request.bearer_auth(cfg.api_key.trim());
+    }
+    let response = request
+        .send()
+        .await
+        .map_err(|error| format!("request failed: {error}"))?;
+    let status = response.status();
+    if !status.is_success() {
+        let text = response.text().await.unwrap_or_default();
+        return Err(http_error(status, &text));
+    }
+    let value: Value = response
+        .json()
+        .await
+        .map_err(|_| "the model list was not JSON".to_string())?;
+    let ids = model_ids(&value);
+    if ids.is_empty() {
+        return Err("the endpoint returned no models".into());
+    }
+    Ok(ids)
+}
+
 /// Strips markdown fences and wrapping quotes a model may add around JSON/answers.
 pub fn clean_model_text(raw: &str) -> String {
     let mut s = raw.trim().to_string();
@@ -244,6 +366,66 @@ mod tests {
         ]);
         assert_eq!(full, "Hello");
         assert_eq!(seen, "Hello");
+    }
+
+    #[test]
+    fn builds_model_endpoints() {
+        assert_eq!(
+            models_endpoint("https://api.openai.com/v1", None),
+            "https://api.openai.com/v1/models"
+        );
+        assert_eq!(
+            models_endpoint("https://api.perplexity.ai/chat/completions", None),
+            "https://api.perplexity.ai/models"
+        );
+        assert_eq!(
+            models_endpoint(
+                "https://opencode.ai/inference/go/openai/v1",
+                Some("https://opencode.ai/inference/go/v1/models")
+            ),
+            "https://opencode.ai/inference/go/v1/models"
+        );
+    }
+
+    #[test]
+    fn reads_model_ids_from_both_shapes() {
+        let openai = serde_json::json!({
+            "data": [{ "id": "b" }, { "id": "a" }, { "id": "a" }]
+        });
+        assert_eq!(model_ids(&openai), vec!["a", "b"]);
+
+        let plain = serde_json::json!(["m2", "m1"]);
+        assert_eq!(model_ids(&plain), vec!["m1", "m2"]);
+        assert!(model_ids(&serde_json::json!({ "data": [] })).is_empty());
+    }
+
+    #[test]
+    fn builds_provider_endpoints() {
+        assert_eq!(
+            endpoint("https://api.openai.com/v1"),
+            "https://api.openai.com/v1/chat/completions"
+        );
+        assert_eq!(
+            endpoint("https://generativelanguage.googleapis.com/v1beta/openai"),
+            "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+        );
+        assert_eq!(
+            endpoint("https://api.deepseek.com"),
+            "https://api.deepseek.com/v1/chat/completions"
+        );
+        // A full endpoint is kept as entered.
+        assert_eq!(
+            endpoint("https://api.perplexity.ai/chat/completions"),
+            "https://api.perplexity.ai/chat/completions"
+        );
+    }
+
+    #[test]
+    fn local_urls_need_no_key() {
+        assert!(is_local("http://localhost:11434/v1"));
+        assert!(is_local("http://127.0.0.1:1234/v1"));
+        assert!(is_local("http://[::1]:8080/v1"));
+        assert!(!is_local("https://api.openai.com/v1"));
     }
 
     #[test]

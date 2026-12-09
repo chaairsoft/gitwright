@@ -485,7 +485,7 @@
   "settings.lang.ar": "العربية",
   "settings.appearanceNote": "Theme and language are stored on this device and applied instantly.",
   "settings.baseUrl": "API base URL",
-  "settings.baseUrlHint": "Examples: https://api.openai.com/v1 · https://openrouter.ai/api/v1 · your gateway URL",
+  "settings.baseUrlHint": "Filled from the provider. You can override it, including a full /chat/completions URL.",
   "settings.model": "Model id",
   "settings.modelHint": "Used for planning and answering questions.",
   "settings.apiKey": "API key",
@@ -836,5 +836,16 @@
   "header.public": "Public",
   "header.private": "Private",
   "header.internal": "Internal",
-  "header.visibilityHint": "GitHub repository visibility"
+  "header.visibilityHint": "GitHub repository visibility",
+  "settings.provider": "AI provider",
+  "settings.providerHint": "Pick a provider to fill the base URL, or choose Custom and enter one.",
+  "settings.providerLocal": "Local endpoint: the API key is optional.",
+  "settings.providerCompatibility": "This provider is used through its OpenAI-compatible endpoint.",
+  "settings.apiKeyLocal": "Optional for a server on this machine.",
+  "settings.apiKeyOptional": "Optional",
+  "settings.providerOpenCode": "Use the model id without the opencode/ or opencode-go/ prefix. The API key comes from opencode.ai/console.",
+  "settings.loadModels": "Load models",
+  "settings.loadModelsHint": "Fetch the list from GET /models.",
+  "settings.modelsFound": "{count} model(s) loaded.",
+  "settings.baseUrlRequired": "Add an API base URL first."
 }

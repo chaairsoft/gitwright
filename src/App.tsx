@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import { useStore, type TabKey } from "@/lib/store";
 import { isOnboardingDone, resetOnboarding } from "@/lib/onboarding";
+import { isLocalAiBaseUrl } from "@/lib/providers";
 import { useI18n } from "@/lib/i18n";
 import type { CommitInfo, FileStatus } from "@/lib/types";
 import { Sidebar } from "@/components/Sidebar";
@@ -130,7 +131,10 @@ export default function App() {
   useEffect(() => {
     if (!booted || isOnboardingDone()) return;
     const snapshot = useStore.getState();
-    const configured = !!snapshot.state && !!snapshot.settings?.hasApiKey;
+    const configured =
+      !!snapshot.state &&
+      (!!snapshot.settings?.hasApiKey ||
+        isLocalAiBaseUrl(snapshot.settings?.baseUrl ?? ""));
     setSetupStep(configured ? 3 : 0);
     setSetupOpen(true);
   }, [booted]);

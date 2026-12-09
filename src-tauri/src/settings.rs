@@ -135,7 +135,7 @@ pub fn save_stored(app: &AppHandle, stored: &Stored) -> Result<(), String> {
     std::fs::write(path, json).map_err(|e| format!("could not write settings: {e}"))
 }
 
-fn load_key(app: &AppHandle) -> String {
+pub(crate) fn load_key(app: &AppHandle) -> String {
     let stored = load_stored(app);
     if stored.key_store == "keychain" {
         if let Some(key) = read_keyring() {
@@ -250,7 +250,7 @@ pub fn touch_recent(app: &AppHandle, root: &str) -> Result<(), String> {
 pub fn llm_config(app: &AppHandle) -> Result<LlmCfg, String> {
     let stored = load_stored(app);
     let api_key = load_key(app);
-    if api_key.trim().is_empty() {
+    if api_key.trim().is_empty() && !crate::llm::is_local(&stored.base_url) {
         return Err("No API key yet. Open Settings (⌘,) and paste your key.".into());
     }
     Ok(LlmCfg {

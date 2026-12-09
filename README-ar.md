@@ -244,7 +244,7 @@ Gitwright يسلك طريقًا ثالثًا:
 
 ### الاختبار والأمان
 
-- **89 اختبار Rust و18 اختبار واجهة، لكن بلا E2E.** التغطية الشاملة ما زالت ناقصة؛ وقائمة
+- **94 اختبار Rust و22 اختبار واجهة، لكن بلا E2E.** التغطية الشاملة ما زالت ناقصة؛ وقائمة
   الإصدار اليدوية في [TESTING.md](TESTING.md).
 - تنقيح الأسرار قبل إرسال السياق للنموذج **استدلالي** (علامات وأنماط). المفاتيح القصيرة
   أو غير الموسومة قد تمرّ.
@@ -278,6 +278,16 @@ Git لمدير الحزم الموجود (apt أو dnf أو pacman أو zypper �
 POST {baseUrl}/chat/completions
 Authorization: Bearer <key>
 ```
+
+**Settings ← Model** فيه قوائم جاهزة تملأ base URL لـOpenAI وAnthropic (توافق OpenAI)
+وGoogle Gemini (توافق OpenAI) وxAI وDeepSeek وMistral وGroq وOpenRouter وTogether
+وFireworks وPerplexity وOpenCode وOpenCode Go. **Ollama** و**LM Studio** نقطتان محليتان ولا تحتاجان مفتاحًا؛
+و**Custom** يحفظ رابطًا يدويًا، بما في ذلك رابط `/chat/completions` كامل. المزوّدون
+ببروتوكول مختلف، مثل ترويسة `api-key` في Azure، يحتاجون بوابة مخصصة حاليًا.
+
+حقل مفتاح API يسبق حقل النموذج حتى يستطيع زر **جلب النماذج** استدعاء `GET /models`
+لدى المزوّد وملء قائمة اختيار؛ ويمكنك كتابة أي معرّف يدويًا. عميل HTTP يحترم
+`HTTP_PROXY` و`HTTPS_PROXY` و`NO_PROXY` من البيئة.
 
 ---
 
@@ -438,7 +448,7 @@ React (WebView)  ──invoke──▶  أوامر Rust  ──argv/HTTP──�
 ## الاختبارات وCI
 
 ```bash
-cargo test --manifest-path src-tauri/Cargo.toml     # 89 اختبارًا
+cargo test --manifest-path src-tauri/Cargo.toml     # 94 اختبارًا
 npm test                                            # 18 اختبار واجهة
 npm run build                                       # فحص الأنواع + الحزمة
 ```

@@ -141,6 +141,7 @@ pub fn run() {
             remove_recent_repo,
             clear_recent_repos,
             test_llm,
+            list_llm_models,
             audit_tail
         ])
         .run(tauri::generate_context!())

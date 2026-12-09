@@ -247,7 +247,7 @@ These are deliberate or known gaps — not marketing omissions.
 
 ### Testing and security limits
 
-- **89 Rust tests and 18 frontend tests, but no E2E yet.** End-to-end coverage is still missing; the
+- **94 Rust tests and 22 frontend tests, but no E2E yet.** End-to-end coverage is still missing; the
   manual release checklist is in [TESTING.md](TESTING.md).
 - Secret redaction before sending context to the model is **heuristic** (markers and
   patterns). Very short or unlabelled secrets can slip through.
@@ -283,6 +283,17 @@ POST {baseUrl}/chat/completions
 Authorization: Bearer <key>
 ```
 
+**Settings → Model** has presets that fill the base URL for OpenAI, Anthropic
+(OpenAI compatibility), Google Gemini (OpenAI compatibility), xAI, DeepSeek, Mistral,
+Groq, OpenRouter, Together, Fireworks, Perplexity, OpenCode and OpenCode Go. **Ollama** and **LM Studio** are
+local presets and need no API key; **Custom** keeps a manual URL, including a full
+`/chat/completions` endpoint. Providers with a different protocol, such as Azure's
+`api-key` header, need a custom gateway for now.
+
+The API key field comes before the model field so **Load models** can call the provider's
+`GET /models` endpoint and fill a pick list; you can still type any id by hand. The HTTP
+client honours `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` from the environment.
+
 ---
 
 ## Run from source
@@ -315,8 +326,9 @@ The alternative is a git-ignored `src-tauri/github-client-id.txt`. The client id
 secret, but keeping it out of the repository avoids forks accidentally reusing the official
 OAuth app.
 
-Open **Settings** with `⌘,` / `Ctrl+,`, set the base URL, model and API key, then pick a
-repository. Model features stay disabled (with a clear message) until a key is configured.
+Open **Settings** with `⌘,` / `Ctrl+,`, pick a provider (or Custom), set the model and API
+key, then pick a repository. Model features stay disabled (with a clear message) until a
+provider is configured; local endpoints do not need a key.
 
 ---
 
@@ -465,7 +477,7 @@ reset from `Settings → Appearance`.
 ## Tests and CI
 
 ```bash
-cargo test --manifest-path src-tauri/Cargo.toml     # 89 tests
+cargo test --manifest-path src-tauri/Cargo.toml     # 94 tests
 npm test                                            # 18 frontend tests
 npm run build                                       # typecheck + bundle
 npm test                                            # Vitest

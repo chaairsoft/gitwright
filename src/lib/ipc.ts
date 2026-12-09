@@ -150,6 +150,8 @@ export const api = {
   clearRecentRepos: () => call<Settings>("clear_recent_repos"),
   testLlm: (baseUrl: string, model: string, apiKey: string) =>
     call<string>("test_llm", { baseUrl, model, apiKey }),
+  listLlmModels: (baseUrl: string, apiKey: string, modelsUrl?: string) =>
+    call<string[]>("list_llm_models", { baseUrl, apiKey, modelsUrl: modelsUrl ?? null }),
   listPullRequests: (repo: string, state: PullsFilter) =>
     call<PullRequest[]>("list_pull_requests", { repo, state }),
   createPullRequest: (repo: string, spec: NewPullRequest) =>

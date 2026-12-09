@@ -485,7 +485,7 @@
   "settings.lang.ar": "العربية",
   "settings.appearanceNote": "تُحفظ اللغة والمظهر على هذا الجهاز وتُطبَّق فورًا.",
   "settings.baseUrl": "عنوان API",
-  "settings.baseUrlHint": "أمثلة: https://api.openai.com/v1 · https://openrouter.ai/api/v1 · عنوان بوابتك",
+  "settings.baseUrlHint": "يُملأ من المزوّد. يمكنك تعديله، بما في ذلك رابط /chat/completions كامل.",
   "settings.model": "معرّف النموذج",
   "settings.modelHint": "يُستخدم للتخطيط والإجابة على الأسئلة.",
   "settings.apiKey": "مفتاح API",
@@ -836,5 +836,16 @@
   "header.public": "عام",
   "header.private": "خاص",
   "header.internal": "داخلي",
-  "header.visibilityHint": "ظهور مستودع GitHub"
+  "header.visibilityHint": "ظهور مستودع GitHub",
+  "settings.provider": "مزوّد الذكاء الاصطناعي",
+  "settings.providerHint": "اختر مزوّدًا لملء عنوان base URL، أو Custom لإدخاله يدويًا.",
+  "settings.providerLocal": "نقطة نهاية محلية: مفتاح API اختياري.",
+  "settings.providerCompatibility": "يُستخدم هذا المزوّد عبر نقطة نهاية متوافقة مع OpenAI.",
+  "settings.apiKeyLocal": "اختياري لخادم على هذا الجهاز.",
+  "settings.apiKeyOptional": "اختياري",
+  "settings.providerOpenCode": "استخدم معرّف النموذج بدون البادئة opencode/ أو opencode-go/. مفتاح API من opencode.ai/console.",
+  "settings.loadModels": "جلب النماذج",
+  "settings.loadModelsHint": "اجلب القائمة من GET /models.",
+  "settings.modelsFound": "تم جلب {count} نموذجًا.",
+  "settings.baseUrlRequired": "أضف عنوان base URL أولًا."
 }

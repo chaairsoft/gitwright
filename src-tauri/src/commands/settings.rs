@@ -194,6 +194,29 @@ pub async fn test_llm(
     Ok(reply.chars().take(120).collect())
 }
 
+/// Reads a provider's model list. A blank key falls back to the stored one.
+#[tauri::command]
+pub async fn list_llm_models(
+    app: AppHandle,
+    base_url: String,
+    api_key: String,
+    models_url: Option<String>,
+) -> Result<Vec<String>, ApiError> {
+    let key = if api_key.trim().is_empty() {
+        settings::load_key(&app)
+    } else {
+        api_key
+    };
+    let cfg = llm::LlmCfg {
+        base_url,
+        model: String::new(),
+        api_key: key,
+    };
+    llm::list_models(&cfg, models_url.as_deref())
+        .await
+        .map_err(e)
+}
+
 #[tauri::command]
 pub async fn git_identity(repo: Option<String>) -> Result<config::GitIdentity, ApiError> {
     config::identity(repo.as_deref()).await.map_err(e)
