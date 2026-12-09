@@ -1,4 +1,4 @@
-import { memo, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -7,6 +7,8 @@ import {
   ExternalLink,
   FolderOpen,
   GitBranch,
+  Globe,
+  Lock,
   CloudUpload,
   Loader2,
   Moon,
@@ -19,6 +21,7 @@ import {
 import { openPath, openUrl } from "@tauri-apps/plugin-opener";
 import { useStore } from "@/lib/store";
 import { useUpdater } from "@/lib/updater";
+import { api } from "@/lib/ipc";
 import { useI18n } from "@/lib/i18n";
 import { usePrefs } from "@/lib/prefs";
 import { repoWebUrl } from "@/lib/utils";
@@ -26,6 +29,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tip } from "@/components/ui/tooltip";
 import { PublishDialog } from "@/components/PublishDialog";
+import type { RepositoryVisibility } from "@/lib/types";
 
 function HeaderBase() {
   const state = useStore((s) => s.state);
@@ -39,6 +43,7 @@ function HeaderBase() {
   const toast = useStore((s) => s.toast);
   const { t } = useI18n();
   const [publishOpen, setPublishOpen] = useState(false);
+  const [visibility, setVisibility] = useState<RepositoryVisibility | null>(null);
   const updatePhase = useUpdater((s) => s.phase);
   const updateVersion = useUpdater((s) => s.version);
   const updateProgress = useUpdater((s) => s.progress);
@@ -51,6 +56,28 @@ function HeaderBase() {
   const sidebarCollapsed = usePrefs((s) => s.sidebarCollapsed);
   const setSidebarCollapsed = usePrefs((s) => s.setSidebarCollapsed);
   const setTheme = usePrefs((s) => s.setTheme);
+  const repoRoot = state?.summary.root ?? null;
+  const repoRemote = state?.summary.remoteUrl ?? null;
+
+  // One API read per repository (or remote) change; no polling.
+  useEffect(() => {
+    if (!repoRoot) {
+      setVisibility(null);
+      return;
+    }
+    let cancelled = false;
+    api
+      .githubRepositoryVisibility(repoRoot)
+      .then((info) => {
+        if (!cancelled) setVisibility(info);
+      })
+      .catch(() => {
+        if (!cancelled) setVisibility(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [repoRoot, repoRemote]);
 
   if (!state) {
     return (
@@ -88,6 +115,31 @@ function HeaderBase() {
       <span className="truncate text-[13px] font-semibold tracking-tight">
         {summary.name}
       </span>
+      {visibility ? (
+        <Tip label={t("header.visibilityHint")}>
+          <Badge
+            variant={
+              visibility.visibility === "public"
+                ? "success"
+                : visibility.visibility === "internal"
+                  ? "warning"
+                  : "default"
+            }
+            className="gap-1"
+          >
+            {visibility.visibility === "public" ? (
+              <Globe className="size-2.5" />
+            ) : (
+              <Lock className="size-2.5" />
+            )}
+            {visibility.visibility === "public"
+              ? t("header.public")
+              : visibility.visibility === "internal"
+                ? t("header.internal")
+                : t("header.private")}
+          </Badge>
+        </Tip>
+      ) : null}
       <Tip label={t("header.openFolder")}>
         <Button
           variant="ghost"

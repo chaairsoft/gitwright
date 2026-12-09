@@ -453,6 +453,14 @@ export interface GitAuthInfo {
   recommended: string;
 }
 
+/** What GitHub reports about the open repository's visibility. */
+export interface RepositoryVisibility {
+  private: boolean;
+  /** "public" | "private" | "internal" */
+  visibility: string;
+  url: string;
+}
+
 /** The account behind the stored token, with scopes and quota from GitHub. */
 export interface RateLimitPool {
   limit: number;

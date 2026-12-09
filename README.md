@@ -150,6 +150,7 @@ fully bilingual (English/Arabic with true RTL).
 | ✅ Auto-merge | Where the repository allows it |
 | ✅ Releases | Create a release with AI-drafted notes |
 | ✅ Publish | Create a public or private repository and push the branch |
+| ✅ Visibility | Public, private or internal badge in the header |
 | ✅ GitHub session | Account, token scopes, rate limits and reset time, with a live connection test |
 | ✅ Pagination | Every page of pull requests, files, commits, reviews and organisations |
 

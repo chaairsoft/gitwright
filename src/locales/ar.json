@@ -832,5 +832,9 @@
   "settings.auth.quotaLow": "حصة GitHub API على وشك الانتهاء. انتظر إعادة الضبط، أو اتصل بتوكن حساب آخر.",
   "settings.auth.groupSession": "جلسة GitHub",
   "settings.auth.groupQuota": "حصة API",
-  "settings.auth.groupMachine": "هذا الجهاز"
+  "settings.auth.groupMachine": "هذا الجهاز",
+  "header.public": "عام",
+  "header.private": "خاص",
+  "header.internal": "داخلي",
+  "header.visibilityHint": "ظهور مستودع GitHub"
 }

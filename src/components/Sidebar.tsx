@@ -1,6 +1,5 @@
 import { useMemo, useState, memo } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { openPath } from "@tauri-apps/plugin-opener";
 import {
   Archive,
   ArrowUp,
@@ -10,7 +9,6 @@ import {
   ChevronRight,
   ChevronDown,
   FolderGit2,
-  FolderOpen,
   FolderPlus,
   GitBranch,
   GitMerge,
@@ -61,7 +59,6 @@ function SidebarBase({ onOpenSettings }: { onOpenSettings: () => void }) {
   const openRepo = useStore((s) => s.openRepo);
   const switchBranch = useStore((s) => s.switchBranch);
   const initRepo = useStore((s) => s.initRepo);
-  const toast = useStore((s) => s.toast);
   const checkoutRemoteBranch = useStore((s) => s.checkoutRemoteBranch);
   const mergeBranch = useStore((s) => s.mergeBranch);
   const renameBranch = useStore((s) => s.renameBranch);
@@ -225,17 +222,6 @@ function SidebarBase({ onOpenSettings }: { onOpenSettings: () => void }) {
             <DropdownItem onSelect={() => setCloneOpen(true)}>
               <CloudDownload className="size-3.5" /> {t("clone.menu")}
             </DropdownItem>
-            {state ? (
-              <DropdownItem
-                onSelect={() =>
-                  void openPath(state.summary.root).catch((err) =>
-                    toast("error", String(err)),
-                  )
-                }
-              >
-                <FolderOpen className="size-3.5" /> {t("header.openFolder")}
-              </DropdownItem>
-            ) : null}
           </DropdownContent>
         </Dropdown>
       </div>

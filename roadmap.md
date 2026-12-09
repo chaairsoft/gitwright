@@ -73,6 +73,7 @@ Every feature of Gitwright with its current status. For the user-facing overview
 | Release asset upload with progress and cancel | 🚧 | M |
 | Branch protection and rulesets | 🚧 | M |
 | Publish a repository (owner, name, description, public/private) | ✅ | — |
+| Repository visibility badge (public, private, internal) in the header | ✅ | — |
 | Resolve PR conflicts locally from the merge dialog | ✅ | — |
 | Draft detection and "mark ready for review" | ✅ | — |
 | Sign in with GitHub through the OAuth Device Flow; token in the OS keychain | ✅ | — |

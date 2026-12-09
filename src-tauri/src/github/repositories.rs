@@ -6,7 +6,7 @@ use crate::git;
 
 use super::client;
 use super::error::GitHubError;
-use super::models::{GitHubHost, NewRepository, PublishResult};
+use super::models::{GitHubHost, GitHubRepo, NewRepository, PublishResult};
 use super::token;
 
 #[derive(Serialize)]
@@ -30,6 +30,25 @@ pub struct CreatedRepository {
     pub url: String,
     pub clone_url: String,
     pub full_name: String,
+}
+
+/// What GitHub reports about a repository's visibility.
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct RepositoryVisibility {
+    pub private: bool,
+    /// "public" | "private" | "internal"
+    pub visibility: String,
+    pub url: String,
+}
+
+#[derive(Deserialize)]
+struct ApiVisibility {
+    private: bool,
+    #[serde(default)]
+    visibility: String,
+    #[serde(default)]
+    html_url: String,
 }
 
 fn repo_name_error(name: &str) -> Option<String> {
@@ -104,6 +123,31 @@ pub async fn create(
 }
 
 /// Creates the repository, adds origin and pushes the current branch.
+/// Reads whether the repository is public, private or internal.
+pub async fn visibility(
+    host: &GitHubHost,
+    token: &str,
+    repo: &GitHubRepo,
+) -> Result<RepositoryVisibility, GitHubError> {
+    let client = client::client()?;
+    let raw: ApiVisibility = client::get_json(
+        &client,
+        format!("{}/repos/{}", host.api_base, repo.path()),
+        token,
+    )
+    .await?;
+    let visibility = if raw.visibility.is_empty() {
+        if raw.private { "private" } else { "public" }.to_string()
+    } else {
+        raw.visibility
+    };
+    Ok(RepositoryVisibility {
+        private: raw.private,
+        visibility,
+        url: raw.html_url,
+    })
+}
+
 pub async fn publish(
     app: &AppHandle,
     root: &str,
@@ -297,6 +341,25 @@ mod api_tests {
         assert!(request.starts_with("POST /user/repos"));
         assert!(request.contains("\"auto_init\":false"));
         assert!(request.contains("\"private\":true"));
+    }
+
+    #[tokio::test]
+    async fn reads_repository_visibility() {
+        let body =
+            r#"{"private":true,"visibility":"private","html_url":"https://github.com/me/demo"}"#;
+        let (base, request) = serve(200, body);
+        let repo = GitHubRepo {
+            owner: "me".into(),
+            name: "demo".into(),
+        };
+
+        let info = visibility(&host(base), "ghp_test", &repo).await.unwrap();
+        assert!(info.private);
+        assert_eq!(info.visibility, "private");
+        assert_eq!(info.url, "https://github.com/me/demo");
+
+        let request = request.recv().unwrap();
+        assert!(request.starts_with("GET /repos/me/demo"));
     }
 
     #[tokio::test]

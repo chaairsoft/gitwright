@@ -122,6 +122,7 @@ pub fn run() {
             show_main_window,
             diagnostics,
             github_remotes,
+            github_repository_visibility,
             github_login_available,
             start_github_login,
             poll_github_login,

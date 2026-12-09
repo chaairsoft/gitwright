@@ -298,6 +298,24 @@ pub async fn set_pull_request_auto_merge(
     audit(&app, "set_pull_request_auto_merge", detail, res)
 }
 
+/// GitHub visibility of the open repository, or None for local/non-GitHub remotes.
+#[tauri::command]
+pub async fn github_repository_visibility(
+    app: AppHandle,
+    repo: String,
+) -> Result<Option<github::repositories::RepositoryVisibility>, ApiError> {
+    let Some(context) = github::context(&app, &repo).await.map_err(ApiError::from)? else {
+        return Ok(None);
+    };
+    let Some(token) = context.token.as_deref() else {
+        return Ok(None);
+    };
+    github::repositories::visibility(&context.host, token, &context.repo)
+        .await
+        .map(Some)
+        .map_err(ApiError::from)
+}
+
 /// GitHub remotes of the open repository, with token status.
 #[tauri::command]
 pub async fn github_remotes(app: AppHandle, repo: String) -> Result<Vec<GitHubRemote>, ApiError> {

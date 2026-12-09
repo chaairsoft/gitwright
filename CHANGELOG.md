@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Show whether the GitHub repository is public, private or internal in the header.
+- Remove the duplicate "Open repository folder" entry from the sidebar; the header
+  button stays.
+
 ## 0.1.0 — 2026-12-09
 
 First public release.

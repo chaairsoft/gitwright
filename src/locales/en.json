@@ -832,5 +832,9 @@
   "settings.auth.quotaLow": "GitHub API quota is almost exhausted. Wait for the reset, or connect a token for another account.",
   "settings.auth.groupSession": "GitHub session",
   "settings.auth.groupQuota": "API quota",
-  "settings.auth.groupMachine": "This machine"
+  "settings.auth.groupMachine": "This machine",
+  "header.public": "Public",
+  "header.private": "Private",
+  "header.internal": "Internal",
+  "header.visibilityHint": "GitHub repository visibility"
 }

@@ -31,6 +31,7 @@ import type {
   RemoteBranch,
   GitHubRemote,
   GitHubRates,
+  RepositoryVisibility,
   GitHubSession,
   ReviewVerdict,
   RemoteInfo,
@@ -207,6 +208,8 @@ export const api = {
   githubSession: (host: string) =>
     call<GitHubSession | null>("github_session", { host }),
   githubRates: (host: string) => call<GitHubRates>("github_rates", { host }),
+  githubRepositoryVisibility: (repo: string) =>
+    call<RepositoryVisibility | null>("github_repository_visibility", { repo }),
   gitIdentity: (repo: string | null) =>
     call<GitIdentity>("git_identity", { repo }),
   setGitIdentity: (
