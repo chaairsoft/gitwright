@@ -25,6 +25,8 @@
 - Agent context now includes commit, branch, tag, stash and working-tree counts, and the
   example questions adapt to the current branch instead of asking to compare `main` with
   itself.
+- The Agent composer places Send and Stop outside the text area instead of overlaying the
+  text.
 
 ## 0.1.0 — 2026-12-09
 

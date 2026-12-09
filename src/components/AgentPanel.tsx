@@ -348,7 +348,7 @@ function AgentPanelBase() {
             {mode === "plan" ? t("agent.hint.plan") : t("agent.hint.explain")}
           </span>
         </div>
-        <div className="relative">
+        <div className="flex items-end gap-1.5">
           <Textarea
             dir="auto"
             value={intent}
@@ -368,25 +368,27 @@ function AgentPanelBase() {
                   : t("agent.placeholder.explain")
             }
             disabled={!state}
-            className="min-h-[52px] pe-10"
+            className="min-h-[52px] flex-1"
           />
           {busy ? (
             <Button
-              size="icon-sm"
+              size="icon"
               variant="outline"
-              className="absolute bottom-2 end-2"
+              className="shrink-0"
               onClick={() => void cancelAgent()}
               aria-label={t("agent.stop")}
               title={t("agent.stop")}
             >
-              <Square className="size-3 fill-current" />
+              <Square className="size-3.5 fill-current" />
             </Button>
           ) : (
             <Button
-              size="icon-sm"
-              className="absolute bottom-2 end-2"
+              size="icon"
+              className="shrink-0"
               onClick={submit}
               disabled={!intent.trim() || !state}
+              aria-label={t("agent.send")}
+              title={t("agent.send")}
             >
               <Send className="size-3.5" />
             </Button>

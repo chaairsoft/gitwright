@@ -853,5 +853,6 @@
   "agent.suggest.explain.noUpstream": "Why does this branch have no upstream?",
   "agent.suggest.explain.release": "Summarise the last five commits on {branch} for a release note",
   "agent.suggest.explain.stats": "How many commits, branches and tags does this repository have?",
-  "agent.suggest.explain.workingTree": "What is in the working tree right now ({count} files)?"
+  "agent.suggest.explain.workingTree": "What is in the working tree right now ({count} files)?",
+  "agent.send": "Send"
 }
