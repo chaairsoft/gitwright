@@ -83,6 +83,9 @@ updater payloads are signed separately with minisign and verified before install
 If you prefer not to trust an unsigned binary, build from source: the code is open and CI
 builds every release from the tagged commit.
 
+Third-party notices, the LGPL source offer and the full LGPL-2.1 text are in
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
 ---
 
 ## Screenshots

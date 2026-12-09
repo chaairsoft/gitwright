@@ -34,6 +34,9 @@
     "shortDescription": "Agent-first Git desktop app",
     "longDescription": "Describe a git workflow in plain language, review the generated plan, then run it on real git. No shell, no hidden commands.",
     "licenseFile": "../LICENSE",
+    "resources": {
+      "../THIRD-PARTY-NOTICES.md": "THIRD-PARTY-NOTICES.md"
+    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
