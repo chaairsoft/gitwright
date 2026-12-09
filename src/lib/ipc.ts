@@ -30,6 +30,7 @@ import type {
   ReleaseLink,
   RemoteBranch,
   GitHubRemote,
+  GitHubRates,
   GitHubSession,
   ReviewVerdict,
   RemoteInfo,
@@ -205,6 +206,7 @@ export const api = {
     call<GitHubAccount>("github_account", { host }),
   githubSession: (host: string) =>
     call<GitHubSession | null>("github_session", { host }),
+  githubRates: (host: string) => call<GitHubRates>("github_rates", { host }),
   gitIdentity: (repo: string | null) =>
     call<GitIdentity>("git_identity", { repo }),
   setGitIdentity: (

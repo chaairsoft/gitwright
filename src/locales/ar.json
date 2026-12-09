@@ -814,7 +814,7 @@
   "settings.auth.transportToken": "HTTPS (توكن Gitwright)",
   "settings.auth.transportHttps": "HTTPS (مساعد git)",
   "settings.auth.transportSsh": "SSH",
-  "settings.auth.quota": "حصة GitHub API",
+  "settings.auth.quota": "GitHub API",
   "settings.auth.okToken": "مسجّل الدخول باسم @{login}. يُستخدم التوكن لطلبات API ولعمليات HTTPS: clone وfetch وpull وpush.",
   "settings.auth.fallback": "احتياطي",
   "settings.auth.notConnectedInfo": "لا يوجد حساب GitHub متصل. تبقى ميزات GitHub معطّلة؛ ويمكن أن يستخدم clone وfetch المساعد أدناه أو SSH.",
@@ -825,5 +825,12 @@
   "settings.auth.helperStore": "git-credential-store",
   "settings.auth.helperCache": "git-credential-cache",
   "settings.auth.helperCustom": "مساعد مخصص",
-  "settings.auth.helperDisabled": "معطّل"
+  "settings.auth.helperDisabled": "معطّل",
+  "settings.auth.quotaResetIn": "خلال {time}",
+  "settings.auth.quotaUsed": "{used} مستخدم",
+  "settings.auth.graphqlQuota": "GraphQL",
+  "settings.auth.quotaLow": "حصة GitHub API على وشك الانتهاء. انتظر إعادة الضبط، أو اتصل بتوكن حساب آخر.",
+  "settings.auth.groupSession": "جلسة GitHub",
+  "settings.auth.groupQuota": "حصة API",
+  "settings.auth.groupMachine": "هذا الجهاز"
 }

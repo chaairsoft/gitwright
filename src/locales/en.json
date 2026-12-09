@@ -814,7 +814,7 @@
   "settings.auth.transportToken": "HTTPS (Gitwright token)",
   "settings.auth.transportHttps": "HTTPS (git helper)",
   "settings.auth.transportSsh": "SSH",
-  "settings.auth.quota": "GitHub API quota",
+  "settings.auth.quota": "GitHub API",
   "settings.auth.okToken": "Signed in as @{login}. The token is used for API calls and HTTPS clone, fetch, pull and push.",
   "settings.auth.fallback": "fallback",
   "settings.auth.notConnectedInfo": "No GitHub account is connected. GitHub features stay disabled; git clone and fetch can still use the helper below or SSH.",
@@ -825,5 +825,12 @@
   "settings.auth.helperStore": "git-credential-store",
   "settings.auth.helperCache": "git-credential-cache",
   "settings.auth.helperCustom": "Custom helper",
-  "settings.auth.helperDisabled": "Disabled"
+  "settings.auth.helperDisabled": "Disabled",
+  "settings.auth.quotaResetIn": "in {time}",
+  "settings.auth.quotaUsed": "{used} used",
+  "settings.auth.graphqlQuota": "GraphQL",
+  "settings.auth.quotaLow": "GitHub API quota is almost exhausted. Wait for the reset, or connect a token for another account.",
+  "settings.auth.groupSession": "GitHub session",
+  "settings.auth.groupQuota": "API quota",
+  "settings.auth.groupMachine": "This machine"
 }

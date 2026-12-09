@@ -454,6 +454,19 @@ export interface GitAuthInfo {
 }
 
 /** The account behind the stored token, with scopes and quota from GitHub. */
+export interface RateLimitPool {
+  limit: number;
+  used: number;
+  remaining: number;
+  /** Unix seconds. */
+  reset: number;
+}
+
+export interface GitHubRates {
+  core: RateLimitPool;
+  graphql: RateLimitPool | null;
+}
+
 export interface GitHubSession {
   host: string;
   login: string;
@@ -463,8 +476,7 @@ export interface GitHubSession {
   scopes: string[];
   /** "keychain" | "file" | "none" */
   storage: string;
-  remaining: number | null;
-  limit: number | null;
+  rates: GitHubRates;
 }
 
 export interface GitAuthTest {

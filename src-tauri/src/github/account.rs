@@ -38,6 +38,41 @@ pub async fn viewer(host: &GitHubHost, token: &str) -> Result<GitHubAccount, Git
     })
 }
 
+/// One GitHub rate-limit pool (core, GraphQL, search). `reset` is Unix seconds.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct RateLimitPool {
+    #[serde(default)]
+    pub limit: u64,
+    #[serde(default)]
+    pub used: u64,
+    #[serde(default)]
+    pub remaining: u64,
+    #[serde(default)]
+    pub reset: u64,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct GitHubRates {
+    pub core: RateLimitPool,
+    pub graphql: Option<RateLimitPool>,
+}
+
+#[derive(Deserialize, Default)]
+struct RawRates {
+    #[serde(default)]
+    resources: RawResources,
+}
+
+#[derive(Deserialize, Default)]
+struct RawResources {
+    #[serde(default)]
+    core: RateLimitPool,
+    #[serde(default)]
+    graphql: Option<RateLimitPool>,
+}
+
 /// The signed-in account together with what the stored token can do. Scopes
 /// and quota come from GitHub's response headers, never from `gh`.
 #[derive(Serialize, Clone, Debug)]
@@ -53,8 +88,7 @@ pub struct GitHubSession {
     pub scopes: Vec<String>,
     /// "keychain" | "file" | "none"
     pub storage: String,
-    pub remaining: Option<u64>,
-    pub limit: Option<u64>,
+    pub rates: GitHubRates,
 }
 
 /// Reads the stored session for a host. Missing tokens are not an error.
@@ -70,7 +104,31 @@ pub async fn session(
         return Ok(None);
     };
     let host = GitHubHost::for_host(host_name);
-    session_with(&host, &token, &status.storage).await.map(Some)
+    let mut session = session_with(&host, &token, &status.storage).await?;
+    // `/rate_limit` is free and reports the GraphQL pool as well; a failure
+    // keeps the core numbers from the response headers.
+    if let Ok(rates) = rates_with(&host, &token).await {
+        session.rates = rates;
+    }
+    Ok(Some(session))
+}
+
+/// Reads every rate-limit pool. This endpoint does not spend quota.
+pub async fn rates_with(host: &GitHubHost, token: &str) -> Result<GitHubRates, GitHubError> {
+    if token.trim().is_empty() {
+        return Err(GitHubError::Unauthorized);
+    }
+    let client = client::client()?;
+    let raw: RawRates = client::get_json(
+        &client,
+        format!("{}/rate_limit", host.api_base),
+        token.trim(),
+    )
+    .await?;
+    Ok(GitHubRates {
+        core: raw.resources.core,
+        graphql: raw.resources.graphql,
+    })
 }
 
 /// Validates the token against `/user` and reads its metadata from headers.
@@ -116,7 +174,12 @@ pub async fn session_with(
             .get(name)
             .and_then(|value| value.to_str().ok())
             .and_then(|value| value.trim().parse::<u64>().ok())
+            .unwrap_or(0)
     };
+    let limit = number("x-ratelimit-limit");
+    let remaining = number("x-ratelimit-remaining");
+    let used = number("x-ratelimit-used");
+    let reset = number("x-ratelimit-reset");
 
     Ok(GitHubSession {
         host: host.host.clone(),
@@ -126,8 +189,19 @@ pub async fn session_with(
         avatar_url: user.avatar_url,
         scopes,
         storage: storage.to_string(),
-        remaining: number("x-ratelimit-remaining"),
-        limit: number("x-ratelimit-limit"),
+        rates: GitHubRates {
+            core: RateLimitPool {
+                limit,
+                used: if used == 0 && limit > 0 {
+                    limit.saturating_sub(remaining)
+                } else {
+                    used
+                },
+                remaining,
+                reset,
+            },
+            graphql: None,
+        },
     })
 }
 
@@ -242,8 +316,25 @@ mod tests {
         assert_eq!(session.login, "octocat");
         assert_eq!(session.scopes, vec!["repo", "read:org"]);
         assert_eq!(session.storage, "keychain");
-        assert_eq!(session.remaining, Some(4999));
-        assert_eq!(session.limit, Some(5000));
+        assert_eq!(session.rates.core.limit, 5000);
+        assert_eq!(session.rates.core.remaining, 4999);
+        // No x-ratelimit-used header in this response; derive it.
+        assert_eq!(session.rates.core.used, 1);
+    }
+
+    #[tokio::test]
+    async fn reads_every_rate_limit_pool() {
+        let body = r#"{"resources":{"core":{"limit":5000,"used":8,"remaining":4992,"reset":1733752800},"graphql":{"limit":5000,"used":10,"remaining":4990,"reset":1733752800}}}"#;
+        let (base, request) = serve_once(200, body);
+
+        let rates = rates_with(&host(base), "gho_test").await.unwrap();
+        assert_eq!(rates.core.remaining, 4992);
+        assert_eq!(rates.core.used, 8);
+        assert_eq!(rates.core.reset, 1733752800);
+        assert_eq!(rates.graphql.unwrap().remaining, 4990);
+
+        let request = request.recv().unwrap();
+        assert!(request.contains("GET /rate_limit"));
     }
 
     #[tokio::test]

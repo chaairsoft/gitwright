@@ -340,6 +340,20 @@ pub async fn github_session(
         .map_err(ApiError::from)
 }
 
+/// Reads the rate-limit pools for the stored token. This endpoint is free.
+#[tauri::command]
+pub async fn github_rates(
+    app: AppHandle,
+    host: String,
+) -> Result<github::account::GitHubRates, ApiError> {
+    let host = GitHubHost::for_host(&host);
+    let token = github::token::read(&app, &host.host)
+        .ok_or_else(|| ApiError::new("githubNoToken", "no token is stored for this host"))?;
+    github::account::rates_with(&host, &token)
+        .await
+        .map_err(ApiError::from)
+}
+
 /// Reads the account behind the token already stored for a host.
 #[tauri::command]
 pub async fn github_account(app: AppHandle, host: String) -> Result<GitHubAccount, ApiError> {

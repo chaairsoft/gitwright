@@ -211,6 +211,15 @@ function NavItem({
   );
 }
 
+/** Remaining time until a Unix reset timestamp, e.g. "43m" or "2h 5m". */
+function resetLabel(reset: number, now: number): string {
+  const diff = reset * 1000 - now;
+  if (diff <= 0) return "0m";
+  const minutes = Math.ceil(diff / 60000);
+  if (minutes < 60) return `${minutes}m`;
+  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+}
+
 function SettingsDialogBase({
   open,
   onOpenChange,
@@ -258,6 +267,7 @@ function SettingsDialogBase({
   const [diagnosticsChecking, setDiagnosticsChecking] = useState(false);
   const [auth, setAuth] = useState<GitAuthInfo | null>(null);
   const [session, setSession] = useState<GitHubSession | null>(null);
+  const [now, setNow] = useState(Date.now());
   const [authLoading, setAuthLoading] = useState(false);
   const [testUrl, setTestUrl] = useState("");
   const [authTesting, setAuthTesting] = useState(false);
@@ -412,6 +422,29 @@ function SettingsDialogBase({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, tab, repoRoot]);
 
+  const sessionHost = session?.host;
+  useEffect(() => {
+    if (!open || tab !== "auth") return;
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, [open, tab]);
+
+  useEffect(() => {
+    if (!open || tab !== "auth" || !sessionHost) return;
+    const timer = window.setInterval(() => {
+      // `/rate_limit` is free, so the countdown can refresh without spending
+      // quota on `/user` every minute.
+      api
+        .githubRates(sessionHost)
+        .then((rates) => {
+          setSession((current) => (current ? { ...current, rates } : current));
+          setNow(Date.now());
+        })
+        .catch(() => undefined);
+    }, 60_000);
+    return () => window.clearInterval(timer);
+  }, [open, tab, sessionHost]);
+
   useEffect(() => {
     if (tab !== "auth" || testUrl || !repoRemote) return;
     setTestUrl(repoRemote);
@@ -509,41 +542,79 @@ function SettingsDialogBase({
     }
   };
 
-  type AuthRow = [label: string, value: string, title?: string];
-  const authRows: AuthRow[] = auth
+  type AuthRow = [label: string, value: string, title?: string, warn?: boolean];
+  type AuthGroup = { title: string; columns: 1 | 2; rows: AuthRow[] };
+
+  const authGroups: AuthGroup[] = auth
     ? [
-        [t("settings.auth.git"), auth.gitVersion ?? "—"],
-        [
-          t("settings.auth.ssh"),
-          auth.ssh.reachable
-            ? t("settings.auth.identities", { count: auth.ssh.identities })
-            : t("settings.auth.missing"),
-        ],
         ...(session
           ? ([
-              [t("settings.auth.account"), `@${session.login}`],
-              [t("settings.auth.transport"), t("settings.auth.transportToken")],
-              [
-                t("settings.auth.scopes"),
-                session.scopes.length ? session.scopes.join(", ") : "—",
-              ],
-              [
-                t("settings.auth.quota"),
-                session.remaining !== null && session.limit !== null
-                  ? `${session.remaining} / ${session.limit}`
-                  : "—",
-              ],
-            ] as AuthRow[])
+              {
+                title: t("settings.auth.groupSession"),
+                columns: 2,
+                rows: [
+                  [t("settings.auth.account"), `@${session.login}`],
+                  [
+                    t("settings.auth.scopes"),
+                    session.scopes.length ? session.scopes.join(", ") : "—",
+                  ],
+                ] as AuthRow[],
+              },
+              {
+                title: t("settings.auth.groupQuota"),
+                columns: 1,
+                rows: [
+                  [
+                    t("settings.auth.quota"),
+                    `\u200e${session.rates.core.remaining} / ${session.rates.core.limit} · ${t(
+                      "settings.auth.quotaResetIn",
+                      { time: resetLabel(session.rates.core.reset, now) },
+                    )}`,
+                    t("settings.auth.quotaUsed", { used: session.rates.core.used }),
+                    session.rates.core.limit > 0 && session.rates.core.remaining < 100,
+                  ],
+                  ...(session.rates.graphql
+                    ? ([
+                        [
+                          t("settings.auth.graphqlQuota"),
+                          `\u200e${session.rates.graphql.remaining} / ${session.rates.graphql.limit} · ${t(
+                            "settings.auth.quotaResetIn",
+                            { time: resetLabel(session.rates.graphql.reset, now) },
+                          )}`,
+                          t("settings.auth.quotaUsed", {
+                            used: session.rates.graphql.used,
+                          }),
+                          session.rates.graphql.limit > 0 &&
+                            session.rates.graphql.remaining < 100,
+                        ],
+                      ] as AuthRow[])
+                    : []),
+                ] as AuthRow[],
+              },
+            ] as AuthGroup[])
           : []),
-        [
-          t("settings.auth.https"),
-          helperLabel(auth.githubHelperKind, auth.githubHelper),
-          auth.githubHelper ?? undefined,
-        ],
-        [
-          t("settings.auth.credFile"),
-          auth.credentialFile ? t("settings.auth.ready") : t("common.none"),
-        ],
+        {
+          title: t("settings.auth.groupMachine"),
+          columns: 2,
+          rows: [
+            [t("settings.auth.git"), auth.gitVersion ?? "—"],
+            [
+              t("settings.auth.ssh"),
+              auth.ssh.reachable
+                ? t("settings.auth.identities", { count: auth.ssh.identities })
+                : t("settings.auth.missing"),
+            ],
+            [
+              t("settings.auth.https"),
+              helperLabel(auth.githubHelperKind, auth.githubHelper),
+              auth.githubHelper ?? undefined,
+            ],
+            [
+              t("settings.auth.credFile"),
+              auth.credentialFile ? t("settings.auth.ready") : t("common.none"),
+            ],
+          ] as AuthRow[],
+        },
       ]
     : [];
 
@@ -556,6 +627,8 @@ function SettingsDialogBase({
       authWarnings.push(t("settings.auth.noSocket"));
     if (!session && auth.ssh.reachable && auth.ssh.identities === 0 && auth.recommended !== "https")
       authWarnings.push(t("settings.auth.noIdentities"));
+    if (session && session.rates.core.limit > 0 && session.rates.core.remaining < 100)
+      authWarnings.push(t("settings.auth.quotaLow"));
   }
 
   const copyDiagnostics = async () => {
@@ -1215,17 +1288,42 @@ function SettingsDialogBase({
                         </ul>
                       ) : null}
 
-                      <div className="grid grid-cols-2 gap-x-6 gap-y-1 rounded-md border border-border bg-background/40 px-3 py-2">
-                        {authRows.map(([label, value, title]) => (
-                          <div key={label} className="flex items-baseline gap-2 text-[10.5px]">
-                            <span className="w-28 shrink-0 text-muted-foreground">{label}</span>
-                            <span
-                              dir="auto"
-                              title={title ?? value}
-                              className="truncate text-start font-mono text-foreground/80"
+                      <div className="rounded-md border border-border bg-background/40">
+                        {authGroups.map((group, index) => (
+                          <div
+                            key={group.title}
+                            className={cn("px-3 py-2", index > 0 && "border-t border-border/60")}
+                          >
+                            <p className="mb-1 text-[9px] font-medium tracking-[0.08em] text-muted-foreground/60 uppercase">
+                              {group.title}
+                            </p>
+                            <div
+                              className={cn(
+                                "grid gap-x-6 gap-y-1",
+                                group.columns === 2 ? "grid-cols-2" : "grid-cols-1",
+                              )}
                             >
-                              {value}
-                            </span>
+                              {group.rows.map(([label, value, title, warn]) => (
+                                <div
+                                  key={label}
+                                  className="flex items-baseline gap-2 text-[10.5px]"
+                                >
+                                  <span className="w-28 shrink-0 text-muted-foreground">
+                                    {label}
+                                  </span>
+                                  <span
+                                    dir="auto"
+                                    title={title ?? value}
+                                    className={cn(
+                                      "truncate text-start font-mono",
+                                      warn ? "text-warning" : "text-foreground/80",
+                                    )}
+                                  >
+                                    {value}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
                           </div>
                         ))}
                       </div>

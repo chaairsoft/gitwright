@@ -130,6 +130,7 @@ pub fn run() {
             verify_github_token,
             github_account,
             github_session,
+            github_rates,
             git_identity,
             set_git_identity,
             git_auth_info,
