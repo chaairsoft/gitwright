@@ -171,6 +171,7 @@
 | اختبار تشغيل Windows (CRLF، المسارات الطويلة، `git.exe`) ومراجعة يدوية على macOS | 🚧 | M |
 | retry/backoff لطلبات GitHub وسياسة مهلة شبكة موحّدة | 🚧 | S |
 | تثبيت إصدارات Node وRust؛ وإضافة CHANGELOG وSECURITY وقوالب issues/PR | 🚧 | S |
-| نشر v0.2.0 وجعل المستودع عامًا كي يعمل التحديث التلقائي | 🚧 | S |
+| نشر v0.2.0 | ✅ | — |
+| جعل المستودع عامًا كي يعمل التحديث التلقائي | 🚧 | S |
 | توقيع الكود وnotarization (Authenticode وApple) | 💤 | M |
 | حزم معزولة (Flatpak/Snap) تصل مع ذلك إلى إعداد Git ووكيل SSH وkeychain | 💤 | L |

@@ -171,6 +171,7 @@ Every feature of Gitwright with its current status. For the user-facing overview
 | Windows runtime testing (CRLF, long paths, `git.exe`) and a manual macOS pass | 🚧 | M |
 | GitHub request retry/backoff and one network timeout policy | 🚧 | S |
 | Pin Node and Rust toolchains; add CHANGELOG, SECURITY and issue/PR templates | 🚧 | S |
-| Publish v0.2.0 and make the repository public so the updater can serve it | 🚧 | S |
+| Publish v0.2.0 | ✅ | — |
+| Make the repository public so the updater can serve it | 🚧 | S |
 | Code signing and notarization (Authenticode, Apple) | 💤 | M |
 | Sandboxed packaging (Flatpak/Snap) that still reaches git config, the SSH agent and the keychain | 💤 | L |
