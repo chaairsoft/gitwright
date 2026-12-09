@@ -159,7 +159,7 @@ jobs:
           # Public OAuth client id, injected at build time. Never a secret.
           # Repository variable: GITWRIGHT_CLIENT_ID (GitHub forbids GITHUB_*).
           GITHUB_CLIENT_ID: ${{ vars.GITWRIGHT_CLIENT_ID }}
-          # Generated once with `npm run tauri signer generate -w <path>`.
+          # Generated once with `npm run tauri -- signer generate -w <path>`.
           # The public half lives in tauri.conf.json (`plugins.updater.pubkey`).
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions, ideas and setup showcases
+    url: https://github.com/chaairsoft/gitwright/discussions
+    about: Ask in GitHub Discussions. Use Issues only for reproducible bugs.
+  - name: Report a security vulnerability
+    url: https://github.com/chaairsoft/gitwright/security/advisories/new
+    about: Report privately. Never open a public issue for a vulnerability.

@@ -31,7 +31,7 @@
   PR and release actions in both cases, and replaces the flat warning with a centered action:
   Publish repository, or open Settings for a token.
 - Agent conversations persist per repository in a private `0600` app-data file, capped at
-  50 messages. A Settings switch can disable saving, Clear conversation deletes the current
+  50 messages / 512 KB. A Settings switch can disable saving, Clear conversation deletes the current
   one, Delete all Agent history removes every stored conversation after a confirmation, and
   an interrupted plan is marked failed instead of being resumed automatically.
 
@@ -74,7 +74,8 @@ First public release.
 - Releases with AI-drafted notes, publishing a repository, and the owner list.
 - Git status: the signed-in account, token scopes, core and GraphQL rate limits with
   reset time and a low-quota warning, plus a live `ls-remote` test.
-- A `gh` credential helper is only reported as a machine fallback; no feature runs `gh`.
+- The Git status panel reports the credential helper git is configured to use; no feature
+  runs a helper itself.
 
 **Setup and identity**
 

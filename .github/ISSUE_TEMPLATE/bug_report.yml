@@ -1,0 +1,77 @@
+name: Bug report
+description: Report a reproducible problem in Gitwright.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Please remove tokens, API keys, credentials and unredacted
+        repository content before posting. Security problems go through the private advisory
+        flow in `SECURITY.md`, never a public issue.
+  - type: input
+    id: version
+    attributes:
+      label: Gitwright version
+      description: Settings → About shows the version and build target.
+      placeholder: 0.2.0
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Linux
+        - macOS
+        - Windows
+    validations:
+      required: true
+  - type: input
+    id: git
+    attributes:
+      label: Git version
+      description: Output of `git --version`.
+      placeholder: git version 2.47.3
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Start from a clean state and list the exact actions.
+      placeholder: |
+        1. Open ...
+        2. Click ...
+        3. See ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour
+      description: Include the translated error text or audit-log line when available.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Screenshots, repository layout, provider or proxy setup. Redact secrets.
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I removed tokens, API keys, credentials and unredacted diffs.
+          required: true
+        - label: This is not a security vulnerability.
+          required: true

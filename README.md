@@ -19,6 +19,7 @@ plan, then run it against real `git`.
 
 ## Contents
 
+- [Download](#download)
 - [Screenshots](#screenshots)
 - [Why](#why)
 - [Features](#features)
@@ -33,8 +34,28 @@ plan, then run it against real `git`.
 - [Data on disk](#data-on-disk)
 - [Languages and appearance](#languages-and-appearance)
 - [Tests and CI](#tests-and-ci)
+- [Community](#community)
 - [Contributing](#contributing)
 - [License](#license)
+
+---
+
+## Download
+
+Installers are attached to the [latest release](https://github.com/chaairsoft/gitwright/releases/latest):
+
+| System | Package |
+|---|---|
+| Linux, Debian/Ubuntu | `.deb` |
+| Linux, Fedora/RHEL | `.rpm` |
+| Linux, any distribution | `.AppImage` |
+| Windows 10/11, 64-bit | `.exe` (NSIS) or `.msi` |
+| macOS, Apple Silicon | `aarch64.dmg` |
+| macOS, Intel | `x64.dmg` |
+
+The AppImage needs `chmod +x` before the first run. macOS and Windows builds are not
+code-signed, so the OS warns on first launch. Files ending in `.sig`, `.app.tar.gz` and
+`latest.json` belong to the automatic updater, not to installation.
 
 ---
 
@@ -59,7 +80,7 @@ plan, then run it against real `git`.
   <img src="docs/screenshots/about.png" alt="About tab: version, author, links, diagnostics and updates" width="920" />
 </p>
 
-<p align="center"><sub>Screenshots use the <code>testrepo</code> repository. The UI is shown in both English and Arabic.</sub></p>
+<p align="center"><sub>Screenshots use a sample repository. The UI is shown in both English and Arabic.</sub></p>
 
 ### Light mode
 
@@ -87,8 +108,8 @@ Gitwright takes a third path:
 3. You review, edit or reject each step.
 4. Rust re-validates the plan and runs real `git` or a validated GitHub request.
 
-It is desktop-native (Tauri 2), offline-friendly for everything except the model call, and
-fully bilingual (English/Arabic with true RTL).
+It is desktop-native (Tauri 2), works offline for local Git, needs the network only for the
+model and GitHub, and is fully bilingual (English/Arabic with true RTL).
 
 ---
 
@@ -108,7 +129,7 @@ fully bilingual (English/Arabic with true RTL).
 | ✅ Formatted answers | GitHub-flavored Markdown: headings, lists, tables, code blocks and safe links |
 | ✅ Real context | Branch, remotes, upstream, ahead/behind, diff, recent commits and repository counts |
 | ✅ Live examples | Suggestion chips use the current branch, base and upstream, and submit the translated prompt |
-| ✅ Conversation history | Per repository, local `0600` file capped at 50 messages; disable or delete all in Settings |
+| ✅ Conversation history | Per repository, local `0600` file capped at 50 messages / 512 KB; disable or delete all in Settings |
 
 ### Daily Git
 
@@ -156,7 +177,7 @@ fully bilingual (English/Arabic with true RTL).
 | ✅ Publish | Create a public or private repository and push the branch |
 | ✅ Visibility | Public, private or internal badge in the header |
 | ✅ GitHub session | Account, token scopes, rate limits and reset time, with a live connection test |
-| ✅ Pagination | Every page of pull requests, files, commits, reviews and organisations |
+| ✅ Pagination | Paginated lists up to 1000 items, with 3000 files per pull request |
 
 ### Clone and remotes
 
@@ -207,31 +228,40 @@ These are deliberate or known gaps — not marketing omissions.
 - **Conflicts are resolved one at a time, not line by line.** The merge window shows
   incoming/result/current for a single conflict (with the base section when git writes diff3)
   and the result is editable, but there is no full-file three-way diff or line-level accept.
-- **No rebase, reset, revert or force-push.** Interactive rebase and history rewriting are
-  out of scope for the agent, by design.
+- **No general rebase, reset, revert or force-push yet.** Undo last commit is the only
+  history rewrite (a safe soft reset of `HEAD`); the rest are not in the agent's action
+  schema, and history rewriting stays out of the agent by design. The roadmap covers them
+  as manual Git actions.
 - **No worktrees, submodules or LFS management.** They are not detected or displayed either.
 - **No commit signing or verification.** Signed commits appear as ordinary commits.
 - **Hooks run normally.** `--no-verify` is never used, so a repository hook executes on
   commit. You are the one approving the commit.
-- **Git 2.23+ is assumed** but not checked at startup; older versions fail with raw git errors.
+- **Git 2.23+ is assumed.** The app checks that Git exists, but not its version; older
+  versions fail with raw git errors.
 
 ### GitHub
 
 - **GitHub only for now.** Repository, publish, pull requests, reviews, drafts, auto-merge and
   releases use the GitHub API with a token stored in the OS keychain. GitLab, Bitbucket, Gitea and
   Azure DevOps are not implemented yet; GitLab is the next provider after GitHub parity.
-- **No PR diffs or inline comments** inside the app; use GitHub for full review. CI results
-  are shown but cannot be re-run yet.
+- **No PR diffs, inline comments or review threads** inside the app; use GitHub for full
+  review. CI results are shown (the first page of checks), but workflow runs, job/step logs
+  and re-running checks are not available yet.
+- **Release assets and branch protection are read-only.** A release can be created with
+  generated notes, but assets cannot be uploaded and branch protection/rulesets cannot be
+  edited from the app.
 - **Rate limits, SSO and scope errors** come from the GitHub API as actionable messages; retries
-  and backoff are not automatic yet.
+  and backoff are not automatic yet. Fine-grained tokens do not expose scopes, so that row is
+  empty for them.
 - HTTPS clone, fetch, pull and push use the stored GitHub token when one exists; SSH remains
   available and no token is required for local operations.
 
 ### Platform
 
-- **Windows is compile-checked only.** CI builds the crate on `windows-latest`, but runtime
-  behaviour (CRLF, long paths, `git.exe`, credential manager) is not verified.
-- **macOS tests run in CI** on `macos-14`, but the app has not been manually tested on a Mac.
+- **Windows and macOS are release-build-only.** Continuous integration runs on Ubuntu; the
+  release workflow compiles macOS 15 (Apple Silicon and Intel) and Windows packages, but
+  those builds are not exercised at runtime. Windows CRLF, long paths, `git.exe` and the
+  credential manager remain unverified, and the app has not been manually tested on a Mac.
 - **Binaries are not code-signed** (no Apple notarization, no Windows Authenticode), so the
   OS will warn on first launch. The updater payload itself *is* signed and verified.
 - **No sandbox packaging** (Flatpak/Snap): they would block access to `~/.gitconfig`, the
@@ -261,7 +291,7 @@ These are deliberate or known gaps — not marketing omissions.
 
 ## Roadmap
 
-What is shipped, what comes next, what is later and what is out of scope lives in
+What is shipped, what comes next and what is later lives in
 [roadmap.md](roadmap.md) ([العربية](roadmap-ar.md)).
 
 ## Requirements
@@ -269,15 +299,14 @@ What is shipped, what comes next, what is later and what is out of scope lives i
 | | |
 |---|---|
 | Git | 2.23 or newer (2.30+ recommended) |
-| `gh` | Not required. If git is configured to use it as a credential helper, git keeps doing that |
-| Node.js | 22.22+ |
-| Rust | 1.82+ (stable toolchain) |
-| Linux libs | `libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `patchelf` |
+| Linux | WebKitGTK 4.1 (the `.deb`/`.rpm` depend on it; the AppImage bundles it) |
 | macOS | 10.15+ |
 | Windows | WebView2 (installed by the installer if missing) |
+| GitHub | Optional; needed for GitHub features |
 
-Gitwright checks Git on launch and in **Settings → About → System check**, and shows the Git
-install command for the package manager it finds (apt, dnf, pacman, zypper, winget, brew).
+Gitwright checks that Git is available on launch and in **Settings → About → System check**,
+and shows the Git install command for the package manager it finds (apt, dnf, pacman, zypper,
+winget, brew).
 
 The model is any OpenAI-compatible endpoint:
 
@@ -308,6 +337,9 @@ cd gitwright
 npm install
 npm run tauri dev      # or: npm run app
 ```
+
+Source builds also need Node.js 22.22+, Rust 1.82+ (stable toolchain) and, on Linux,
+`libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev` and `patchelf`.
 
 Useful commands:
 
@@ -352,12 +384,13 @@ official OAuth app by accident. A build without it simply hides the GitHub sign-
 
 Pushing a `v*` tag runs [`.github/workflows/release.yml`](.github/workflows/release.yml),
 which builds on Linux, macOS (arm64 + x64) and Windows and uploads a **draft** release with
-the updater manifest.
+the updater manifest. Review the assets and publish the draft; while it stays a draft,
+`latest.json` is not served and the app reports "unpublished" instead of failing.
 
 Create the signing key pair once:
 
 ```bash
-npm run tauri signer generate -w ~/.config/gitwright/updater.key
+npm run tauri -- signer generate -w ~/.config/gitwright/updater.key
 ```
 
 - The **public** key goes in `src-tauri/tauri.conf.json` → `plugins.updater.pubkey`
@@ -379,14 +412,15 @@ switch it off) and offers the update in a dialog: release notes, a signed downlo
 progress, and a restart once it is installed. A small **Update x.y.z** button appears in the
 header while an update waits, and **Settings → About → Check now** runs the same check.
 
-- The manifest and every artifact are signed with minisign; the signature is verified
+- The updater manifest and its payloads are signed with minisign; the signature is verified
   against the embedded public key before anything is installed.
 - The download runs in Rust and is cached on disk after verification: closing the dialog or
   switching tabs does not stop it, a verified package is reused after a restart, and a
   system notification plus a toast announce that it is ready. It can be cancelled while it
   downloads.
-- Private repositories and GitHub write actions need a token. It lives in the OS keychain,
-  never reaches the webview, and errors are masked.
+- The updater endpoint is public, so the repository and its releases must be public. GitHub
+  write actions still use the OAuth token from the OS keychain; the updater itself does not
+  send it, and errors are masked.
 - Development builds skip checks; the updater only runs in a real bundle.
 - If the repository moves, update `plugins.updater.endpoints` in `tauri.conf.json`.
 
@@ -397,7 +431,7 @@ header while an update waits, and **Settings → About → Check now** runs the 
 ```
 React (WebView)  ──invoke──▶  Rust commands  ──argv/HTTP──▶  git / GitHub API
    │                              │
-   │                              ├── reqwest (rustls) ──▶ LLM API
+   │                              ├── reqwest (rustls) ──▶ LLM API, GitHub API
    └── no direct network          └── JSON + keychain (settings, audit)
 ```
 
@@ -405,6 +439,7 @@ React (WebView)  ──invoke──▶  Rust commands  ──argv/HTTP──▶ 
 |---|---|
 | `src-tauri/src/git/` | Git operations in modules (`status/read` core, `write`, `files`, `stash`, `history`, `blame`, `details`, `clone`) |
 | `src-tauri/src/agent.rs` | Step schema, planner, executor, commit/PR/release prompts |
+| `src-tauri/src/agent_history.rs` | Per-repository conversation files (`0600`, 50 messages / 512 KB) |
 | `src-tauri/src/llm.rs` | OpenAI-compatible client and output cleanup |
 | `src-tauri/src/github/` | GitHub API client, tokens, repositories, pull requests, releases |
 | `src-tauri/src/auth.rs` | Detects how git authenticates; read-only `ls-remote` test |
@@ -424,7 +459,9 @@ does in the terminal.
 
 ## Security model
 
-1. **No shell.** Every call is `Command::new("git").args([...])` or a typed HTTP request; never `sh -c`.
+1. **No shell.** Every process call uses an argv array (`git`, a read-only `ssh-add -l` probe,
+   or a package-manager `--version` check) and every network call is a typed request; never
+   `sh -c`.
 2. **Closed schema.** The model picks from a fixed set of actions; no field carries a command.
 3. **Human approval.** Nothing runs before *Run plan*.
 4. **Double validation.** `execute_plan` re-validates each step in Rust; the UI is untrusted.
@@ -443,7 +480,8 @@ does in the terminal.
 12. **Free text is not a flag.** Values use `--flag=value`, PR state is an allowlist, and tags
     are validated with `check-ref-format`.
 13. **Least privilege.** The Tauri capability set allows only `core`, `dialog`, `opener`,
-    `updater` and `process`; no shell plugin, no arbitrary FS access from the webview.
+    `notification`, `updater` and `process`; there is no shell plugin and no filesystem
+    plugin. The opener is limited to `$HOME` and the temp directory.
 14. **CSP.** `default-src 'self'` plus the Tauri IPC; the API key and the Git token are handled
     only in Rust and never enter the webview.
 
@@ -458,6 +496,8 @@ Known weak spots (heuristic redaction, string-based error classification) are li
 |---|---|
 | Settings, audit log, `0600` credential fallback | Linux `~/.config/com.chaairsoft.gitwright/`, macOS `~/Library/Application Support/com.chaairsoft.gitwright/`, Windows `%APPDATA%\com.chaairsoft.gitwright\` |
 | API key | OS keychain (`com.chaairsoft.gitwright`) when available |
+| Agent conversation history | `<config dir>/agent/<hash>.json`, `0600`, one file per repository, last 50 messages / 512 KB |
+| Verified update package | `<cache dir>/updates/Gitwright-<version>.pkg`, reused after a restart |
 | UI preferences (theme, language, fonts, layout) | `localStorage`, keys prefixed `gitwright.` |
 | Cloned repositories | Wherever you chose |
 
@@ -481,19 +521,20 @@ reset from `Settings → Appearance`.
 ## Tests and CI
 
 ```bash
-cargo test --manifest-path src-tauri/Cargo.toml     # 99 tests
-npm test                                            # 18 frontend tests
-npm run build                                       # typecheck + bundle
-npm test                                            # Vitest
+cargo test --manifest-path src-tauri/Cargo.toml     # 99 Rust tests
+npm test                                            # 26 frontend tests (Vitest)
+npm run build                                       # typecheck + production bundle
 ```
 
-Continuous integration runs on every push and pull request:
+Continuous integration runs on Ubuntu for every push to `main` and every pull request:
 
-- `cargo fmt --check` and `cargo clippy -D warnings`
-- `cargo test` on Ubuntu and macOS
-- `npm test` (Vitest) on the frontend job
-- Windows compile check
 - `tsc --noEmit` + Vite production build
+- `npm test` (Vitest)
+- `cargo fmt --check`
+- `cargo test`
+
+Clippy runs on demand through `workflow_dispatch`. Installers are built separately by the
+release workflow when a `v*` tag is pushed.
 
 ---
 
@@ -513,7 +554,9 @@ post a token, API key or an unredacted diff.
 5. Destructive features need a confirmation and an undo/recovery story.
 6. Forks must use their own GitHub OAuth app. Never commit `src-tauri/github-client-id.txt`.
 
-Open a discussion or issue before large features so the design can be discussed first.
+Use the issue and pull request templates: they ask for the version, your OS, the tests you
+ran and the safety checks. Open a discussion or issue before large features so the design can
+be discussed first.
 
 ---
 

@@ -18,8 +18,8 @@ plan within 30 days.
 
 ## Supported versions
 
-Only the latest published release receives security fixes. Releases before 0.1.0 were never
-published.
+Only the latest published minor line receives security fixes. Releases before 0.1.0 were
+never published.
 
 ## What is in scope
 
@@ -40,7 +40,7 @@ published.
 - The OS warning shown for unsigned binaries (the updater payload itself is signed).
 - A fork that reuses the upstream public OAuth `client_id`: it cannot obtain tokens without
   user consent, but it may confuse users about which app they authorize. Official builds are
-  signed and published from this repository.
+  published from this repository, and updater payloads are signed.
 
 ## Design notes
 
@@ -56,6 +56,9 @@ published.
   hooks can read that environment; the app already trusts hooks in repositories you open, and
   it redacts the token from push errors.
 - Every write operation is appended to the audit log in the app config directory.
+- Agent conversations are stored per repository in the app config directory with `0600`,
+  capped at 50 messages / 512 KB. Saving can be disabled, and all history can be deleted from
+  Settings.
 - The updater verifies a minisign signature against the public key embedded in
   `src-tauri/tauri.conf.json` before installing anything. The private signing key is never
   committed.

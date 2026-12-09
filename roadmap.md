@@ -1,7 +1,8 @@
 # Roadmap
 
-Every feature of Gitwright with its current status. For the user-facing overview, see
-[README.md](README.md). Arabic version: [roadmap-ar.md](roadmap-ar.md).
+Every feature of Gitwright with its current status, updated for v0.2.0. For the
+user-facing overview, see [README.md](README.md). Arabic version:
+[roadmap-ar.md](roadmap-ar.md).
 
 **Status**
 
@@ -10,6 +11,9 @@ Every feature of Gitwright with its current status. For the user-facing overview
 - 💤 **Later** — wanted, but after the next list
 
 **Effort** for pending work: S (days), M (1–2 weeks), L (a month), XL (a project).
+
+Limitations listed in the README that can be closed appear here as planned work. Inherent
+constraints, such as repository hooks running normally, stay in the README.
 
 ## Agent
 
@@ -51,6 +55,7 @@ Every feature of Gitwright with its current status. For the user-facing overview
 | Revert a commit and soft/mixed reset, with confirmation | 🚧 | M |
 | Non-interactive rebase onto the upstream branch, with abort | 🚧 | M |
 | Push all tags, and an optional guard when merging into a protected branch | 🚧 | S |
+| Force-push with explicit confirmation and a reflog recovery hint | 💤 | M |
 | History pagination beyond the newest 60 commits | 🚧 | S |
 | Interactive rebase (squash / fixup / reorder) | 💤 | L |
 | Worktrees, submodule and LFS status | 💤 | L |
@@ -65,6 +70,7 @@ Every feature of Gitwright with its current status. For the user-facing overview
 | CodeMirror editor: highlighting, search, ⌘S, 2 MB/binary read-only limits | ✅ | — |
 | Open the repository or a file in the default app | ✅ | — |
 | Line-level three-way conflict editor with a base pane | 💤 | L |
+| Language server support and inline diagnostics in the editor | 💤 | L |
 
 ## GitHub and review
 
@@ -90,11 +96,10 @@ Every feature of Gitwright with its current status. For the user-facing overview
 | PR diffs, inline comments, threads and resolve | 🚧 | L |
 | Re-run CI checks and show the full logs | 🚧 | S |
 | Clear 403/404 handling when the token lacks actions or admin access | 🚧 | S |
-| File tree with a read-only viewer wired to blame and history | 🚧 | M |
+| Read-only file viewer in commit and PR details, wired to blame and history | 🚧 | M |
 | Fork-aware PR creation and checkout | 💤 | M |
 | GitHub Enterprise and SSO-aware error handling | 💤 | M |
 | GitLab merge requests, approvals and pipelines | 💤 | L |
-| GitHub REST/GraphQL without `gh` (reviews, drafts, auto-merge, releases) | ✅ | — |
 | Bitbucket, Gitea and Azure DevOps providers | 💤 | L |
 
 ## GitHub Actions and workflows
@@ -124,6 +129,7 @@ Every feature of Gitwright with its current status. For the user-facing overview
 | History marks commits that are not pushed yet | ✅ | — |
 | Syntax highlighting, word-level diff and image diff | 🚧 | M |
 | Line-level staging and an ignore-whitespace toggle | 🚧 | M |
+| Incremental loading for very large diffs instead of fixed row limits | 💤 | M |
 | Commit graph (DAG) and comparing any two commits or tags | 💤 | L |
 | Global search across files, branches and tags | 💤 | M |
 
@@ -155,6 +161,8 @@ Every feature of Gitwright with its current status. For the user-facing overview
 | Environment proxy support (`HTTP(S)_PROXY`, `NO_PROXY`) | ✅ | — |
 | Fetch the model list from `GET /models` and pick an id | ✅ | — |
 | Multiple saved provider profiles with separate keys | 🚧 | M |
+| Per-repository Git credential and token selection | 💤 | L |
+| Additional UI languages on top of English and Arabic | 💤 | M |
 | Cost and rate limits with usage display | 💤 | M |
 
 ## Community
@@ -177,7 +185,8 @@ Every feature of Gitwright with its current status. For the user-facing overview
 | Stronger secret redaction (entropy detection, file denylist) | 🚧 | M |
 | Windows runtime testing (CRLF, long paths, `git.exe`) and a manual macOS pass | 🚧 | M |
 | GitHub request retry/backoff and one network timeout policy | 🚧 | S |
-| Pin Node and Rust toolchains; add CHANGELOG, SECURITY and issue/PR templates | 🚧 | S |
+| Pin Node and Rust toolchains | 🚧 | S |
+| Issue and pull request templates | ✅ | — |
 | Publish v0.2.0 | ✅ | — |
 | Make the repository public so the updater can serve it | 🚧 | S |
 | Code signing and notarization (Authenticode, Apple) | 💤 | M |
