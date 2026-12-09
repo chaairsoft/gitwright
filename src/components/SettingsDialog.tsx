@@ -1,4 +1,4 @@
-import { memo, useEffect, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   AlertTriangle,
@@ -267,6 +267,7 @@ function SettingsDialogBase({
   const [diagnosticsChecking, setDiagnosticsChecking] = useState(false);
   const [auth, setAuth] = useState<GitAuthInfo | null>(null);
   const [session, setSession] = useState<GitHubSession | null>(null);
+  const sessionHostRef = useRef<string | null>(null);
   const [now, setNow] = useState(Date.now());
   const [authLoading, setAuthLoading] = useState(false);
   const [testUrl, setTestUrl] = useState("");
@@ -344,18 +345,41 @@ function SettingsDialogBase({
       .finally(() => setAuthLoading(false));
   };
 
-  const loadSession = (list: GitHubRemote[]) => {
+  /** Refreshes only the quota; `/rate_limit` does not spend the account's quota. */
+  const refreshRates = (host: string) => {
+    api
+      .githubRates(host)
+      .then((rates) => {
+        setSession((current) =>
+          current && current.host === host ? { ...current, rates } : current,
+        );
+        setNow(Date.now());
+      })
+      .catch(() => undefined);
+  };
+
+  const loadSession = (list: GitHubRemote[], force = false) => {
     const host = list.find((entry) => entry.hasToken)?.host ?? "github.com";
+    // `/user` costs one request. Reopening the panel only refreshes the free
+    // quota, unless the token just changed.
+    if (!force && sessionHostRef.current === host) {
+      refreshRates(host);
+      return;
+    }
+    sessionHostRef.current = host;
     api
       .githubSession(host)
       .then(setSession)
-      .catch(() => setSession(null));
+      .catch(() => {
+        sessionHostRef.current = null;
+        setSession(null);
+      });
   };
 
-  const loadHosts = () => {
+  const loadHosts = (force = false) => {
     if (!repoRoot) {
       setHosts([]);
-      loadSession([]);
+      loadSession([], force);
       return;
     }
     setHostsLoading(true);
@@ -363,7 +387,7 @@ function SettingsDialogBase({
       .githubRemotes(repoRoot)
       .then((list) => {
         setHosts(list);
-        loadSession(list);
+        loadSession(list, force);
       })
       .catch((err) => toast("error", errorText(err)))
       .finally(() => setHostsLoading(false));
@@ -379,7 +403,7 @@ function SettingsDialogBase({
       await api.saveGitHubToken(host.host, token);
       setTokenHost(null);
       setTokenValue("");
-      loadHosts();
+      loadHosts(true);
       toast("success", t("settings.hosts.connectedAs", { login: account.login }));
     } catch (err) {
       toast("error", errorText(err));
@@ -391,7 +415,7 @@ function SettingsDialogBase({
   const clearHostToken = async (host: GitHubRemote) => {
     try {
       await api.clearGitHubToken(host.host);
-      loadHosts();
+      loadHosts(true);
       toast("success", t("settings.hosts.tokenCleared"));
     } catch (err) {
       toast("error", errorText(err));
@@ -1108,7 +1132,7 @@ function SettingsDialogBase({
                               <GitHubLoginPanel
                                 onDone={(account) => {
                                   setLoginHost(null);
-                                  loadHosts();
+                                  loadHosts(true);
                                   toast(
                                     "success",
                                     t("settings.hosts.connectedAs", {
@@ -1333,7 +1357,10 @@ function SettingsDialogBase({
                           variant="ghost"
                           size="sm"
                           className="gap-1.5"
-                          onClick={loadAuth}
+                          onClick={() => {
+                            loadAuth();
+                            loadHosts(true);
+                          }}
                           disabled={authLoading}
                         >
                           <RefreshCw
