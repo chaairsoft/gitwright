@@ -943,6 +943,22 @@ fn synth_untracked(full: &Path, rel: &str) -> String {
     out
 }
 
+fn compact_names(items: &[String], limit: usize) -> String {
+    if items.is_empty() {
+        return "none".to_string();
+    }
+    let mut text = items
+        .iter()
+        .take(limit)
+        .map(String::as_str)
+        .collect::<Vec<_>>()
+        .join(", ");
+    if items.len() > limit {
+        text.push_str(", …");
+    }
+    text
+}
+
 /// Builds a compact, secret-redacted context string for the model.
 pub async fn model_context(root: &str, staged_only: bool) -> GResult<String> {
     let summary = read_summary(root).await?;
@@ -954,9 +970,52 @@ pub async fn model_context(root: &str, staged_only: bool) -> GResult<String> {
     } else {
         summary.remotes.join(", ")
     };
+
+    let commit_count = if summary.has_commits {
+        run_ok(root, &["rev-list", "--count", "HEAD"])
+            .await
+            .unwrap_or_default()
+            .trim()
+            .to_string()
+    } else {
+        "0".to_string()
+    };
+    let local_names: Vec<String> = run_ok(root, &["branch", "--format=%(refname:short)"])
+        .await
+        .unwrap_or_default()
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .map(str::to_string)
+        .collect();
+    let remote_names: Vec<String> = run_ok(root, &["branch", "-r", "--format=%(refname:short)"])
+        .await
+        .unwrap_or_default()
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.contains("HEAD"))
+        .map(str::to_string)
+        .collect();
+    let tag_names: Vec<String> = run_ok(root, &["tag", "--list", "--sort=-creatordate"])
+        .await
+        .unwrap_or_default()
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .map(str::to_string)
+        .collect();
+    let stash_count = run_ok(root, &["stash", "list"])
+        .await
+        .unwrap_or_default()
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .count();
+    let staged = files.iter().filter(|file| file.staged).count();
+    let untracked = files.iter().filter(|file| file.untracked).count();
+
     let mut ctx = String::new();
     ctx.push_str(&format!(
-        "Repository: {}\nBranch: {}\nDefault branch: {}\nDefault remote: {}\nRemotes: {}\nUpstream: {}\nAhead: {}\nBehind: {}\nDetached HEAD: {}\nMerge in progress: {}\n\nChanged files:\n",
+        "Repository: {}\nBranch: {}\nDefault branch: {}\nDefault remote: {}\nRemotes: {}\nUpstream: {}\nAhead: {}\nBehind: {}\nDetached HEAD: {}\nMerge in progress: {}\n\nRepository statistics:\nCommits: {}\nLocal branches ({}): {}\nRemote branches: {}\nTags ({}): {}\nStashes: {}\nWorking tree: {} changed, {} staged, {} untracked\n\nChanged files:\n",
         summary.name,
         summary.branch,
         summary.default_branch,
@@ -966,7 +1025,17 @@ pub async fn model_context(root: &str, staged_only: bool) -> GResult<String> {
         summary.ahead,
         summary.behind,
         if summary.detached { "yes" } else { "no" },
-        if summary.merging { "yes" } else { "no" }
+        if summary.merging { "yes" } else { "no" },
+        commit_count,
+        local_names.len(),
+        compact_names(&local_names, 20),
+        remote_names.len(),
+        tag_names.len(),
+        compact_names(&tag_names, 20),
+        stash_count,
+        files.len(),
+        staged,
+        untracked
     ));
     for f in files.iter().take(80) {
         let state = if f.untracked {

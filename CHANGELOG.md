@@ -22,6 +22,9 @@
   and merge state, plus the commits and diff introduced since the default branch.
 - A pull request opened by a plan without an explicit base uses the repository's real
   default branch instead of a hardcoded `main`.
+- Agent context now includes commit, branch, tag, stash and working-tree counts, and the
+  example questions adapt to the current branch instead of asking to compare `main` with
+  itself.
 
 ## 0.1.0 — 2026-12-09
 

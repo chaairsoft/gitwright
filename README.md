@@ -106,7 +106,7 @@ fully bilingual (English/Arabic with true RTL).
 | ✅ Repository rules | `.gitwright/rules.md` injects team conventions into commit/PR prompts |
 | ✅ AI text generation | Commit messages, PR descriptions, release notes from the real diff/commits |
 | ✅ Formatted answers | GitHub-flavored Markdown: headings, lists, tables, code blocks and safe links |
-| ✅ Real context | Branch, default branch, remotes, upstream, ahead/behind, diff and recent commits |
+| ✅ Real context | Branch, remotes, upstream, ahead/behind, diff, recent commits and repository counts |
 | ✅ Live examples | Suggestion chips use the current branch, base and upstream, and submit the translated prompt |
 
 ### Daily Git

@@ -70,6 +70,10 @@ mod basic {
         assert!(ctx.contains("Ahead: 0"));
         assert!(ctx.contains("Behind: 0"));
         assert!(ctx.contains("Merge in progress: no"));
+        assert!(ctx.contains("Repository statistics"));
+        assert!(ctx.contains("Commits: 1"));
+        assert!(ctx.contains("Local branches (1): main"));
+        assert!(ctx.contains("Tags (0): none"));
         assert!(ctx.contains("Recent commit subjects"));
         assert!(ctx.contains("feat: add a"));
     }

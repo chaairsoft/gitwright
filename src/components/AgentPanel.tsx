@@ -214,6 +214,7 @@ function AgentPanelBase() {
   const baseBranch = state?.summary.defaultBranch || "main";
   const upstream = state?.summary.upstream;
   const changed = state?.files.length ?? 0;
+  const stats = t("agent.suggest.explain.stats");
   const suggestions =
     mode === "plan"
       ? [
@@ -224,12 +225,17 @@ function AgentPanelBase() {
           t("agent.suggest.plan.fixBranch"),
         ]
       : [
-          t("agent.suggest.explain.compare", { branch, base: baseBranch }),
+          branch !== baseBranch
+            ? t("agent.suggest.explain.compare", { branch, base: baseBranch })
+            : changed > 0
+              ? t("agent.suggest.explain.workingTree", { count: changed })
+              : stats,
           upstream
             ? t("agent.suggest.explain.push", { upstream })
             : t("agent.suggest.explain.noUpstream"),
+          stats,
           t("agent.suggest.explain.release", { branch }),
-        ];
+        ].filter((value, index, list) => list.indexOf(value) === index);
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
