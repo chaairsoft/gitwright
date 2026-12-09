@@ -8,6 +8,29 @@ use crate::github::token::GitHubTokenStatus;
 
 use super::{audit, e};
 
+/// Whether this build was compiled with an OAuth client id.
+#[tauri::command]
+pub fn github_login_available() -> bool {
+    github::device_flow::available()
+}
+
+/// Starts the GitHub device flow: returns the code and verification URL.
+#[tauri::command]
+pub async fn start_github_login() -> Result<github::device_flow::DeviceCode, ApiError> {
+    github::device_flow::start().await.map_err(ApiError::from)
+}
+
+/// Polls the device flow once. Pending/slowDown are normal states.
+#[tauri::command]
+pub async fn poll_github_login(
+    app: AppHandle,
+    device_code: String,
+) -> Result<github::device_flow::DevicePoll, ApiError> {
+    github::device_flow::poll(&app, &device_code)
+        .await
+        .map_err(ApiError::from)
+}
+
 /// The GitHub context and token required by API commands.
 async fn github_context(app: &AppHandle, repo: &str) -> Result<github::GitHubContext, ApiError> {
     let context = github::context(app, repo)

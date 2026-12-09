@@ -1,7 +1,7 @@
 # Security policy
 
 Gitwright runs entirely on your machine. It talks to your Git repositories through `git`, to
-GitHub through `gh`, and to the model endpoint you configure. It never uploads repository
+GitHub through its API, and to the model endpoint you configure. It never uploads repository
 content on its own.
 
 ## Reporting a vulnerability
@@ -26,7 +26,7 @@ published.
 - Command injection or path escape through repository content, file names, branch names or
   model output (the app uses argv arrays, never a shell).
 - Signature bypass of the updater, or installation of an unsigned package.
-- Credential leakage: the model API key, Git credentials, `gh` tokens, or secret content in
+- Credential leakage: the model API key, Git credentials, GitHub tokens, or secret content in
   prompts or logs.
 - Reading or writing files outside the opened repository.
 
@@ -38,10 +38,24 @@ published.
 - The heuristic secret redaction missing an unusual secret. It is a safety net, not a
   guarantee — review what you send.
 - The OS warning shown for unsigned binaries (the updater payload itself is signed).
+- A fork that reuses the upstream public OAuth `client_id`: it cannot obtain tokens without
+  user consent, but it may confuse users about which app they authorize. Official builds are
+  signed and published from this repository.
 
 ## Design notes
 
-- The model API key lives in the OS keychain, with a `0600` file only as a fallback.
+- The model API key and GitHub tokens live in the OS keychain, with a `0600` file only as a
+  fallback.
+- GitHub sign-in uses the OAuth Device Flow. The `client_id` is public by design; no
+  `client_secret` is shipped. The requested scopes are `repo` and `read:org`, and sign-out
+  deletes the local token. Tokens are never returned to the webview or written to logs.
+- The official `client_id` is injected at build time and is not committed. It is still
+  extractable from a released binary (public clients cannot hide it); forks should build with
+  their own `GITHUB_CLIENT_ID`. Keeping it out of the repository prevents accidental reuse.
+- HTTPS clone/fetch/pull/push pass the token through `GIT_CONFIG_*` in the child process. Git
+  hooks can read that environment; the app already trusts hooks in repositories you open, and
+  it redacts the token from push errors.
 - Every write operation is appended to the audit log in the app config directory.
 - The updater verifies a minisign signature against the public key embedded in
-  `src-tauri/tauri.conf.json` before installing anything.
+  `src-tauri/tauri.conf.json` before installing anything. The private signing key is never
+  committed.

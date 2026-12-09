@@ -801,5 +801,17 @@
   "error.githubNoToken": "No token is stored for this host. Add one in Settings → Git status.",
   "pulls.githubRequired": "A GitHub token is required",
   "pulls.tokenHint": "Add a token in Settings → Git status, then refresh.",
-  "error.githubNoRemote": "This repository has no GitHub remote."
+  "error.githubNoRemote": "This repository has no GitHub remote.",
+  "settings.github.signIn": "Sign in with GitHub",
+  "settings.github.starting": "Starting GitHub sign-in…",
+  "settings.github.code": "Enter this code on GitHub",
+  "settings.github.copied": "Code copied.",
+  "settings.github.copyCode": "Copy code",
+  "settings.github.open": "Open GitHub",
+  "settings.github.waiting": "Waiting for approval…",
+  "settings.github.slowDown": "GitHub asked to wait a little longer…",
+  "settings.github.expired": "The code expired. Close this and start again.",
+  "settings.github.denied": "GitHub access was denied.",
+  "settings.github.scopes": "Requests repo and read:org access. The token stays in your OS keychain.",
+  "settings.github.cancel": "Cancel"
 }

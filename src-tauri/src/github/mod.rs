@@ -2,6 +2,7 @@
 pub mod account;
 pub mod client;
 pub mod credentials;
+pub mod device_flow;
 pub mod error;
 pub mod models;
 pub mod pull_requests;

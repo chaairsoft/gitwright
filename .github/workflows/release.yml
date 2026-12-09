@@ -54,6 +54,8 @@ jobs:
       - uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Public OAuth client id, injected at build time. Never a secret.
+          GITHUB_CLIENT_ID: ${{ vars.GITHUB_CLIENT_ID }}
           # Generated once with `npm run tauri signer generate -w <path>`.
           # The public half lives in tauri.conf.json (`plugins.updater.pubkey`).
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}

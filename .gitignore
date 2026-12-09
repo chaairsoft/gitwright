@@ -37,3 +37,6 @@ npm-debug.log*
 
 # local planning notes (never published)
 dev-roadmap/
+
+# local OAuth client id (injected at build time; never published)
+src-tauri/github-client-id.txt

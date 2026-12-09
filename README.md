@@ -181,6 +181,7 @@ fully bilingual (English/Arabic with true RTL).
 | ✅ API key storage | OS keychain (Secret Service / Keychain / Credential Manager), `0600` file fallback |
 | ✅ Audit log | Append-only JSONL for every write operation, viewable in-app, 0600, rotated at 2 MB |
 | ✅ Git status | Effective HTTPS helper, SSH agent, optional gh account/scopes and a live `ls-remote` test |
+| ✅ GitHub sign-in | OAuth Device Flow; the token stays in the keychain and no secret is shipped |
 | ✅ System check | Git and optional gh versions, the package manager and the Git install command for this OS |
 | ✅ Git identity | Name and email globally or per repository; a banner warns before a commit can fail |
 | ✅ About tab | Version, author, license, links, one-click diagnostics and the update check |
@@ -244,7 +245,7 @@ These are deliberate or known gaps — not marketing omissions.
 
 ### Testing and security limits
 
-- **82 Rust tests and 18 frontend tests, but no E2E yet.** End-to-end coverage is still missing; the
+- **83 Rust tests and 18 frontend tests, but no E2E yet.** End-to-end coverage is still missing; the
   manual release checklist is in [TESTING.md](TESTING.md).
 - Secret redaction before sending context to the model is **heuristic** (markers and
   patterns). Very short or unlabelled secrets can slip through.
@@ -302,6 +303,17 @@ Useful commands:
 | `cargo fmt --manifest-path src-tauri/Cargo.toml` | Format Rust |
 | `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings` | Lint Rust |
 
+The official builds inject the public GitHub OAuth client id at build time. A source build
+without it hides the **Sign in with GitHub** button; use a personal access token, or run:
+
+```bash
+GITHUB_CLIENT_ID=<client-id> npm run tauri dev
+```
+
+The alternative is a git-ignored `src-tauri/github-client-id.txt`. The client id is not a
+secret, but keeping it out of the repository avoids forks accidentally reusing the official
+OAuth app.
+
 Open **Settings** with `⌘,` / `Ctrl+,`, set the base URL, model and API key, then pick a
 repository. Model features stay disabled (with a clear message) until a key is configured.
 
@@ -315,6 +327,10 @@ npm run tauri build
 
 Artifacts land in `src-tauri/target/release/bundle/`. On Linux that means deb, rpm and
 AppImage; on macOS a `.app`/`.dmg`; on Windows an `.msi`/`.exe`.
+
+Official releases get the public `GITHUB_CLIENT_ID` from the repository variable of the same
+name. This is not a secret, but it is injected at build time so forks do not reuse the
+official OAuth app by accident. A build without it simply hides the GitHub sign-in button.
 
 Pushing a `v*` tag runs [`.github/workflows/release.yml`](.github/workflows/release.yml),
 which builds on Linux, macOS (arm64 + x64) and Windows and uploads a **draft** release with
@@ -446,7 +462,7 @@ reset from `Settings → Appearance`.
 ## Tests and CI
 
 ```bash
-cargo test --manifest-path src-tauri/Cargo.toml     # 82 tests
+cargo test --manifest-path src-tauri/Cargo.toml     # 83 tests
 npm test                                            # 18 frontend tests
 npm run build                                       # typecheck + bundle
 npm test                                            # Vitest
@@ -469,6 +485,7 @@ Continuous integration runs on every push and pull request:
 3. New write operations need: Rust validation → UI confirmation → audit line.
 4. Never introduce a shell call; free text always uses `--flag=value`.
 5. Destructive features need a confirmation and an undo/recovery story.
+6. Forks must use their own GitHub OAuth app. Never commit `src-tauri/github-client-id.txt`.
 
 Open an issue before large features so the design can be discussed first.
 

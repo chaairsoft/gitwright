@@ -801,5 +801,17 @@
   "error.githubNoToken": "لا يوجد توكن محفوظ لهذا المضيف. أضفه من الإعدادات ← حالة Git.",
   "pulls.githubRequired": "توكن GitHub مطلوب",
   "pulls.tokenHint": "أضف توكنًا من الإعدادات ← حالة Git ثم حدّث.",
-  "error.githubNoRemote": "لا يوجد remote لـGitHub في هذا المستودع."
+  "error.githubNoRemote": "لا يوجد remote لـGitHub في هذا المستودع.",
+  "settings.github.signIn": "تسجيل الدخول عبر GitHub",
+  "settings.github.starting": "جارٍ بدء تسجيل الدخول…",
+  "settings.github.code": "أدخل هذا الرمز على GitHub",
+  "settings.github.copied": "نُسخ الرمز.",
+  "settings.github.copyCode": "نسخ الرمز",
+  "settings.github.open": "فتح GitHub",
+  "settings.github.waiting": "بانتظار الموافقة…",
+  "settings.github.slowDown": "طلب GitHub الانتظار قليلًا…",
+  "settings.github.expired": "انتهت صلاحية الرمز. أغلق وابدأ من جديد.",
+  "settings.github.denied": "رُفض الوصول من GitHub.",
+  "settings.github.scopes": "يطلب الوصول إلى repo وread:org. يبقى التوكن في keychain نظامك.",
+  "settings.github.cancel": "إلغاء"
 }

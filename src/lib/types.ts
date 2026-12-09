@@ -289,6 +289,21 @@ export interface GitHubAccount {
   avatarUrl: string | null;
 }
 
+export interface DeviceCode {
+  deviceCode: string;
+  userCode: string;
+  verificationUri: string;
+  expiresIn: number;
+  interval: number;
+}
+
+export type DevicePoll =
+  | { status: "pending"; interval: number }
+  | { status: "slowDown"; interval: number }
+  | { status: "ready"; account: GitHubAccount }
+  | { status: "expired" }
+  | { status: "denied" };
+
 export interface GitHubRemote {
   remote: string;
   /** Credentials are stripped in Rust before this reaches the interface. */

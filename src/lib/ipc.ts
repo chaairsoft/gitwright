@@ -7,6 +7,8 @@ import type {
   ChatTurn,
   CommitDetails,
   CommitInfo,
+  DeviceCode,
+  DevicePoll,
   DiagnosticsInfo,
   GitHubAccount,
   GitAuthInfo,
@@ -188,6 +190,10 @@ export const api = {
   diagnostics: () => call<DiagnosticsInfo>("diagnostics"),
   githubRemotes: (repo: string) =>
     call<GitHubRemote[]>("github_remotes", { repo }),
+  githubLoginAvailable: () => call<boolean>("github_login_available"),
+  startGitHubLogin: () => call<DeviceCode>("start_github_login"),
+  pollGitHubLogin: (deviceCode: string) =>
+    call<DevicePoll>("poll_github_login", { deviceCode }),
   saveGitHubToken: (host: string, token: string) =>
     call<void>("save_github_token", { host, token }),
   clearGitHubToken: (host: string) =>

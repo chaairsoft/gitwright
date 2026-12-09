@@ -40,6 +40,7 @@ import { useI18n, type MessageKey } from "@/lib/i18n";
 import { useUpdater } from "@/lib/updater";
 import { useGitIdentity } from "@/lib/useGitIdentity";
 import { SystemPanel } from "@/components/SystemCheck";
+import { GitHubLoginPanel } from "@/components/GitHubLoginPanel";
 import { resetUiPreferences, usePrefs, type Theme } from "@/lib/prefs";
 import { ACCENTS, NEUTRALS } from "@/lib/palettes";
 import { ARABIC_FONTS, LATIN_FONTS, MONO_FONTS, type FontOption } from "@/lib/fonts";
@@ -262,6 +263,8 @@ function SettingsDialogBase({
   const [hosts, setHosts] = useState<GitHubRemote[]>([]);
   const [hostsLoading, setHostsLoading] = useState(false);
   const [tokenHost, setTokenHost] = useState<string | null>(null);
+  const [loginHost, setLoginHost] = useState<string | null>(null);
+  const [loginAvailable, setLoginAvailable] = useState(false);
   const [tokenValue, setTokenValue] = useState("");
   const [tokenSaving, setTokenSaving] = useState(false);
   const updatePhase = useUpdater((state) => state.phase);
@@ -384,6 +387,13 @@ function SettingsDialogBase({
     if (open && tab === "auth") {
       loadAuth();
       loadHosts();
+      api
+        .githubLoginAvailable()
+        .then(setLoginAvailable)
+        .catch(() => setLoginAvailable(false));
+    } else if (!open || tab !== "auth") {
+      setLoginHost(null);
+      setTokenHost(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, tab, repoRoot]);
@@ -957,7 +967,21 @@ function SettingsDialogBase({
                               {host.url}
                             </p>
 
-                            {tokenHost === host.host ? (
+                            {loginHost === host.host ? (
+                              <GitHubLoginPanel
+                                onDone={(account) => {
+                                  setLoginHost(null);
+                                  loadHosts();
+                                  toast(
+                                    "success",
+                                    t("settings.hosts.connectedAs", {
+                                      login: account.login,
+                                    }),
+                                  );
+                                }}
+                                onCancel={() => setLoginHost(null)}
+                              />
+                            ) : tokenHost === host.host ? (
                               <div className="mt-1.5 space-y-1">
                                 <div className="flex gap-1.5">
                                   <Input
@@ -1041,17 +1065,28 @@ function SettingsDialogBase({
                                     </Button>
                                   </>
                                 ) : (
-                                  <Button
-                                    variant="outline"
-                                    size="sm"
-                                    className="h-5 px-1.5 text-[9.5px]"
-                                    onClick={() => {
-                                      setTokenHost(host.host);
-                                      setTokenValue("");
-                                    }}
-                                  >
-                                    {t("settings.hosts.addToken")}
-                                  </Button>
+                                  <>
+                                    {loginAvailable ? (
+                                      <Button
+                                        size="sm"
+                                        className="h-5 px-1.5 text-[9.5px]"
+                                        onClick={() => setLoginHost(host.host)}
+                                      >
+                                        {t("settings.github.signIn")}
+                                      </Button>
+                                    ) : null}
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      className="h-5 px-1.5 text-[9.5px]"
+                                      onClick={() => {
+                                        setTokenHost(host.host);
+                                        setTokenValue("");
+                                      }}
+                                    >
+                                      {t("settings.hosts.addToken")}
+                                    </Button>
+                                  </>
                                 )}
                               </div>
                             )}
