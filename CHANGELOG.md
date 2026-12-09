@@ -15,6 +15,12 @@
 - Agent answers render as GitHub-flavored Markdown: headings, lists, tables, code
   blocks and links. Raw HTML stays disabled, links open in the OS browser and remote
   images are shown as text.
+- Suggestion chips now submit their translated text instead of the translation key,
+  and they use the current branch, default branch, changed-file count and upstream.
+- The model context adds the default branch, remotes, upstream, ahead/behind, detached
+  and merge state, plus the commits and diff introduced since the default branch.
+- A pull request opened by a plan without an explicit base uses the repository's real
+  default branch instead of a hardcoded `main`.
 
 ## 0.1.0 — 2026-12-09
 

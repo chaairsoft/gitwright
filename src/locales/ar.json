@@ -267,12 +267,6 @@
   "agent.step.tag": "إنشاء tag باسم {name}",
   "agent.step.pr": "فتح PR: {title}",
   "agent.step.prDraft": "فتح PR كمسوّدة: {title}",
-  "agent.suggest.plan.1": "أنشئ فرعًا للتغييرات الحالية، اعمل commit لها، ثم push",
-  "agent.suggest.plan.2": "ماذا كنت ستُودِع الآن؟ اقترح رسالة",
-  "agent.suggest.plan.3": "ابدأ فرع fix/ واعمل commit للملفات المرحَّلة",
-  "agent.suggest.explain.1": "ما الذي تغيّر على هذا الفرع مقارنةً بـ main؟",
-  "agent.suggest.explain.2": "لماذا قد يُرفض الـ push؟",
-  "agent.suggest.explain.3": "لخّص آخر خمسة commits لملاحظات إصدار",
   "pulls.filter.open": "مفتوحة",
   "pulls.filter.merged": "مدموجة",
   "pulls.filter.closed": "مغلقة",
@@ -849,5 +843,13 @@
   "settings.modelsFound": "تم جلب {count} نموذجًا.",
   "settings.baseUrlRequired": "أضف عنوان base URL أولًا.",
   "settings.chooseModel": "اختر نموذجًا…",
-  "settings.customModel": "معرّف نموذج آخر…"
+  "settings.customModel": "معرّف نموذج آخر…",
+  "agent.suggest.plan.commitChanges": "اعمل commit للتغييرات الحالية ({count}) برسالة واضحة",
+  "agent.suggest.plan.branch": "أنشئ فرعًا للتغيير التالي وبدّل إليه",
+  "agent.suggest.plan.message": "ماذا كنت ستُودِع الآن؟ اقترح رسالة",
+  "agent.suggest.plan.fixBranch": "ابدأ فرع fix/ واعمل commit للملفات المرحَّلة",
+  "agent.suggest.explain.compare": "ما الذي تغيّر على {branch} مقارنةً بـ {base}؟",
+  "agent.suggest.explain.push": "لماذا قد يُرفض الـ push إلى {upstream}؟",
+  "agent.suggest.explain.noUpstream": "لماذا لا يوجد upstream لهذا الفرع؟",
+  "agent.suggest.explain.release": "لخّص آخر خمسة commits على {branch} لملاحظات إصدار"
 }

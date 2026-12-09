@@ -358,10 +358,13 @@ pub async fn execute(
                     .as_ref()
                     .map(|s| s.summary.default_remote.clone())
                     .unwrap_or_else(|| summary.default_remote.clone());
-                let base = base
-                    .clone()
-                    .filter(|b| !b.is_empty())
-                    .unwrap_or_else(|| "main".to_string());
+                let base = base.clone().filter(|b| !b.is_empty()).unwrap_or_else(|| {
+                    if summary.default_branch.is_empty() {
+                        "main".to_string()
+                    } else {
+                        summary.default_branch.clone()
+                    }
+                });
 
                 if upstream.is_none() {
                     if let Err(e) = push_branch(app, root, &remote_name, &branch).await {

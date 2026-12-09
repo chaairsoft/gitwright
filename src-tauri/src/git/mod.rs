@@ -949,10 +949,24 @@ pub async fn model_context(root: &str, staged_only: bool) -> GResult<String> {
     let files = read_files(root).await?;
     let commits = read_commits(root).await?;
 
+    let remotes = if summary.remotes.is_empty() {
+        "none".to_string()
+    } else {
+        summary.remotes.join(", ")
+    };
     let mut ctx = String::new();
     ctx.push_str(&format!(
-        "Repository: {}\nBranch: {}\n\nChanged files:\n",
-        summary.name, summary.branch
+        "Repository: {}\nBranch: {}\nDefault branch: {}\nDefault remote: {}\nRemotes: {}\nUpstream: {}\nAhead: {}\nBehind: {}\nDetached HEAD: {}\nMerge in progress: {}\n\nChanged files:\n",
+        summary.name,
+        summary.branch,
+        summary.default_branch,
+        summary.default_remote,
+        remotes,
+        summary.upstream.as_deref().unwrap_or("none"),
+        summary.ahead,
+        summary.behind,
+        if summary.detached { "yes" } else { "no" },
+        if summary.merging { "yes" } else { "no" }
     ));
     for f in files.iter().take(80) {
         let state = if f.untracked {
@@ -1008,6 +1022,48 @@ pub async fn model_context(root: &str, staged_only: bool) -> GResult<String> {
     ctx.push_str("\nRecent commit subjects (style reference):\n");
     for c in commits.iter().take(10) {
         ctx.push_str(&format!("- {}\n", c.summary));
+    }
+
+    // Show the model what this branch adds on top of the default branch, so
+    // "what changed here?" and release questions use real commits, not guesses.
+    if !summary.detached
+        && !summary.default_branch.is_empty()
+        && summary.branch != summary.default_branch
+    {
+        let base = &summary.default_branch;
+        let base_ref = if run_ok(root, &["rev-parse", "--verify", "--quiet", base])
+            .await
+            .is_ok()
+        {
+            base.clone()
+        } else {
+            format!("origin/{base}")
+        };
+        if let Ok(log) = run_ok(
+            root,
+            &[
+                "log",
+                "--oneline",
+                "--no-decorate",
+                "--max-count=20",
+                &format!("{base_ref}..HEAD"),
+            ],
+        )
+        .await
+        {
+            if !log.trim().is_empty() {
+                ctx.push_str(&format!(
+                    "\nCommits on this branch after {base_ref} (up to 20):\n{log}"
+                ));
+            }
+        }
+        if let Ok(stat) = run_ok(root, &["diff", "--stat", &format!("{base_ref}...HEAD")]).await {
+            if !stat.trim().is_empty() {
+                ctx.push_str(&format!(
+                    "\nChanges on this branch compared to {base_ref}:\n{stat}"
+                ));
+            }
+        }
     }
 
     Ok(redact_secrets(&ctx))

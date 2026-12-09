@@ -54,6 +54,27 @@ mod basic {
     }
 
     #[tokio::test]
+    async fn model_context_reports_real_branch_state() {
+        let dir = repo();
+        let repo_root = root(&dir);
+        fs::write(dir.path().join("a.txt"), "hello\n").unwrap();
+        stage(&repo_root, &["a.txt".to_string()]).await.unwrap();
+        commit(&repo_root, "feat: add a", false, true)
+            .await
+            .unwrap();
+
+        let ctx = model_context(&repo_root, false).await.unwrap();
+        assert!(ctx.contains("Branch: main"));
+        assert!(ctx.contains("Default branch: main"));
+        assert!(ctx.contains("Upstream: none"));
+        assert!(ctx.contains("Ahead: 0"));
+        assert!(ctx.contains("Behind: 0"));
+        assert!(ctx.contains("Merge in progress: no"));
+        assert!(ctx.contains("Recent commit subjects"));
+        assert!(ctx.contains("feat: add a"));
+    }
+
+    #[tokio::test]
     async fn pushes_with_a_token_header_to_a_local_remote() {
         let dir = repo();
         let root = dir.path().to_str().unwrap();

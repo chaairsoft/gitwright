@@ -280,16 +280,25 @@ export function Onboarding({
                 {t("onb.ready.body")}
               </p>
               <div className="mt-3 space-y-1.5">
-                {(["agent.suggest.plan.1", "agent.suggest.explain.1", "agent.suggest.plan.2"] as MessageKey[]).map(
-                  (key) => (
-                    <div
-                      key={key}
-                      className="rounded-md border border-border bg-background/50 px-2.5 py-1.5 text-[11px] text-foreground/85"
-                    >
-                      {t(key)}
-                    </div>
-                  ),
-                )}
+                {[
+                  t("agent.suggest.plan.message"),
+                  t("agent.suggest.explain.compare", {
+                    branch: state?.summary.branch || "main",
+                    base: state?.summary.defaultBranch || "main",
+                  }),
+                  state?.summary.upstream
+                    ? t("agent.suggest.explain.push", {
+                        upstream: state.summary.upstream,
+                      })
+                    : t("agent.suggest.explain.noUpstream"),
+                ].map((example) => (
+                  <div
+                    key={example}
+                    className="rounded-md border border-border bg-background/50 px-2.5 py-1.5 text-[11px] text-foreground/85"
+                  >
+                    {example}
+                  </div>
+                ))}
               </div>
               <p className="mt-4 text-[10.5px] text-muted-foreground/70">
                 {t("onb.ready.hint")}

@@ -30,18 +30,6 @@ const MarkdownMessage = lazy(() =>
   })),
 );
 
-const PLAN_SUGGESTIONS: MessageKey[] = [
-  "agent.suggest.plan.1",
-  "agent.suggest.plan.2",
-  "agent.suggest.plan.3",
-];
-
-const EXPLAIN_SUGGESTIONS: MessageKey[] = [
-  "agent.suggest.explain.1",
-  "agent.suggest.explain.2",
-  "agent.suggest.explain.3",
-];
-
 function stepIcon(step: PlannedStep) {
   switch (step.kind) {
     case "createBranch":
@@ -222,7 +210,26 @@ function AgentPanelBase() {
   const { t } = useI18n();
   const [intent, setIntent] = useState("");
 
-  const suggestions = mode === "plan" ? PLAN_SUGGESTIONS : EXPLAIN_SUGGESTIONS;
+  const branch = state?.summary.branch || "main";
+  const baseBranch = state?.summary.defaultBranch || "main";
+  const upstream = state?.summary.upstream;
+  const changed = state?.files.length ?? 0;
+  const suggestions =
+    mode === "plan"
+      ? [
+          changed > 0
+            ? t("agent.suggest.plan.commitChanges", { count: changed })
+            : t("agent.suggest.plan.branch"),
+          t("agent.suggest.plan.message"),
+          t("agent.suggest.plan.fixBranch"),
+        ]
+      : [
+          t("agent.suggest.explain.compare", { branch, base: baseBranch }),
+          upstream
+            ? t("agent.suggest.explain.push", { upstream })
+            : t("agent.suggest.explain.noUpstream"),
+          t("agent.suggest.explain.release", { branch }),
+        ];
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -256,10 +263,11 @@ function AgentPanelBase() {
               {suggestions.map((s) => (
                 <button
                   key={s}
-                  className="rounded-md border border-border bg-card/50 px-2.5 py-1.5 text-start text-[11px] text-muted-foreground transition-colors hover:border-primary/30 hover:text-foreground"
+                  className="rounded-md border border-border bg-card/50 px-2.5 py-1.5 text-start text-[11px] text-muted-foreground transition-colors hover:border-primary/30 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
                   onClick={() => setIntent(s)}
+                  disabled={!state}
                 >
-                  {t(s)}
+                  {s}
                 </button>
               ))}
             </div>

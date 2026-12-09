@@ -106,6 +106,8 @@ fully bilingual (English/Arabic with true RTL).
 | ✅ Repository rules | `.gitwright/rules.md` injects team conventions into commit/PR prompts |
 | ✅ AI text generation | Commit messages, PR descriptions, release notes from the real diff/commits |
 | ✅ Formatted answers | GitHub-flavored Markdown: headings, lists, tables, code blocks and safe links |
+| ✅ Real context | Branch, default branch, remotes, upstream, ahead/behind, diff and recent commits |
+| ✅ Live examples | Suggestion chips use the current branch, base and upstream, and submit the translated prompt |
 
 ### Daily Git
 
@@ -248,7 +250,7 @@ These are deliberate or known gaps — not marketing omissions.
 
 ### Testing and security limits
 
-- **94 Rust tests and 26 frontend tests, but no E2E yet.** End-to-end coverage is still missing; the
+- **95 Rust tests and 26 frontend tests, but no E2E yet.** End-to-end coverage is still missing; the
   manual release checklist is in [TESTING.md](TESTING.md).
 - Secret redaction before sending context to the model is **heuristic** (markers and
   patterns). Very short or unlabelled secrets can slip through.
@@ -479,7 +481,7 @@ reset from `Settings → Appearance`.
 ## Tests and CI
 
 ```bash
-cargo test --manifest-path src-tauri/Cargo.toml     # 94 tests
+cargo test --manifest-path src-tauri/Cargo.toml     # 95 tests
 npm test                                            # 18 frontend tests
 npm run build                                       # typecheck + bundle
 npm test                                            # Vitest

@@ -267,12 +267,6 @@
   "agent.step.tag": "Create tag {name}",
   "agent.step.pr": "Open a pull request: {title}",
   "agent.step.prDraft": "Open a draft pull request: {title}",
-  "agent.suggest.plan.1": "Create a branch for the current changes, commit them, and push",
-  "agent.suggest.plan.2": "What would you commit right now? Propose a message",
-  "agent.suggest.plan.3": "Start a fix/ branch and commit the staged files",
-  "agent.suggest.explain.1": "What changed on this branch compared to main?",
-  "agent.suggest.explain.2": "Why might my push be rejected?",
-  "agent.suggest.explain.3": "Summarise the last five commits for a release note",
   "pulls.filter.open": "Open",
   "pulls.filter.merged": "Merged",
   "pulls.filter.closed": "Closed",
@@ -849,5 +843,13 @@
   "settings.modelsFound": "{count} model(s) loaded.",
   "settings.baseUrlRequired": "Add an API base URL first.",
   "settings.chooseModel": "Choose a model…",
-  "settings.customModel": "Other model id…"
+  "settings.customModel": "Other model id…",
+  "agent.suggest.plan.commitChanges": "Commit the {count} current changes with a clear message",
+  "agent.suggest.plan.branch": "Create a branch for the next change and switch to it",
+  "agent.suggest.plan.message": "What would you commit right now? Propose a message",
+  "agent.suggest.plan.fixBranch": "Start a fix/ branch and commit the staged files",
+  "agent.suggest.explain.compare": "What changed on {branch} compared to {base}?",
+  "agent.suggest.explain.push": "Why might my push to {upstream} be rejected?",
+  "agent.suggest.explain.noUpstream": "Why does this branch have no upstream?",
+  "agent.suggest.explain.release": "Summarise the last five commits on {branch} for a release note"
 }
