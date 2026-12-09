@@ -24,7 +24,9 @@
     "tauri": "tauri",
     "app": "tauri dev",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "check:versions": "node scripts/check-versions.mjs",
+    "release:notes": "node scripts/release-notes.mjs"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",

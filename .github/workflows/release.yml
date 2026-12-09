@@ -6,27 +6,67 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
+  gate:
+    name: Release gate
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    environment: release
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Check version files and tag
+        run: node scripts/check-versions.mjs
+
+      - name: Tag must be on main
+        if: github.ref_type == 'tag'
+        run: |
+          git fetch --no-tags origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+
+      - name: Version must not be published already
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p "JSON.parse(require('fs').readFileSync('src-tauri/tauri.conf.json')).version")
+          tag="v${version}"
+          if gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${tag}" >/dev/null 2>&1; then
+            draft=$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${tag}" --jq '.draft')
+            if [ "$draft" != "true" ]; then
+              echo "::error::${tag} is already published. Bump the version before releasing."
+              exit 1
+            fi
+          fi
+
   release:
     name: Build ${{ matrix.platform }} ${{ matrix.args }}
+    needs: gate
+    runs-on: ${{ matrix.platform }}
+    timeout-minutes: 60
+    permissions:
+      contents: write
     strategy:
       fail-fast: false
       matrix:
         include:
           # The arm runner is often starved; build each Mac target on its own
           # architecture instead of cross-compiling from one runner.
-          - platform: macos-latest
+          - platform: macos-15
             args: --target aarch64-apple-darwin
           - platform: macos-15-intel
             args: --target x86_64-apple-darwin
           - platform: ubuntu-22.04
             args: ""
-          - platform: windows-latest
+          - platform: windows-2025
             args: ""
-
-    runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v7
 
@@ -37,9 +77,10 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
 
-      - name: Add macOS targets
-        if: startsWith(matrix.platform, 'macos')
-        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - name: Cache Rust
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
 
       - name: Install Tauri system dependencies
         if: matrix.platform == 'ubuntu-22.04'
@@ -52,6 +93,17 @@ jobs:
             patchelf
 
       - run: npm ci
+
+      - name: Build release notes
+        id: notes
+        shell: bash
+        run: |
+          node scripts/release-notes.mjs > "$RUNNER_TEMP/release-notes.md"
+          {
+            echo 'body<<EOF'
+            cat "$RUNNER_TEMP/release-notes.md"
+            echo 'EOF'
+          } >> "$GITHUB_OUTPUT"
 
       - uses: tauri-apps/tauri-action@v1
         env:
@@ -66,11 +118,7 @@ jobs:
         with:
           tagName: v__VERSION__
           releaseName: Gitwright v__VERSION__
-          releaseBody: |
-            See the commit log for details.
-
-            Downloads are signed. The in-app updater verifies the signature
-            before installing anything.
+          releaseBody: ${{ steps.notes.outputs.body }}
           releaseDraft: true
           prerelease: false
           uploadUpdaterJson: true

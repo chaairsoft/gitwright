@@ -318,6 +318,8 @@ Useful commands:
 | `cargo test --manifest-path src-tauri/Cargo.toml` | Rust unit tests |
 | `cargo fmt --manifest-path src-tauri/Cargo.toml` | Format Rust |
 | `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings` | Lint Rust |
+| `npm run check:versions` | Check package/Cargo/tauri versions and the tag |
+| `npm run release:notes` | Print the release body with the download table |
 
 The official builds inject the public GitHub OAuth client id at build time. A source build
 without it hides the **Sign in with GitHub** button; use a personal access token, or run:
@@ -350,9 +352,15 @@ Official releases get the public build-time `GITHUB_CLIENT_ID` from the
 `GITHUB_`). This is not a secret, but it is injected at build time so forks do not reuse the
 official OAuth app by accident. A build without it simply hides the GitHub sign-in button.
 
-Pushing a `v*` tag runs [`.github/workflows/release.yml`](.github/workflows/release.yml),
-which builds on Linux, macOS (arm64 + x64) and Windows and uploads a **draft** release with
-the updater manifest.
+Pushing a `v*` tag runs [`.github/workflows/release.yml`](.github/workflows/release.yml).
+A gate first checks that package, Cargo and Tauri versions match, that the tag is on `main`,
+and that the `release` environment has approved the run. The build then covers Linux,
+macOS (Apple Silicon + Intel) and Windows, on pinned runner images, and uploads a **draft**
+release. The body is generated from `CHANGELOG.md` with a direct download table.
+
+Before the first tag, create a **`release` environment** in the repository settings with
+required reviewers. Keep `v*` tags protected too. The CI workflow also runs a version check
+and Dependabot keeps npm, Cargo and Actions dependencies current.
 
 Create the signing key pair once:
 
