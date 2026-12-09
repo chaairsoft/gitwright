@@ -46,3 +46,6 @@ tempfile = "3"
 
 [profile.dev]
 incremental = true
+
+[profile.release]
+strip = true

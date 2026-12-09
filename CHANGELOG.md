@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Release builds strip the binary (`strip = true`), so Linux packages are smaller.
 - Show whether the GitHub repository is public, private or internal in the header.
 - Remove the duplicate "Open repository folder" entry from the sidebar; the header
   button stays.
