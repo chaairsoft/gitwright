@@ -11,8 +11,9 @@ cached or raw refusal. See CONTRIBUTING.md.
 
 ### Git
 
-- Tags now show whether they are already on the remote, so the push action only appears when
-  it is needed.
+- Tags now show whether they are already on the remote, so push only appears when it is
+  needed, and delete stays visible.
+- Each tag now has a release details button that opens its GitHub release notes and asset list.
 
 ## 0.2.1 — 2026-12-10
 
