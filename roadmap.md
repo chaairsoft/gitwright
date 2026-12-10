@@ -43,7 +43,7 @@ code signing, stay in the README.
 | Merge with an optional merge commit, branch cleanup, a three-pane conflict window, abort and completion | ✅ |
 | A rejected push can be fetched, merged and pushed again | ✅ |
 | Resolve pull-request conflicts locally after fetching the base branch | ✅ |
-| Tags: create, list, delete, push one | ✅ |
+| Tags: create, list, delete, push one, see remote status, and open the attached release | ✅ |
 | Stash: push (incl. untracked), list, apply, pop, drop | ✅ |
 | Remotes: add, edit URL, remove, multiple remotes | ✅ |
 | Fetch, pull, push, upstream setup, ahead/behind counts | ✅ |
@@ -81,6 +81,8 @@ code signing, stay in the README.
 | Approve / request changes / comment, edit, close/reopen, draft toggle | ✅ |
 | Merge (squash / merge / rebase), auto-merge, delete the head branch | ✅ |
 | Releases, with AI-drafted notes | ✅ |
+| Release details from a tag, with notes and asset links | ✅ |
+| Download release assets inside the app with progress and cancel | 🚧 |
 | Release asset upload with progress and cancel | 🚧 |
 | Branch protection and rulesets | 🚧 |
 | Repository permissions (admin, maintain, push, triage, pull) | 🚧 |
