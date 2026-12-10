@@ -425,6 +425,7 @@
   "settings.fontArabic": "واجهة عربية",
   "settings.fontMono": "الكود",
   "settings.diagnostics": "التشخيص",
+  "settings.diagnosticsHint": "إصدار Git والهوية والاعتمادات واختبار الاتصال في حالة Git.",
   "settings.copy": "نسخ",
   "settings.copied": "نُسخ إلى الحافظة",
   "settings.title": "الإعدادات",

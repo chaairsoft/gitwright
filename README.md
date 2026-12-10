@@ -238,7 +238,7 @@ model and GitHub, and is fully bilingual (English/Arabic with true RTL).
 | ✅ Audit log | Append-only JSONL for every write operation, viewable in-app, 0600, rotated at 2 MB |
 | ✅ Git status | HTTPS helper, SSH agent, the signed-in GitHub account with token scopes and a live `ls-remote` test |
 | ✅ GitHub sign-in | OAuth Device Flow; the token stays in the keychain and no secret is shipped |
-| ✅ System check | Git version, the package manager and the Git install command for this OS |
+| ✅ Git detection | A blocking install guide when Git is missing; version, identity and credentials in Git status |
 | ✅ Git identity | Name and email globally or per repository; a banner warns before a commit can fail |
 | ✅ About tab | Version, author, license, links, one-click diagnostics and the update check |
 | ✅ Recent repositories | Remove one entry or clear the list; removing the open repository (or the last entry) returns to the start screen. Repositories on disk are untouched |
@@ -334,9 +334,9 @@ What is shipped, what comes next and what is later lives in
 | Windows | WebView2 (installed by the installer if missing) |
 | GitHub | Optional; needed for GitHub features |
 
-Gitwright checks that Git is available on launch and in **Settings → About → System check**,
-and shows the Git install command for the package manager it finds (apt, dnf, pacman, zypper,
-winget, brew).
+Gitwright checks that Git is available on launch and in **Settings → Git status → Refresh**.
+If Git is missing, a blocking screen shows the install command for the package manager it
+finds (apt, dnf, pacman, zypper, winget, brew).
 
 The model is any OpenAI-compatible endpoint:
 

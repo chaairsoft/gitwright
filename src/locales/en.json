@@ -425,6 +425,7 @@
   "settings.fontArabic": "Arabic UI",
   "settings.fontMono": "Code",
   "settings.diagnostics": "Diagnostics",
+  "settings.diagnosticsHint": "Git, identity, credentials and the live connection test are in Git status.",
   "settings.copy": "Copy",
   "settings.copied": "Copied to the clipboard",
   "settings.title": "Settings",

@@ -153,7 +153,7 @@ code signing, stay in the README.
 | Accessibility modes (high contrast, colour-blind, `forced-colors`), theme import/export | 🚧 | M |
 | Font size/density and a live preview in Appearance | 🚧 | S |
 | List virtualization and remote-branch pagination for very large repositories | 🚧 | M |
-| System check with Git detection and per-platform install commands | ✅ | — |
+| Git detection at startup with a blocking install guide and per-platform commands | ✅ | — |
 | Git identity editor (name, email) with a missing-identity banner | ✅ | — |
 | Single-instance guard so two windows cannot share a repository | 🚧 | S |
 | Multi-repository tabs and detached diff windows | 💤 | L |

@@ -46,7 +46,6 @@ import type {
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { useUpdater } from "@/lib/updater";
 import { useGitIdentity } from "@/lib/useGitIdentity";
-import { SystemPanel } from "@/components/SystemCheck";
 import { GitHubLoginPanel } from "@/components/GitHubLoginPanel";
 import { resetUiPreferences, usePrefs, type Theme } from "@/lib/prefs";
 import { ACCENTS, NEUTRALS } from "@/lib/palettes";
@@ -1760,35 +1759,37 @@ function SettingsDialogBase({
                   </div>
 
                   <Section
-                    title={t("system.title")}
+                    title={t("settings.diagnostics")}
                     hint={
                       diagnostics
                         ? `Gitwright ${diagnostics.app} · ${diagnostics.os}/${diagnostics.arch}`
                         : undefined
                     }
                   >
-                    <SystemPanel
-                      diagnostics={diagnostics}
-                      identity={identity}
-                      identityLoading={identityLoading}
-                      identityError={identityError}
-                      checking={diagnosticsChecking}
-                      onRecheck={() => {
-                        loadDiagnostics();
-                        reloadIdentity();
-                      }}
-                      onConfigureIdentity={() => onConfigureIdentity?.()}
-                    />
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="gap-1.5"
-                      onClick={copyDiagnostics}
-                      disabled={!diagnostics}
-                    >
-                      <Copy className="size-3.5" />
-                      {t("settings.copy")}
-                    </Button>
+                    <p className="text-[10.5px] leading-relaxed text-muted-foreground/80">
+                      {t("settings.diagnosticsHint")}
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="gap-1.5"
+                        onClick={() => setTab("auth")}
+                      >
+                        <ShieldCheck className="size-3.5" />
+                        {t("settings.tab.auth")}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="gap-1.5"
+                        onClick={copyDiagnostics}
+                        disabled={!diagnostics}
+                      >
+                        <Copy className="size-3.5" />
+                        {t("settings.copy")}
+                      </Button>
+                    </div>
                   </Section>
 
                   <Section title={t("settings.update.title")} hint={t("settings.update.note")}>
