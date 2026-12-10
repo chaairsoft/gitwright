@@ -896,5 +896,9 @@
   "repo.releaseOpen": "Open on GitHub",
   "repo.releaseDownload": "Download",
   "repo.releaseDraft": "Draft",
-  "repo.releasePrerelease": "Pre-release"
+  "repo.releasePrerelease": "Pre-release",
+  "repo.releaseCancel": "Cancel",
+  "repo.releaseShow": "Show in folder",
+  "repo.releaseDownloaded": "Downloaded {name}.",
+  "repo.releaseDownloadCancelled": "Download cancelled."
 }

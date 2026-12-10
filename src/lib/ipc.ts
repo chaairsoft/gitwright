@@ -27,6 +27,7 @@ import type {
   PullRequestDetails,
   PullRequestDraft,
   ReflogEntry,
+  AssetProgress,
   ReleaseDetails,
   ReleaseLink,
   RemoteBranch,
@@ -168,6 +169,19 @@ export const api = {
     call<ReleaseLink>("create_release", { repo, spec }),
   releaseByTag: (repo: string, tag: string) =>
     call<ReleaseDetails | null>("release_by_tag", { repo, tag }),
+  downloadReleaseAsset: (
+    repo: string,
+    assetId: number,
+    destination: string,
+    onEvent: Channel<AssetProgress>,
+  ) =>
+    call<void>("download_release_asset", {
+      repo,
+      assetId,
+      destination,
+      onEvent,
+    }),
+  cancelReleaseDownload: () => call<void>("cancel_release_download"),
   fetch: (repo: string) => call<RepoState>("fetch", { repo }),
   discard: (repo: string, paths: string[]) =>
     call<RepoState>("discard", { repo, paths }),

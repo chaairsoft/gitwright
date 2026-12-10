@@ -22,6 +22,7 @@ pub fn run() {
         .manage(LlmControl::default())
         .manage(watch::RepoWatcher::default())
         .manage(updater::UpdaterState::default())
+        .manage(AssetDownloadState::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_notification::init())
@@ -119,6 +120,8 @@ pub fn run() {
             merge_pull_request,
             create_release,
             release_by_tag,
+            download_release_asset,
+            cancel_release_download,
             pull_request_details,
             review_pull_request,
             set_pull_request_draft,

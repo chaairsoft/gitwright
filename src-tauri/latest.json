@@ -1,0 +1,51 @@
+{
+  "version": "0.2.1",
+  "notes": "## What's new\n\n\n### Agent\n\n- The Agent can now stage all changes and commit in one plan. If nothing is staged, it\n  explains how to fix it instead of failing.\n- The Agent refuses a plan that is too long instead of running only part of it.\n- If you ask for something the Agent cannot do yet (merge, stash, amend, reset, rebase,\n  force-push or pushing tags), it says so and points to the right screen instead of trying a\n  different action.\n- Opening a pull request now checks your GitHub connection first, so it does not push a branch\n  and then fail.\n- The Agent can use GitHub permissions, branch/tag protection, CI status and release\n  protection to explain blocked pushes and releases. Turn this off in Settings → Model; your\n  GitHub token is never included.\n- A suggestions bar stays visible after the first message, with commit, branch, push, fetch,\n  pull and pull-request prompts.\n- Explain answers can use the last failed plan's error, so questions like \"why did my push\n  fail?\" are answered from the real error.\n\n### GitHub\n\n- GitHub sign-in now asks for permission to update GitHub Actions files. If your existing\n  token lacks it, the app explains how to fix the push instead of showing GitHub's raw error.\n- Existing tokens may need a fresh sign-in to pick up the new permission.\n\n### Interface\n\n- About now shows version and diagnostics only. Git version, identity and credentials live in\n  Git status.\n- The update dialog shows only what's new, formatted for reading, instead of the release\n  page's download table.\n- GitHub release pages show what's new before the download links.\n\n### Privacy\n\n- The Agent, Settings and security policy now state that your GitHub token is never sent to\n  the model. Only repository context and, if enabled, GitHub metadata are shared.\n- Ollama and LM Studio keep model requests on your machine.\n\n\n## Download\n\n| System | File |\n| --- | --- |\n| Linux, Debian/Ubuntu | [Gitwright_0.2.1_amd64.deb](https://github.com/chaairsoft/gitwright/releases/download/v0.2.1/Gitwright_0.2.1_amd64.deb) |\n| Linux, Fedora/RHEL | [Gitwright-0.2.1-1.x86_64.rpm](https://github.com/chaairsoft/gitwright/releases/download/v0.2.1/Gitwright-0.2.1-1.x86_64.rpm) |\n| Linux, any distribution | [Gitwright_0.2.1_amd64.AppImage](https://github.com/chaairsoft/gitwright/releases/download/v0.2.1/Gitwright_0.2.1_amd64.AppImage) |\n| Windows 10/11, 64-bit | [Gitwright_0.2.1_x64-setup.exe](https://github.com/chaairsoft/gitwright/releases/download/v0.2.1/Gitwright_0.2.1_x64-setup.exe) |\n| Windows, MSI installer | [Gitwright_0.2.1_x64_en-US.msi](https://github.com/chaairsoft/gitwright/releases/download/v0.2.1/Gitwright_0.2.1_x64_en-US.msi) |\n| macOS, Apple Silicon | [Gitwright_0.2.1_aarch64.dmg](https://github.com/chaairsoft/gitwright/releases/download/v0.2.1/Gitwright_0.2.1_aarch64.dmg) |\n| macOS, Intel | [Gitwright_0.2.1_x64.dmg](https://github.com/chaairsoft/gitwright/releases/download/v0.2.1/Gitwright_0.2.1_x64.dmg) |\n\nFiles ending in `.sig`, `.app.tar.gz`, and `latest.json` belong to the automatic updater; they are not installers.",
+  "pub_date": "2026-12-10T12:50:46.900Z",
+  "platforms": {
+    "darwin-aarch64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMFZ0V2I3emtNWnp3U0VpK0tqdElJem1mcmI4TmlaalIvaW16bFQ3Y1hqeVVSMC9nbWY2NlZHbmFPaUdQNFJOQjhQWjc1dDIxbFd4QUpRVE9KQ1BmeFNlTTJ1cUNhUEFZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTA2NTAwCWZpbGU6R2l0d3JpZ2h0LmFwcC50YXIuZ3oJdmVyc2lvbjowLjIuMQoyengyZUNVQmZwcUhyU0svQ1h6WkhObEpFOXlPdWpjZTV0R052MWR0ejFFeTVHMFJGaDZDZlBhV2p6YXVHTXhPczRDNXU4UWgyU2wxZE5SM3AxemVCQT09Cg==",
+      "url": "https://api.github.com/repos/chaairsoft/gitwright/releases/assets/860341679"
+    },
+    "darwin-aarch64-app": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMFZ0V2I3emtNWnp3U0VpK0tqdElJem1mcmI4TmlaalIvaW16bFQ3Y1hqeVVSMC9nbWY2NlZHbmFPaUdQNFJOQjhQWjc1dDIxbFd4QUpRVE9KQ1BmeFNlTTJ1cUNhUEFZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTA2NTAwCWZpbGU6R2l0d3JpZ2h0LmFwcC50YXIuZ3oJdmVyc2lvbjowLjIuMQoyengyZUNVQmZwcUhyU0svQ1h6WkhObEpFOXlPdWpjZTV0R052MWR0ejFFeTVHMFJGaDZDZlBhV2p6YXVHTXhPczRDNXU4UWgyU2wxZE5SM3AxemVCQT09Cg==",
+      "url": "https://api.github.com/repos/chaairsoft/gitwright/releases/assets/860341679"
+    },
+    "linux-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMFZ0V2I3emtNWjhPLzhFMmhDWXh1cThlS0lsWDluTWg1T2dEaUk3S1VLTWFYSmdJYTRWNG4xbk8rYm1qQ2lEUGdHNGlhY0Qwa01EaHp0c2o4WVQzQmJTMDkvcno3UFFjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTA2NjYzCWZpbGU6R2l0d3JpZ2h0XzAuMi4xX2FtZDY0LkFwcEltYWdlCXZlcnNpb246MC4yLjEKOWMwbTExSGNnUjNHYmY5MkJyM29hM2FvMUdFVElFazZGU3ZocnhvYlhONDJtODZPdkl4K05GbXdQTnVWMEF5YlRkb3EzeENrd2NQRWVPL1RUVU9FRFE9PQo=",
+      "url": "https://api.github.com/repos/chaairsoft/gitwright/releases/assets/860352065"
+    },
+    "linux-x86_64-appimage": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMFZ0V2I3emtNWjhPLzhFMmhDWXh1cThlS0lsWDluTWg1T2dEaUk3S1VLTWFYSmdJYTRWNG4xbk8rYm1qQ2lEUGdHNGlhY0Qwa01EaHp0c2o4WVQzQmJTMDkvcno3UFFjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTA2NjYzCWZpbGU6R2l0d3JpZ2h0XzAuMi4xX2FtZDY0LkFwcEltYWdlCXZlcnNpb246MC4yLjEKOWMwbTExSGNnUjNHYmY5MkJyM29hM2FvMUdFVElFazZGU3ZocnhvYlhONDJtODZPdkl4K05GbXdQTnVWMEF5YlRkb3EzeENrd2NQRWVPL1RUVU9FRFE9PQo=",
+      "url": "https://api.github.com/repos/chaairsoft/gitwright/releases/assets/860352065"
+    },
+    "linux-x86_64-deb": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMFZ0V2I3emtNWjF2dG5EQklhcnZ1eXlNeWI1VS9DY28zLzFlVFhKSFhmZjFwYjA1UlE3cXZrVWQramJQaHVVdFh0UG1VbXlUNFQ5Ykt3UnRzNC9hSWFpTVU0L1M1d3dJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTA2NjYzCWZpbGU6R2l0d3JpZ2h0XzAuMi4xX2FtZDY0LmRlYgl2ZXJzaW9uOjAuMi4xCjJkUllVQnNGSWRVa3p6KzlKREo3VzhOOUFYME4yTFExYVNaUkFReEQ0aFBFTk1sVW9aakZIdjZNK0VBSzRFQ1FOZkNnV0pkck0vZmJ3aHVHYm15SUNnPT0K",
+      "url": "https://api.github.com/repos/chaairsoft/gitwright/releases/assets/860351830"
+    },
+    "linux-x86_64-rpm": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMFZ0V2I3emtNWjRpUUcxRmtRM3I4SW80dk1iNXd2ZWlrZ1RhMkR5WktQSGJXRVhoSlF5ZGVVVmV3eGczaWZ6LzZiaGZoV0swQVNXaEY2RE56ejNTZ0R5ZEJwTjhOcVE0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTA2NjYzCWZpbGU6R2l0d3JpZ2h0LTAuMi4xLTEueDg2XzY0LnJwbQl2ZXJzaW9uOjAuMi4xCjY5YlNZb3lrZncwMVF6cnZMa0dSNjBCL2FGcURJMDNOOVMrRjhzanZmWm1KVGwzMTdDc3ZzMXdEYzZUNUNaeTl1Zk1GbUhqRkFQVHRsZTdTSUpkREJ3PT0K",
+      "url": "https://api.github.com/repos/chaairsoft/gitwright/releases/assets/860351934"
+    },
+    "windows-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMFZ0V2I3emtNWjJsYTlId2N0WlUyR21EdDlabjlYbHhPRjlSWVJFN3A4ZWRVNjBySW8xZWtQNVRZbXR2YytodTRSTitaQTMrYVUwUXFuUjdTL2w0ek5QTkRNK3hnOVFNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTA2NjY5CWZpbGU6R2l0d3JpZ2h0XzAuMi4xX3g2NF9lbi1VUy5tc2kJdmVyc2lvbjowLjIuMQpaTzFXdlBSOUZzRWZaMmE0SW5QeGMrRHloTXNaVkFFNEtPM1Qvd05DR0NvM2ZvYURQdnpEY3k4S25qeFpLRy9nNjV6WjNNcWpmbHBFcnZUc056YzBDUT09Cg==",
+      "url": "https://api.github.com/repos/chaairsoft/gitwright/releases/assets/860352209"
+    },
+    "windows-x86_64-msi": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMFZ0V2I3emtNWjJsYTlId2N0WlUyR21EdDlabjlYbHhPRjlSWVJFN3A4ZWRVNjBySW8xZWtQNVRZbXR2YytodTRSTitaQTMrYVUwUXFuUjdTL2w0ek5QTkRNK3hnOVFNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTA2NjY5CWZpbGU6R2l0d3JpZ2h0XzAuMi4xX3g2NF9lbi1VUy5tc2kJdmVyc2lvbjowLjIuMQpaTzFXdlBSOUZzRWZaMmE0SW5QeGMrRHloTXNaVkFFNEtPM1Qvd05DR0NvM2ZvYURQdnpEY3k4S25qeFpLRy9nNjV6WjNNcWpmbHBFcnZUc056YzBDUT09Cg==",
+      "url": "https://api.github.com/repos/chaairsoft/gitwright/releases/assets/860352209"
+    },
+    "windows-x86_64-nsis": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMFZ0V2I3emtNWjZPVERLOGRIY3RROTBNWWZFbmVsaitFQ2tmTnRLZERMTjVUUFFacVdkbzFsdytJTkNpWXdjOFZMQXp3SUVJbGJWM0xhbHhuNUk2M0x4Q05raGgxQVE0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTA2NjY5CWZpbGU6R2l0d3JpZ2h0XzAuMi4xX3g2NC1zZXR1cC5leGUJdmVyc2lvbjowLjIuMQowQUpCOHpNM00vNDBuRU9NaGsxNndhZUlkZjhXcE4reXJiY3E1eUxIajF4UWtQNDhZeHdUcHFjbHZTOWp0Si9qbThpcHFkTWlUdFQ5THZNNktPdWdDUT09Cg==",
+      "url": "https://api.github.com/repos/chaairsoft/gitwright/releases/assets/860352322"
+    },
+    "darwin-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMFZ0V2I3emtNWjNQYTI5SGVFT1d4dGxMYnVrdk14VElITDlrMVNiOG1MS0c0QStubEVhVVkwKzhFUWhGZDFyNGJ2RFVhSmNZSlErU2puRmZxWjc1RGI5eG8vajRhWGdjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTA3MDQyCWZpbGU6R2l0d3JpZ2h0LmFwcC50YXIuZ3oJdmVyc2lvbjowLjIuMQoyZDZGbU9OVHJiUXFqTjhvVmRvdjJTK3k5aFJGcWdIQXFETVRQZVI4QVhFVi9Sbm84OFdUK2xSbTlDanZtVk9mdVBoSTZGaXBKRWc0Sm5aNUpvUk9DQT09Cg==",
+      "url": "https://api.github.com/repos/chaairsoft/gitwright/releases/assets/860375931"
+    },
+    "darwin-x86_64-app": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMFZ0V2I3emtNWjNQYTI5SGVFT1d4dGxMYnVrdk14VElITDlrMVNiOG1MS0c0QStubEVhVVkwKzhFUWhGZDFyNGJ2RFVhSmNZSlErU2puRmZxWjc1RGI5eG8vajRhWGdjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTA3MDQyCWZpbGU6R2l0d3JpZ2h0LmFwcC50YXIuZ3oJdmVyc2lvbjowLjIuMQoyZDZGbU9OVHJiUXFqTjhvVmRvdjJTK3k5aFJGcWdIQXFETVRQZVI4QVhFVi9Sbm84OFdUK2xSbTlDanZtVk9mdVBoSTZGaXBKRWc0Sm5aNUpvUk9DQT09Cg==",
+      "url": "https://api.github.com/repos/chaairsoft/gitwright/releases/assets/860375931"
+    }
+  }
+}

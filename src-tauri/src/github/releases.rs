@@ -1,5 +1,10 @@
 //! GitHub releases through the REST API.
+use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
+
 use serde::{Deserialize, Serialize};
+use tokio::io::AsyncWriteExt;
 
 use super::client;
 use super::error::GitHubError;
@@ -8,6 +13,7 @@ use super::models::{GitHubHost, GitHubRepo, NewRelease, ReleaseLink};
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct ReleaseAsset {
+    pub id: u64,
     pub name: String,
     pub size: u64,
     pub download_url: String,
@@ -64,6 +70,8 @@ struct ApiReleaseAuthor {
 
 #[derive(Deserialize)]
 struct ApiReleaseAsset {
+    #[serde(default)]
+    id: u64,
     #[serde(default)]
     name: String,
     #[serde(default)]
@@ -192,6 +200,7 @@ pub async fn by_tag(
             .assets
             .into_iter()
             .map(|asset| ReleaseAsset {
+                id: asset.id,
                 name: asset.name,
                 size: asset.size,
                 download_url: asset.browser_download_url,
@@ -213,6 +222,109 @@ fn encode_segment(value: &str) -> String {
             }
         })
         .collect()
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(
+    tag = "event",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum AssetProgress {
+    Started { total: Option<u64> },
+    Progress { received: u64, total: Option<u64> },
+    Finished { path: String },
+}
+
+/// Downloads one release asset from the API. The browser URL is not used: the
+/// API asset endpoint works for private repositories and returns a signed
+/// redirect, so the token stays on the first request.
+pub async fn download_asset<F>(
+    host: &GitHubHost,
+    token: &str,
+    repo: &GitHubRepo,
+    asset_id: u64,
+    destination: &str,
+    cancel: &AtomicBool,
+    mut on_progress: F,
+) -> Result<(), GitHubError>
+where
+    F: FnMut(AssetProgress),
+{
+    if destination.trim().is_empty() {
+        return Err(GitHubError::Message("the destination path is empty".into()));
+    }
+    let client = client::download_client()?;
+    let response = client
+        .get(format!(
+            "{}/repos/{}/releases/assets/{asset_id}",
+            host.api_base,
+            repo.path()
+        ))
+        .bearer_auth(token)
+        .header("Accept", "application/octet-stream")
+        .header("X-GitHub-Api-Version", "2022-11-28")
+        .header("User-Agent", client::user_agent())
+        .send()
+        .await
+        .map_err(|error| GitHubError::Network(error.to_string()))?;
+    let mut response = client::ensure_success(response).await?;
+    let total = response.content_length();
+
+    let destination = Path::new(destination);
+    let temp = destination.with_extension(format!(
+        "{}part",
+        destination
+            .extension()
+            .and_then(|extension| extension.to_str())
+            .map(|extension| format!("{extension}."))
+            .unwrap_or_default()
+    ));
+    let mut file = tokio::fs::File::create(&temp)
+        .await
+        .map_err(|error| GitHubError::Message(format!("could not create the file: {error}")))?;
+
+    on_progress(AssetProgress::Started { total });
+    let mut received = 0u64;
+    loop {
+        if cancel.load(Ordering::SeqCst) {
+            drop(file);
+            let _ = tokio::fs::remove_file(&temp).await;
+            return Err(GitHubError::Message("download cancelled".into()));
+        }
+        match tokio::time::timeout(Duration::from_secs(60), response.chunk()).await {
+            Ok(Ok(Some(chunk))) => {
+                file.write_all(&chunk).await.map_err(|error| {
+                    GitHubError::Message(format!("could not write the file: {error}"))
+                })?;
+                received += chunk.len() as u64;
+                on_progress(AssetProgress::Progress { received, total });
+            }
+            Ok(Ok(None)) => break,
+            Ok(Err(error)) => {
+                drop(file);
+                let _ = tokio::fs::remove_file(&temp).await;
+                return Err(GitHubError::Network(error.to_string()));
+            }
+            Err(_) => {
+                drop(file);
+                let _ = tokio::fs::remove_file(&temp).await;
+                return Err(GitHubError::Network("the asset download timed out".into()));
+            }
+        }
+    }
+    file.flush()
+        .await
+        .map_err(|error| GitHubError::Message(format!("could not flush the file: {error}")))?;
+    drop(file);
+    let _ = tokio::fs::remove_file(destination).await;
+    tokio::fs::rename(&temp, destination)
+        .await
+        .map_err(|error| GitHubError::Message(format!("could not finish the download: {error}")))?;
+    on_progress(AssetProgress::Finished {
+        path: destination.to_string_lossy().to_string(),
+    });
+    Ok(())
 }
 
 #[cfg(test)]

@@ -1,11 +1,13 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { FileText, Loader2 } from "lucide-react";
-import { openUrl } from "@tauri-apps/plugin-opener";
-import { api, errorText } from "@/lib/ipc";
+import { Channel } from "@tauri-apps/api/core";
+import { save } from "@tauri-apps/plugin-dialog";
+import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
+import { Download, FileText, FolderOpen, Loader2 } from "lucide-react";
+import { api, errorCode, errorText } from "@/lib/ipc";
 import { useI18n } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
 import { formatBytes } from "@/lib/updater";
-import type { ReleaseDetails } from "@/lib/types";
+import type { AssetProgress, ReleaseAsset, ReleaseDetails } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -25,6 +27,14 @@ const MarkdownMessage = lazy(() =>
 const statusClass =
   "rounded bg-muted/60 px-1.5 py-0.5 text-[9.5px] font-medium text-muted-foreground";
 
+function safeFileName(name: string) {
+  const cleaned = name
+    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_")
+    .replace(/^\.+/, "")
+    .trim();
+  return cleaned || "download";
+}
+
 export function ReleaseDetailsDialog({
   open,
   onOpenChange,
@@ -39,6 +49,15 @@ export function ReleaseDetailsDialog({
   const [release, setRelease] = useState<ReleaseDetails | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [downloading, setDownloading] = useState<{
+    assetId: number;
+    received: number;
+    total: number | null;
+  } | null>(null);
+  const [downloaded, setDownloaded] = useState<{ assetId: number; path: string } | null>(
+    null,
+  );
+  const toast = useStore((s) => s.toast);
 
   useEffect(() => {
     if (!open || !root || !tag) return;
@@ -46,6 +65,8 @@ export function ReleaseDetailsDialog({
     setLoading(true);
     setError(null);
     setRelease(null);
+    setDownloading(null);
+    setDownloaded(null);
     api
       .releaseByTag(root, tag)
       .then((value) => {
@@ -62,8 +83,70 @@ export function ReleaseDetailsDialog({
     };
   }, [open, root, tag]);
 
+  const handleOpenChange = (next: boolean) => {
+    if (!next && downloading) void api.cancelReleaseDownload();
+    onOpenChange(next);
+  };
+
+  const startDownload = async (asset: ReleaseAsset) => {
+    if (!root || downloading) return;
+    let destination: string | null;
+    try {
+      destination = await save({ defaultPath: safeFileName(asset.name) });
+    } catch (err) {
+      toast("error", errorText(err));
+      return;
+    }
+    if (!destination) return;
+    setDownloaded(null);
+    setDownloading({ assetId: asset.id, received: 0, total: asset.size || null });
+    const channel = new Channel<AssetProgress>();
+    channel.onmessage = (event) => {
+      if (event.event === "started") {
+        setDownloading((previous) =>
+          previous && previous.assetId === asset.id
+            ? { ...previous, received: 0, total: event.total ?? previous.total }
+            : previous,
+        );
+      } else if (event.event === "progress") {
+        setDownloading((previous) =>
+          previous && previous.assetId === asset.id
+            ? {
+                ...previous,
+                received: event.received,
+                total: event.total ?? previous.total,
+              }
+            : previous,
+        );
+      } else {
+        setDownloading(null);
+        setDownloaded({ assetId: asset.id, path: event.path });
+        toast("success", t("repo.releaseDownloaded", { name: asset.name }));
+      }
+    };
+    try {
+      await api.downloadReleaseAsset(root, asset.id, destination, channel);
+    } catch (err) {
+      setDownloading(null);
+      if (errorCode(err) === "cancelled") {
+        toast("info", t("repo.releaseDownloadCancelled"));
+      } else {
+        toast("error", errorText(err));
+      }
+    }
+  };
+
+  const cancelDownload = async () => {
+    await api.cancelReleaseDownload();
+  };
+
+  const percent =
+    downloading?.total && downloading.total > 0
+      ? Math.min(100, Math.round((downloading.received / downloading.total) * 100))
+      : null;
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="max-h-[85vh] max-w-lg overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -139,14 +222,48 @@ export function ReleaseDetailsDialog({
                       <span className="shrink-0 text-[10px] text-muted-foreground">
                         {formatBytes(asset.size)}
                       </span>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-6 shrink-0 px-1.5 text-[10px]"
-                        onClick={() => void openUrl(asset.downloadUrl)}
-                      >
-                        {t("repo.releaseDownload")}
-                      </Button>
+                      {downloading?.assetId === asset.id ? (
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <div className="h-1 w-14 overflow-hidden rounded-full bg-primary/20">
+                            <div
+                              className="h-full rounded-full bg-primary transition-[width]"
+                              style={{ width: `${percent ?? 0}%` }}
+                            />
+                          </div>
+                          <span className="w-14 text-end text-[9.5px] text-muted-foreground">
+                            {formatBytes(downloading.received)}
+                          </span>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-6 shrink-0 px-1.5 text-[10px]"
+                            onClick={() => void cancelDownload()}
+                          >
+                            {t("repo.releaseCancel")}
+                          </Button>
+                        </div>
+                      ) : downloaded?.assetId === asset.id ? (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 shrink-0 gap-1 px-1.5 text-[10px]"
+                          onClick={() => void revealItemInDir(downloaded.path)}
+                        >
+                          <FolderOpen className="size-3" />
+                          {t("repo.releaseShow")}
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 shrink-0 gap-1 px-1.5 text-[10px]"
+                          disabled={!!downloading}
+                          onClick={() => void startDownload(asset)}
+                        >
+                          <Download className="size-3" />
+                          {t("repo.releaseDownload")}
+                        </Button>
+                      )}
                     </div>
                   ))}
                 </div>

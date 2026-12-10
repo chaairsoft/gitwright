@@ -245,12 +245,18 @@ export interface NewRelease {
 }
 
 export interface ReleaseAsset {
+  id: number;
   name: string;
   size: number;
   downloadUrl: string;
   contentType: string | null;
   downloadCount: number;
 }
+
+export type AssetProgress =
+  | { event: "started"; total: number | null }
+  | { event: "progress"; received: number; total: number | null }
+  | { event: "finished"; path: string };
 
 export interface ReleaseDetails {
   tagName: string;

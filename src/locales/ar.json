@@ -896,5 +896,9 @@
   "repo.releaseOpen": "فتح على GitHub",
   "repo.releaseDownload": "تنزيل",
   "repo.releaseDraft": "مسودة",
-  "repo.releasePrerelease": "إصدار تجريبي"
+  "repo.releasePrerelease": "إصدار تجريبي",
+  "repo.releaseCancel": "إلغاء",
+  "repo.releaseShow": "إظهار في المجلد",
+  "repo.releaseDownloaded": "تم تنزيل {name}.",
+  "repo.releaseDownloadCancelled": "أُلغي التنزيل."
 }

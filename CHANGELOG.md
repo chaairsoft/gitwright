@@ -14,6 +14,7 @@ cached or raw refusal. See CONTRIBUTING.md.
 - Tags now show whether they are already on the remote, so push only appears when it is
   needed, and delete stays visible.
 - Each tag now has a release details button that opens its GitHub release notes and asset list.
+- Release assets download directly in the app with progress, cancel and Show in folder.
 
 ## 0.2.1 — 2026-12-10
 

@@ -82,7 +82,7 @@ code signing, stay in the README.
 | Merge (squash / merge / rebase), auto-merge, delete the head branch | ✅ |
 | Releases, with AI-drafted notes | ✅ |
 | Release details from a tag, with notes and asset links | ✅ |
-| Download release assets inside the app with progress and cancel | 🚧 |
+| Download release assets inside the app with progress and cancel | ✅ |
 | Release asset upload with progress and cancel | 🚧 |
 | Branch protection and rulesets | 🚧 |
 | Repository permissions (admin, maintain, push, triage, pull) | 🚧 |

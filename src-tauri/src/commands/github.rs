@@ -1,5 +1,8 @@
 //! GitHub commands: account, remotes, publishing, pull requests, releases.
-use tauri::AppHandle;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use tauri::ipc::Channel;
+use tauri::{AppHandle, State};
 
 use crate::errors::ApiError;
 use crate::github;
@@ -162,6 +165,43 @@ pub async fn create_release(
     .await
     .map_err(ApiError::from);
     audit(&app, "create_release", detail, res)
+}
+
+#[derive(Default)]
+pub struct AssetDownloadState {
+    cancel: AtomicBool,
+}
+
+#[tauri::command]
+pub async fn download_release_asset(
+    app: AppHandle,
+    state: State<'_, AssetDownloadState>,
+    repo: String,
+    asset_id: u64,
+    destination: String,
+    on_event: Channel<github::releases::AssetProgress>,
+) -> Result<(), ApiError> {
+    let ctx = github_context(&app, &repo).await?;
+    state.cancel.store(false, Ordering::SeqCst);
+    let token = ctx.token.as_deref().unwrap_or_default();
+    github::releases::download_asset(
+        &ctx.host,
+        token,
+        &ctx.repo,
+        asset_id,
+        &destination,
+        &state.cancel,
+        |event| {
+            let _ = on_event.send(event);
+        },
+    )
+    .await
+    .map_err(e)
+}
+
+#[tauri::command]
+pub fn cancel_release_download(state: State<'_, AssetDownloadState>) {
+    state.cancel.store(true, Ordering::SeqCst);
 }
 
 #[tauri::command]

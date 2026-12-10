@@ -15,6 +15,15 @@ pub fn client() -> Result<reqwest::Client, GitHubError> {
         .map_err(|error| GitHubError::Network(error.to_string()))
 }
 
+/// A client for large asset downloads: no total request timeout, so a slow
+/// connection is not cut off mid-file.
+pub fn download_client() -> Result<reqwest::Client, GitHubError> {
+    reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(15))
+        .build()
+        .map_err(|error| GitHubError::Network(error.to_string()))
+}
+
 pub fn user_agent() -> String {
     format!("Gitwright/{}", env!("CARGO_PKG_VERSION"))
 }
