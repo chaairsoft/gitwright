@@ -7,7 +7,7 @@ the user must take; avoid internal terms such as noop, truncated, scope, head ch
 cached or raw refusal. See CONTRIBUTING.md.
 -->
 
-## Unreleased
+## 0.2.1 — 2026-12-10
 
 ### Agent
 
