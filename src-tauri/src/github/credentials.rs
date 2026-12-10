@@ -57,6 +57,16 @@ fn token_auth(app: &AppHandle, url: &str) -> Option<(String, String)> {
     Some((parsed.host, token))
 }
 
+/// GitHub refuses branches that change Actions files when the OAuth token has
+/// no `workflow` scope. Turn the raw rejection into an actionable message.
+fn push_error(error: String) -> String {
+    let lower = error.to_ascii_lowercase();
+    if lower.contains("workflow") && (lower.contains("scope") || lower.contains("refusing")) {
+        return "GitHub rejected the push because the token lacks the `workflow` scope required to change GitHub Actions files. Sign out and sign in again, or use a token with the `workflow` scope.".into();
+    }
+    error
+}
+
 pub async fn push(
     app: &AppHandle,
     root: &str,
@@ -82,12 +92,12 @@ pub async fn push(
             &token,
         )
         .await
-        .map_err(|error| error.to_string());
+        .map_err(|error| push_error(error.to_string()));
     }
 
     git::push(root, remote_name, branch, set_upstream)
         .await
-        .map_err(|error| error.to_string())
+        .map_err(|error| push_error(error.to_string()))
 }
 
 pub async fn push_tag(

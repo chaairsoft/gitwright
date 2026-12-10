@@ -112,6 +112,12 @@ fn classify(text: &str) -> &'static str {
     if has("rate limit") || has("abuse detection") {
         return "rateLimit";
     }
+    if has("workflow' scope")
+        || (has("workflow") && has("refusing to allow an oauth app"))
+        || (has("workflow") && has("scope"))
+    {
+        return "workflowScope";
+    }
     if has("fetch first") || has("non-fast-forward") || has("updates were rejected") {
         return "pushRejected";
     }
@@ -186,6 +192,12 @@ mod tests {
         assert_eq!(
             classify("remote: error: GH006: Protected branch update failed for refs/heads/main."),
             "remoteProtected"
+        );
+        assert_eq!(
+            classify(
+                "refusing to allow an OAuth App to create or update workflow `.github/workflows/release.yml` without `workflow` scope"
+            ),
+            "workflowScope"
         );
         assert_eq!(
             classify("fatal: unable to access 'https://x': Could not resolve host: dns error"),

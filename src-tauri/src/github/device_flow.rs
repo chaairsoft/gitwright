@@ -34,7 +34,7 @@ fn required_client_id() -> Result<&'static str, GitHubError> {
 }
 const DEVICE_CODE_URL: &str = "https://github.com/login/device/code";
 const ACCESS_TOKEN_URL: &str = "https://github.com/login/oauth/access_token";
-const SCOPES: &str = "repo read:org";
+const SCOPES: &str = "repo read:org workflow";
 
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]

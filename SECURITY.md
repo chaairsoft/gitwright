@@ -51,8 +51,9 @@ never published.
   request to the provider and is not part of the prompt content.
 - No telemetry or analytics are sent anywhere.
 - GitHub sign-in uses the OAuth Device Flow. The `client_id` is public by design; no
-  `client_secret` is shipped. The requested scopes are `repo` and `read:org`, and sign-out
-  deletes the local token. Tokens are never returned to the webview or written to logs.
+  `client_secret` is shipped. The requested scopes are `repo`, `read:org` and `workflow`
+  (needed to push changes to GitHub Actions files), and sign-out deletes the local token.
+  Tokens are never returned to the webview or written to logs.
 - The official `client_id` is injected at build time and is not committed. It is still
   extractable from a released binary (public clients cannot hide it); forks should build with
   their own `GITHUB_CLIENT_ID`. Keeping it out of the repository prevents accidental reuse.

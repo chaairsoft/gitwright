@@ -40,11 +40,15 @@ function buildTurns(messages: AgentMessage[]): ChatTurn[] {
     .slice(-8)
     .map<ChatTurn>((m) => {
       if (m.role === "plan") {
+        const summary = `${m.plan.rationale} | steps: ${m.plan.steps
+          .map((s) => s.kind)
+          .join(", ")}`;
         return {
           role: "assistant",
-          content: `${m.plan.rationale} | steps: ${m.plan.steps
-            .map((s) => s.kind)
-            .join(", ")}`,
+          content:
+            m.status === "failed" && m.error
+              ? `${summary} | failed: ${m.error}`
+              : summary,
         };
       }
       return { role: m.role === "user" ? "user" : "assistant", content: m.text };

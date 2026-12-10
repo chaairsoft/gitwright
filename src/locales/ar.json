@@ -690,6 +690,7 @@
   "pulls.markedReady": "طلب السحب #{number} أصبح جاهزًا للمراجعة.",
   "error.prDraft": "طلب السحب ما زال مسودة. اجعله جاهزًا للمراجعة ثم ادمجه.",
   "error.pushRejected": "المستودع البعيد فيه commits أحدث. اجلبها وادمجها قبل الدفع.",
+  "error.workflowScope": "توكن GitHub لا يملك نطاق workflow المطلوب لدفع تغييرات ملفات GitHub Actions. سجّل الخروج ثم الدخول مجددًا، أو استخدم توكنًا يملك نطاق workflow.",
   "pushRejected.title": "رُفض الدفع",
   "pushRejected.body": "المستودع البعيد فيه commits ليست عندك. يمكن لـGitwright جلبها ودمجها في {branch} ثم الدفع مجددًا.",
   "pushRejected.integrate": "جلب ودمج ثم دفع",

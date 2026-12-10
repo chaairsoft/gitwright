@@ -10,6 +10,8 @@
   clear noop instead of an approximation.
 - The Agent, Settings and security policy now state that GitHub tokens are never included in
   model prompts; only repository context is sent to the model provider.
+- GitHub sign-in requests the `workflow` scope so pushes can update Actions files. An existing
+  token without it now gets a clear message instead of the raw refusal.
 - About keeps only app diagnostics; Git version, identity and credentials live in Git status.
 - The update dialog hides the release-page download table and renders the notes as Markdown.
 - Generated release notes put the highlights before the download table.
