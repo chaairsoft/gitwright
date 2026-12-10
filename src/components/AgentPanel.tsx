@@ -30,7 +30,7 @@ import {
   DropdownLabel,
   DropdownTrigger,
 } from "@/components/ui/dropdown";
-import { Textarea } from "@/components/ui/input";
+import { Input, Textarea } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 
 const MarkdownMessage = lazy(() =>
@@ -111,6 +111,7 @@ function stepText(
 
 function PlanCard({ msg }: { msg: Extract<AgentMessage, { role: "plan" }> }) {
   const runPlan = useStore((s) => s.runPlan);
+  const setPlanTag = useStore((s) => s.setPlanTag);
   const { t } = useI18n();
   const onProtectedBranch = useStore((s) => s.state?.summary.protectedBranch ?? false);
   const protectMain = useStore((s) => s.settings?.protectMain ?? true);
@@ -126,6 +127,23 @@ function PlanCard({ msg }: { msg: Extract<AgentMessage, { role: "plan" }> }) {
     files.every((file) => !file.staged);
   const running = msg.status === "running";
   const finished = msg.status === "done" || msg.status === "failed";
+  const tagStep = msg.plan.steps.find(
+    (step) => step.kind === "createTag" || step.kind === "pushTag",
+  );
+  const tagName = tagStep?.name ?? "";
+  const [tagDraft, setTagDraft] = useState(tagName);
+  useEffect(() => {
+    setTagDraft(tagName);
+  }, [msg.id, tagName]);
+  const cleanTag = tagDraft.trim();
+  const tagValid = cleanTag !== "" && !/\s/.test(cleanTag);
+  const applyTag = () => {
+    if (tagValid && cleanTag !== tagName) setPlanTag(msg.id, cleanTag);
+  };
+  const run = () => {
+    applyTag();
+    runPlan(msg.id, allowProtected);
+  };
 
   return (
     <div className="animate-fade-in rounded-lg border border-primary/25 bg-primary/[0.05]">
@@ -151,6 +169,41 @@ function PlanCard({ msg }: { msg: Extract<AgentMessage, { role: "plan" }> }) {
           <p className="mb-2 text-[11.5px] leading-relaxed text-muted-foreground">
             {msg.plan.rationale}
           </p>
+        ) : null}
+
+        {tagStep && !finished ? (
+          <div className="mb-2.5 rounded-md border border-border bg-background/50 px-2 py-1.5">
+            <div className="flex items-center gap-2">
+              <label
+                htmlFor={`plan-tag-${msg.id}`}
+                className="shrink-0 text-[10.5px] font-medium text-muted-foreground"
+              >
+                {t("agent.tagName")}
+              </label>
+              <Input
+                id={`plan-tag-${msg.id}`}
+                value={tagDraft}
+                onChange={(event) => setTagDraft(event.target.value)}
+                onBlur={applyTag}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    applyTag();
+                    event.currentTarget.blur();
+                  }
+                }}
+                className="h-7 w-40 font-mono text-[11.5px]"
+                spellCheck={false}
+                disabled={running}
+                aria-invalid={!tagValid}
+              />
+              {!tagValid ? (
+                <span className="text-[10px] text-destructive">{t("agent.tagInvalid")}</span>
+              ) : null}
+            </div>
+            <p className="mt-1 text-[10px] leading-snug text-muted-foreground/70">
+              {t("agent.tagNameHint")}
+            </p>
+          </div>
         ) : null}
 
         <ol className="space-y-1.5">
@@ -213,9 +266,12 @@ function PlanCard({ msg }: { msg: Extract<AgentMessage, { role: "plan" }> }) {
           <Button
             size="sm"
             className="gap-1.5"
-            onClick={() => runPlan(msg.id, allowProtected)}
+            onClick={run}
             disabled={
-              running || (touchesProtected && !allowProtected) || needsStaging
+              running ||
+              (touchesProtected && !allowProtected) ||
+              needsStaging ||
+              (tagStep !== undefined && !tagValid)
             }
           >
             {running ? (

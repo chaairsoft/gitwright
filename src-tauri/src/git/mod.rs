@@ -324,6 +324,39 @@ async fn run_ok_env(dir: &str, args: &[&str], envs: &[(String, String)]) -> GRes
     Ok(out.stdout)
 }
 
+/// Lists the files Git considers part of the project: tracked files plus
+/// untracked files that are not ignored. This is the source of truth for
+/// `.gitignore`, nested ignore files, `.git/info/exclude` and global excludes,
+/// so callers do not need a hardcoded list of build directories.
+pub async fn project_files(root: &str) -> GResult<Vec<String>> {
+    let out = run_raw_timeout(
+        root,
+        &[
+            "ls-files",
+            "-z",
+            "--cached",
+            "--others",
+            "--exclude-standard",
+        ],
+        Duration::from_secs(60),
+    )
+    .await?;
+    if out.code != 0 {
+        let detail = out.stderr.trim();
+        return Err(GitError::Failed(if detail.is_empty() {
+            "git ls-files failed".to_string()
+        } else {
+            detail.to_string()
+        }));
+    }
+    Ok(out
+        .stdout
+        .split('\0')
+        .filter(|path| !path.is_empty())
+        .map(str::to_string)
+        .collect())
+}
+
 /// Resolves the repository root and rejects paths that are not repositories.
 pub async fn resolve_root(path: &str) -> GResult<String> {
     let p = Path::new(path);

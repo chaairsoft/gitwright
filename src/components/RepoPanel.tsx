@@ -23,6 +23,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ReleaseDetailsDialog } from "@/components/ReleaseDetailsDialog";
+import { PrepareReleaseDialog } from "@/components/PrepareReleaseDialog";
 import { ReleaseDialog } from "@/components/ReleaseDialog";
 import { Tip } from "@/components/ui/tooltip";
 import {
@@ -72,6 +73,7 @@ function RepoPanelBase() {
   const [deleteTag, setDeleteTag] = useState<TagInfo | null>(null);
   const [releaseTag, setReleaseTag] = useState<string | null>(null);
   const [releaseOpen, setReleaseOpen] = useState(false);
+  const [prepareOpen, setPrepareOpen] = useState(false);
 
   const [remoteName, setRemoteName] = useState("");
   const [remoteUrl, setRemoteUrl] = useState("");
@@ -215,7 +217,17 @@ function RepoPanelBase() {
               </Button>
             </div>
 
-            <div className="flex justify-end">
+            <div className="flex flex-wrap justify-end gap-1.5">
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-7 gap-1.5"
+                onClick={() => setPrepareOpen(true)}
+                disabled={!!busy}
+              >
+                <FileText className="size-3" />
+                {t("repo.prepareRelease")}
+              </Button>
               <Button
                 variant="outline"
                 size="sm"
@@ -694,6 +706,8 @@ function RepoPanelBase() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <PrepareReleaseDialog open={prepareOpen} onOpenChange={setPrepareOpen} />
 
       <ReleaseDialog
         open={releaseOpen}

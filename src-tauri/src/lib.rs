@@ -8,6 +8,7 @@ mod errors;
 pub mod git;
 pub mod github;
 mod llm;
+mod release;
 mod settings;
 mod updater;
 mod watch;
@@ -120,6 +121,8 @@ pub fn run() {
             merge_pull_request,
             create_release,
             release_by_tag,
+            release_preview,
+            release_apply,
             download_release_asset,
             cancel_release_download,
             pull_request_details,

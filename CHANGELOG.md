@@ -15,6 +15,21 @@ cached or raw refusal. See CONTRIBUTING.md.
   plan.
 - Suggestions now include release prompts: create and push a version tag, suggest the next
   version, see what changed since the last tag, and ask for a release checklist.
+- When you name a version, the Agent uses it exactly. When you do not, it proposes the next
+  patch tag, and you can edit the tag name on the plan before running it.
+
+### Release
+
+- Repo → Tags now has a Prepare release dialog. It finds version files in any project
+  (npm, Cargo, Python, Composer, Pub, .NET, Gradle, Ruby, Helm and others), previews every
+  edit, and updates only the files you select. It also moves the changelog out of Unreleased.
+  Nothing is committed, tagged, pushed or published.
+- Files that mention the current version but are not a known manifest can be included with
+  one checkbox. They are off by default.
+- The scan uses Git's file list, so each project's own `.gitignore` decides what is ignored;
+  there is no hardcoded list of build folders.
+- Version files whose current version differs from the detected one are left unchecked, so a
+  committed vendored package is not changed by accident.
 
 ### Git
 

@@ -30,6 +30,7 @@ import type {
   AssetProgress,
   ReleaseDetails,
   ReleaseLink,
+  ReleasePreview,
   RemoteBranch,
   GitHubRemote,
   GitHubRates,
@@ -169,6 +170,34 @@ export const api = {
     call<ReleaseLink>("create_release", { repo, spec }),
   releaseByTag: (repo: string, tag: string) =>
     call<ReleaseDetails | null>("release_by_tag", { repo, tag }),
+  releasePreview: (
+    repo: string,
+    current: string | null,
+    version: string | null,
+    date: string,
+    includeOther: boolean,
+  ) =>
+    call<ReleasePreview>("release_preview", {
+      repo,
+      current,
+      version,
+      date,
+      includeOther,
+    }),
+  releaseApply: (
+    repo: string,
+    current: string | null,
+    version: string,
+    date: string,
+    paths: string[],
+  ) =>
+    call<string[]>("release_apply", {
+      repo,
+      current,
+      version,
+      date,
+      paths,
+    }),
   downloadReleaseAsset: (
     repo: string,
     assetId: number,

@@ -127,6 +127,12 @@ Rules:
   separate push step before it. Use the default branch as the base unless the user names another.
 - Do not create tags unless the user asks for a version/release marker; tags are never
   moved or deleted by a plan.
+- When the user names a version or tag (for example "0.2.2", "v0.2.2", "الإصدار 0.2.2"),
+  use exactly that version in createTag and pushTag. Never replace it with a version you
+  think is better. Add the "v" prefix only when the existing tags use it.
+- When the user asks for a version tag without naming one, use the next patch of the latest
+  semver tag in the repository state (v0.2.1 -> v0.2.2) and state that default in the
+  rationale. If no semver tag exists, return a noop that asks for the version.
 - pushTag pushes an existing local tag to the default remote. When the user asks to create
   and push a tag, plan createTag then pushTag. A tag push does not create or publish a GitHub
   release.

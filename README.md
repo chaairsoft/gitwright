@@ -174,6 +174,7 @@ model and GitHub, and is fully bilingual (English/Arabic with true RTL).
 | ✅ Stash | Push (incl. untracked), list, apply, pop, drop |
 | ✅ Discard | Per file, with confirmation and protection against paths outside the repository |
 | ✅ Tags | Create, list, delete (local), push one to the remote, see whether it is already on the remote, open its GitHub release notes, download its assets, and create a release |
+| ✅ Release prep | Find version files in any project (npm, Cargo, Python, Composer, Pub, .NET, Gradle, Ruby, Helm and more) using the project `.gitignore`, preview each edit, update only what you select, and move the changelog out of Unreleased. Nothing is committed, tagged or published |
 | ✅ Remotes | Add, edit URL, remove, multiple remotes |
 | ✅ Files | Browse files while respecting `.gitignore`, create/rename/delete files and folders, and edit in the built-in editor with syntax highlighting, search and ⌘S |
 | ✅ Initialize | Create a repository in any folder, then open it |
@@ -312,7 +313,7 @@ These are deliberate or known gaps — not marketing omissions.
 
 ### Testing and security limits
 
-- **107 Rust tests and 30 frontend tests, but no E2E yet.** End-to-end coverage is still missing.
+- **123 Rust tests and 30 frontend tests, but no E2E yet.** End-to-end coverage is still missing.
 - Secret redaction before sending context to the model is **heuristic** (markers and
   patterns). Very short or unlabelled secrets can slip through.
 - The app inherits your Git identity: it can reach anything your credentials can. There are
@@ -573,7 +574,7 @@ reset from `Settings → Appearance`.
 ## Tests and CI
 
 ```bash
-cargo test --manifest-path src-tauri/Cargo.toml     # 107 Rust tests
+cargo test --manifest-path src-tauri/Cargo.toml     # 123 Rust tests
 npm test                                            # 30 frontend tests (Vitest)
 npm run build                                       # typecheck + production bundle
 ```

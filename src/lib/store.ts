@@ -158,6 +158,7 @@ interface Store {
   setAgentMode: (mode: AskMode) => void;
   undoLastCommit: () => Promise<boolean>;
   runPlan: (id: string, allowProtected: boolean) => Promise<void>;
+  setPlanTag: (id: string, name: string) => void;
   clearAgent: () => void;
   refreshDiff: () => Promise<void>;
   fetchRemote: () => Promise<void>;
@@ -1101,6 +1102,35 @@ export const useStore = create<Store>((set, get) => {
         toast("error", errorText(err));
       }
       void flushAgentSave();
+    },
+
+    setPlanTag: (id, name) => {
+      const clean = name.trim();
+      if (!clean) return;
+      set((s) => ({
+        agent: s.agent.map((m) => {
+          if (m.id !== id || m.role !== "plan" || m.status !== "pending") return m;
+          const previous =
+            m.plan.steps.find((step) => step.kind === "createTag")?.name ?? "";
+          return {
+            ...m,
+            plan: {
+              ...m.plan,
+              steps: m.plan.steps.map((step) => {
+                if (step.kind !== "createTag" && step.kind !== "pushTag") return step;
+                if (step.kind === "createTag" && step.message && previous) {
+                  return {
+                    ...step,
+                    name: clean,
+                    message: step.message.split(previous).join(clean),
+                  };
+                }
+                return { ...step, name: clean };
+              }),
+            },
+          };
+        }),
+      }));
     },
 
     clearAgent: () => {

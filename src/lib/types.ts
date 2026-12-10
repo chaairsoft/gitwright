@@ -259,6 +259,42 @@ export type AssetProgress =
   | { event: "progress"; received: number; total: number | null }
   | { event: "finished"; path: string };
 
+export interface ReleaseSample {
+  line: number;
+  before: string;
+  after: string;
+}
+
+export interface ReleaseChange {
+  path: string;
+  kind: string;
+  current: string;
+  count: number;
+  samples: ReleaseSample[];
+  selected: boolean;
+  note: string | null;
+}
+
+export interface ReleaseWarning {
+  code: string;
+  detail: string | null;
+}
+
+export interface VersionSuggestions {
+  patch: string;
+  minor: string;
+  major: string;
+}
+
+export interface ReleasePreview {
+  currentVersion: string | null;
+  version: string;
+  suggestedVersion: string | null;
+  suggestions: VersionSuggestions | null;
+  changes: ReleaseChange[];
+  warnings: ReleaseWarning[];
+}
+
 export interface ReleaseDetails {
   tagName: string;
   name: string;
