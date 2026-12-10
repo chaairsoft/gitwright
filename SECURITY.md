@@ -50,6 +50,11 @@ never published.
   (file names, diffs, recent commits) but no credentials. The model API key authenticates the
   request to the provider and is not part of the prompt content.
 - No telemetry or analytics are sent anywhere.
+- When the Agent GitHub context setting is on, repository permissions, branch protection,
+  rulesets, head check status and release protection metadata are sent to the model provider.
+  The GitHub token is never included.
+- If you configure a local OpenAI-compatible endpoint such as Ollama or LM Studio, model
+  requests stay on this machine. GitHub API operations still go to GitHub when you run them.
 - GitHub sign-in uses the OAuth Device Flow. The `client_id` is public by design; no
   `client_secret` is shipped. The requested scopes are `repo`, `read:org` and `workflow`
   (needed to push changes to GitHub Actions files), and sign-out deletes the local token.

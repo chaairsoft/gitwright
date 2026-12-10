@@ -12,6 +12,9 @@
   model prompts; only repository context is sent to the model provider.
 - GitHub sign-in requests the `workflow` scope so pushes can update Actions files. An existing
   token without it now gets a clear message instead of the raw refusal.
+- Agent answers can include GitHub permissions, branch/tag rulesets, head check status, the
+  release environment and immutable-release status. A Settings switch controls it and the
+  result is cached for 60 seconds; the token is never included.
 - About keeps only app diagnostics; Git version, identity and credentials live in Git status.
 - The update dialog hides the release-page download table and renders the notes as Markdown.
 - Generated release notes put the highlights before the download table.

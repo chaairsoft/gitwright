@@ -132,11 +132,17 @@ pub async fn plan(
     on_delta: Channel<String>,
 ) -> Result<Plan, ApiError> {
     let cfg = settings::llm_config(&app)?;
+    let github = if settings::agent_github_context_enabled(&app) {
+        Some(crate::github::agent_context::build(&app, &repo).await)
+    } else {
+        None
+    };
     let cancel = begin_llm(&control);
     let result = core_agent::plan(
         &repo,
         &intent,
         history.unwrap_or_default().as_slice(),
+        github.as_deref(),
         &cfg,
         move |chunk| {
             let _ = on_delta.send(chunk.to_string());
@@ -158,11 +164,17 @@ pub async fn explain(
     on_delta: Channel<String>,
 ) -> Result<String, ApiError> {
     let cfg = settings::llm_config(&app)?;
+    let github = if settings::agent_github_context_enabled(&app) {
+        Some(crate::github::agent_context::build(&app, &repo).await)
+    } else {
+        None
+    };
     let cancel = begin_llm(&control);
     let result = core_agent::explain(
         &repo,
         &question,
         history.unwrap_or_default().as_slice(),
+        github.as_deref(),
         &cfg,
         move |chunk| {
             let _ = on_delta.send(chunk.to_string());

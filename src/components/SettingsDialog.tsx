@@ -268,6 +268,7 @@ function SettingsDialogBase({
   const [apiKey, setApiKey] = useState("");
   const [protectMain, setProtectMain] = useState(true);
   const [saveAgentHistory, setSaveAgentHistory] = useState(true);
+  const [agentGithubContext, setAgentGithubContext] = useState(true);
   const [confirmClearHistory, setConfirmClearHistory] = useState(false);
   const [clearingHistory, setClearingHistory] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -310,6 +311,7 @@ function SettingsDialogBase({
       setApiKey("");
       setProtectMain(settings.protectMain);
       setSaveAgentHistory(settings.saveAgentHistory);
+      setAgentGithubContext(settings.agentGithubContext);
       setConfirmClearHistory(false);
       setTab(initialTab ?? "appearance");
       setTestResult(null);
@@ -560,6 +562,7 @@ function SettingsDialogBase({
       apiKey,
       protectMain,
       saveAgentHistory,
+      agentGithubContext,
     };
     const ok = await saveSettings(next);
     if (ok) onOpenChange(false);
@@ -1246,6 +1249,21 @@ function SettingsDialogBase({
                     <Switch
                       checked={saveAgentHistory}
                       onCheckedChange={setSaveAgentHistory}
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between rounded-md border border-border bg-card/40 px-3 py-2">
+                    <div className="pe-3">
+                      <p className="text-[12px] font-medium">
+                        {t("settings.agentGithubContext")}
+                      </p>
+                      <p className="text-[10.5px] leading-relaxed text-muted-foreground">
+                        {t("settings.agentGithubContextHint")}
+                      </p>
+                    </div>
+                    <Switch
+                      checked={agentGithubContext}
+                      onCheckedChange={setAgentGithubContext}
                     />
                   </div>
 

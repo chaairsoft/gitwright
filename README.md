@@ -157,7 +157,7 @@ model and GitHub, and is fully bilingual (English/Arabic with true RTL).
 | ✅ Repository rules | `.gitwright/rules.md` injects team conventions into commit/PR prompts |
 | ✅ AI text generation | Commit messages, PR descriptions, release notes from the real diff/commits |
 | ✅ Formatted answers | GitHub-flavored Markdown: headings, lists, tables, code blocks and safe links |
-| ✅ Real context | Branch, remotes, upstream, ahead/behind, diff, recent commits and repository counts |
+| ✅ Real context | Branch, remotes, upstream, ahead/behind, diff, recent commits, repository counts, and GitHub permissions/protection/check status when enabled |
 | ✅ Live examples | Suggestion chips use the current branch, base and upstream, and submit the translated prompt |
 | ✅ Conversation history | Per repository, local `0600` file capped at 50 messages / 512 KB; disable or delete all in Settings |
 
@@ -312,7 +312,7 @@ These are deliberate or known gaps — not marketing omissions.
 
 ### Testing and security limits
 
-- **103 Rust tests and 26 frontend tests, but no E2E yet.** End-to-end coverage is still missing.
+- **106 Rust tests and 26 frontend tests, but no E2E yet.** End-to-end coverage is still missing.
 - Secret redaction before sending context to the model is **heuristic** (markers and
   patterns). Very short or unlabelled secrets can slip through.
 - The app inherits your Git identity: it can reach anything your credentials can. There are
@@ -415,8 +415,10 @@ official OAuth app by accident. A build without it simply hides the GitHub sign-
 
 Pushing a `v*` tag runs [`.github/workflows/release.yml`](.github/workflows/release.yml),
 which builds on Linux, macOS (arm64 + x64) and Windows and uploads a **draft** release with
-the updater manifest. Review the assets and publish the draft; while it stays a draft,
-`latest.json` is not served and the app reports "unpublished" instead of failing.
+the updater manifest. The release environment only accepts `v*` tags and waits five minutes,
+so re-run a failed release from its tag run rather than a manual dispatch. Review the assets
+and publish the draft; while it stays a draft, `latest.json` is not served and the app reports
+"unpublished" instead of failing.
 
 Create the signing key pair once:
 
@@ -526,14 +528,16 @@ Known weak spots (heuristic redaction, string-based error classification) are li
 
 | Destination | What is sent |
 |---|---|
-| Model provider | Your prompt, repository context (branch names, remotes, file names, diffs, recent commits) and the generated answer. The GitHub token is never included. |
+| Remote model provider | Your prompt, repository context (branch names, remotes, file names, diffs, recent commits) and the generated answer. When the Agent GitHub context setting is on, repository permissions, protection rules, check status and release protection are also included. The GitHub token is never included. |
+| Local model (Ollama, LM Studio) | Model requests stay on this machine. No prompt, repository content or GitHub metadata is sent to an AI provider. GitHub API operations still go to GitHub when you run them. |
 | GitHub | Only the API requests and git operations you run, authenticated with the token from the OS keychain. |
 | GitHub Releases | Update checks and signed update downloads. |
 | Anywhere else | Nothing. No telemetry, analytics or background upload. |
 
 The model API key authenticates the request to the provider; it is not part of the prompt.
 Git credentials stay in the OS keychain, and the GitHub token is never sent to the model
-provider.
+provider. With **Ollama** or **LM Studio**, the model endpoint is local, so nothing is sent to
+an AI company.
 
 ---
 
@@ -568,7 +572,7 @@ reset from `Settings → Appearance`.
 ## Tests and CI
 
 ```bash
-cargo test --manifest-path src-tauri/Cargo.toml     # 103 Rust tests
+cargo test --manifest-path src-tauri/Cargo.toml     # 106 Rust tests
 npm test                                            # 26 frontend tests (Vitest)
 npm run build                                       # typecheck + production bundle
 ```

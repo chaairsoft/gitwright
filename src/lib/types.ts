@@ -146,6 +146,7 @@ export interface Settings {
   apiKey: string;
   protectMain: boolean;
   saveAgentHistory: boolean;
+  agentGithubContext: boolean;
   recentRepos: RecentRepo[];
   hasApiKey: boolean;
   keyStorage: string;

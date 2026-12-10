@@ -27,8 +27,8 @@ code signing, stay in the README.
 | Append-only audit log for every write operation | ✅ | — |
 | Optional "run approved checks after the plan" step | 🚧 | M |
 | Prompt templates per task, and an in-app `.gitwright/rules.md` editor | 🚧 | S |
-| GitHub context in Plan and Explain: permissions, branch protection and CI checks | 🚧 | M |
-| Optional toggle and short-lived cache for the GitHub context | 🚧 | S |
+| GitHub context in Plan and Explain: permissions, branch protection and CI checks | ✅ | — |
+| Optional toggle and short-lived cache for the GitHub context | ✅ | — |
 | Explain a failed check from its output and annotations | 🚧 | M |
 | Repository statistics in context: commits, branches, tags, stashes and working tree | ✅ | — |
 | Per-repository conversation history with a clear action | ✅ | — |
