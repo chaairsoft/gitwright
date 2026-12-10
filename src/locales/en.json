@@ -884,5 +884,17 @@
   "pulls.publishAction": "Publish repository",
   "pulls.openSettings": "Open Settings",
   "repo.tagOnRemote": "On remote",
-  "repo.pushTagUnknown": "Push {name} (remote status unknown)"
+  "repo.pushTagUnknown": "Push {name} (remote status unknown)",
+  "repo.releaseDetails": "Release details",
+  "repo.releaseLoading": "Loading release…",
+  "repo.releaseNone": "No GitHub release is attached to {tag}.",
+  "repo.releasePublished": "Published {date}",
+  "repo.releaseBy": "by {author}",
+  "repo.releaseAssets": "Assets",
+  "repo.releaseNoAssets": "No assets.",
+  "repo.releaseNoNotes": "No release notes.",
+  "repo.releaseOpen": "Open on GitHub",
+  "repo.releaseDownload": "Download",
+  "repo.releaseDraft": "Draft",
+  "repo.releasePrerelease": "Pre-release"
 }

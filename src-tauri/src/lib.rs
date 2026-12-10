@@ -118,6 +118,7 @@ pub fn run() {
             create_pull_request,
             merge_pull_request,
             create_release,
+            release_by_tag,
             pull_request_details,
             review_pull_request,
             set_pull_request_draft,

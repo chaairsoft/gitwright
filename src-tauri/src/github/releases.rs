@@ -5,6 +5,77 @@ use super::client;
 use super::error::GitHubError;
 use super::models::{GitHubHost, GitHubRepo, NewRelease, ReleaseLink};
 
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct ReleaseAsset {
+    pub name: String,
+    pub size: u64,
+    pub download_url: String,
+    #[serde(default)]
+    pub content_type: Option<String>,
+    #[serde(default)]
+    pub download_count: u64,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct ReleaseDetails {
+    pub tag_name: String,
+    pub name: String,
+    pub body: String,
+    pub html_url: String,
+    pub draft: bool,
+    pub prerelease: bool,
+    #[serde(default)]
+    pub published_at: Option<String>,
+    #[serde(default)]
+    pub author: Option<String>,
+    #[serde(default)]
+    pub assets: Vec<ReleaseAsset>,
+}
+
+#[derive(Deserialize)]
+struct ApiReleaseDetails {
+    #[serde(default)]
+    tag_name: String,
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    body: String,
+    #[serde(default)]
+    html_url: String,
+    #[serde(default)]
+    draft: bool,
+    #[serde(default)]
+    prerelease: bool,
+    #[serde(default)]
+    published_at: Option<String>,
+    #[serde(default)]
+    author: Option<ApiReleaseAuthor>,
+    #[serde(default)]
+    assets: Vec<ApiReleaseAsset>,
+}
+
+#[derive(Deserialize)]
+struct ApiReleaseAuthor {
+    #[serde(default)]
+    login: String,
+}
+
+#[derive(Deserialize)]
+struct ApiReleaseAsset {
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    size: u64,
+    #[serde(default)]
+    browser_download_url: String,
+    #[serde(default)]
+    content_type: Option<String>,
+    #[serde(default)]
+    download_count: u64,
+}
+
 #[derive(Serialize)]
 struct ApiNewRelease<'a> {
     tag_name: &'a str,
@@ -65,6 +136,83 @@ pub async fn create(
     Ok(ReleaseLink {
         url: release.html_url,
     })
+}
+
+/// Reads the release attached to a tag. A tag without a release returns None.
+pub async fn by_tag(
+    host: &GitHubHost,
+    token: &str,
+    repo: &GitHubRepo,
+    tag: &str,
+) -> Result<Option<ReleaseDetails>, GitHubError> {
+    let tag = tag.trim();
+    if tag.is_empty() {
+        return Err(GitHubError::Message("the tag name is empty".into()));
+    }
+    let client = client::client()?;
+    let response = client::request(
+        &client,
+        reqwest::Method::GET,
+        format!(
+            "{}/repos/{}/releases/tags/{}",
+            host.api_base,
+            repo.path(),
+            encode_segment(tag)
+        ),
+        token,
+    )
+    .send()
+    .await
+    .map_err(|error| GitHubError::Network(error.to_string()))?;
+    if response.status() == reqwest::StatusCode::NOT_FOUND {
+        return Ok(None);
+    }
+    let response = client::ensure_success(response).await?;
+    let raw: ApiReleaseDetails = response
+        .json()
+        .await
+        .map_err(|error| GitHubError::Message(format!("could not read the release: {error}")))?;
+    Ok(Some(ReleaseDetails {
+        tag_name: raw.tag_name,
+        name: if raw.name.is_empty() {
+            tag.to_string()
+        } else {
+            raw.name
+        },
+        body: raw.body,
+        html_url: raw.html_url,
+        draft: raw.draft,
+        prerelease: raw.prerelease,
+        published_at: raw.published_at,
+        author: raw
+            .author
+            .map(|author| author.login)
+            .filter(|login| !login.is_empty()),
+        assets: raw
+            .assets
+            .into_iter()
+            .map(|asset| ReleaseAsset {
+                name: asset.name,
+                size: asset.size,
+                download_url: asset.browser_download_url,
+                content_type: asset.content_type,
+                download_count: asset.download_count,
+            })
+            .collect(),
+    }))
+}
+
+fn encode_segment(value: &str) -> String {
+    value
+        .chars()
+        .map(|character| {
+            if character.is_ascii_alphanumeric() || matches!(character, '-' | '_' | '.' | '~') {
+                character.to_string()
+            } else {
+                format!("%{:02X}", character as u32)
+            }
+        })
+        .collect()
 }
 
 #[cfg(test)]

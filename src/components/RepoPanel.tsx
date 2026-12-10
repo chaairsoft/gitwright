@@ -2,6 +2,7 @@ import { useEffect, useState, memo } from "react";
 import {
   ArrowRight,
   CloudUpload,
+  FileText,
   GitCompare,
   History,
   Loader2,
@@ -20,6 +21,7 @@ import { cn, timeAgo } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ReleaseDetailsDialog } from "@/components/ReleaseDetailsDialog";
 import { Tip } from "@/components/ui/tooltip";
 import {
   Dialog,
@@ -66,6 +68,7 @@ function RepoPanelBase() {
   const [tagMessage, setTagMessage] = useState("");
   const [tagTarget, setTagTarget] = useState("");
   const [deleteTag, setDeleteTag] = useState<TagInfo | null>(null);
+  const [releaseTag, setReleaseTag] = useState<string | null>(null);
 
   const [remoteName, setRemoteName] = useState("");
   const [remoteUrl, setRemoteUrl] = useState("");
@@ -239,7 +242,7 @@ function RepoPanelBase() {
                         }
                       >
                         <button
-                          className="rounded p-1 text-muted-foreground opacity-0 hover:bg-accent hover:text-foreground group-hover:opacity-100"
+                          className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
                           onClick={() => void pushTag(tag.name)}
                           disabled={!!busy}
                         >
@@ -247,9 +250,17 @@ function RepoPanelBase() {
                         </button>
                       </Tip>
                     )}
+                    <Tip label={t("repo.releaseDetails")}>
+                      <button
+                        className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+                        onClick={() => setReleaseTag(tag.name)}
+                      >
+                        <FileText className="size-3" />
+                      </button>
+                    </Tip>
                     <Tip label={t("repo.deleteTag")}>
                       <button
-                        className="rounded p-1 text-muted-foreground opacity-0 hover:bg-destructive/15 hover:text-destructive group-hover:opacity-100"
+                        className="rounded p-1 text-muted-foreground hover:bg-destructive/15 hover:text-destructive"
                         onClick={() => setDeleteTag(tag)}
                       >
                         <Trash2 className="size-3" />
@@ -667,6 +678,14 @@ function RepoPanelBase() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ReleaseDetailsDialog
+        open={releaseTag !== null}
+        tag={releaseTag ?? ""}
+        onOpenChange={(open) => {
+          if (!open) setReleaseTag(null);
+        }}
+      />
 
       <div className="flex items-center gap-1.5 border-t border-border px-3 py-1.5">
         <Tip label="Reload this section">

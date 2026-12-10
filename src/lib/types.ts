@@ -244,6 +244,26 @@ export interface NewRelease {
   target: string | null;
 }
 
+export interface ReleaseAsset {
+  name: string;
+  size: number;
+  downloadUrl: string;
+  contentType: string | null;
+  downloadCount: number;
+}
+
+export interface ReleaseDetails {
+  tagName: string;
+  name: string;
+  body: string;
+  htmlUrl: string;
+  draft: boolean;
+  prerelease: boolean;
+  publishedAt: string | null;
+  author: string | null;
+  assets: ReleaseAsset[];
+}
+
 export interface StashEntry {
   index: number;
   refName: string;

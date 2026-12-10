@@ -884,5 +884,17 @@
   "pulls.publishAction": "نشر المستودع",
   "pulls.openSettings": "فتح الإعدادات",
   "repo.tagOnRemote": "على الريموت",
-  "repo.pushTagUnknown": "دفع {name} (حالة الريموت غير معروفة)"
+  "repo.pushTagUnknown": "دفع {name} (حالة الريموت غير معروفة)",
+  "repo.releaseDetails": "تفاصيل الإصدار",
+  "repo.releaseLoading": "جارٍ تحميل الإصدار…",
+  "repo.releaseNone": "لا يوجد إصدار GitHub مرتبط بـ{tag}.",
+  "repo.releasePublished": "نُشر {date}",
+  "repo.releaseBy": "بواسطة {author}",
+  "repo.releaseAssets": "الأصول",
+  "repo.releaseNoAssets": "لا توجد أصول.",
+  "repo.releaseNoNotes": "لا توجد ملاحظات إصدار.",
+  "repo.releaseOpen": "فتح على GitHub",
+  "repo.releaseDownload": "تنزيل",
+  "repo.releaseDraft": "مسودة",
+  "repo.releasePrerelease": "إصدار تجريبي"
 }

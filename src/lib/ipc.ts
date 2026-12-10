@@ -27,6 +27,7 @@ import type {
   PullRequestDetails,
   PullRequestDraft,
   ReflogEntry,
+  ReleaseDetails,
   ReleaseLink,
   RemoteBranch,
   GitHubRemote,
@@ -165,6 +166,8 @@ export const api = {
   ) => call<void>("merge_pull_request", { repo, number, strategy, deleteBranch }),
   createRelease: (repo: string, spec: NewRelease) =>
     call<ReleaseLink>("create_release", { repo, spec }),
+  releaseByTag: (repo: string, tag: string) =>
+    call<ReleaseDetails | null>("release_by_tag", { repo, tag }),
   fetch: (repo: string) => call<RepoState>("fetch", { repo }),
   discard: (repo: string, paths: string[]) =>
     call<RepoState>("discard", { repo, paths }),

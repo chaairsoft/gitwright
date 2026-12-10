@@ -165,6 +165,23 @@ pub async fn create_release(
 }
 
 #[tauri::command]
+pub async fn release_by_tag(
+    app: AppHandle,
+    repo: String,
+    tag: String,
+) -> Result<Option<github::releases::ReleaseDetails>, ApiError> {
+    let ctx = github_context(&app, &repo).await?;
+    github::releases::by_tag(
+        &ctx.host,
+        ctx.token.as_deref().unwrap_or_default(),
+        &ctx.repo,
+        &tag,
+    )
+    .await
+    .map_err(e)
+}
+
+#[tauri::command]
 pub async fn pull_request_details(
     app: AppHandle,
     repo: String,
