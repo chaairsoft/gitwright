@@ -70,6 +70,9 @@ mod basic {
         assert!(ctx.contains("Ahead: 0"));
         assert!(ctx.contains("Behind: 0"));
         assert!(ctx.contains("Merge in progress: no"));
+        assert!(ctx.contains("Comparison: last fetched upstream"));
+        assert!(ctx.contains("Pre-push hook: none"));
+        assert!(ctx.contains("core.hooksPath: default"));
         assert!(ctx.contains("Repository statistics"));
         assert!(ctx.contains("Commits: 1"));
         assert!(ctx.contains("Local branches (1): main"));

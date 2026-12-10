@@ -1012,10 +1012,29 @@ pub async fn model_context(root: &str, staged_only: bool) -> GResult<String> {
         .count();
     let staged = files.iter().filter(|file| file.staged).count();
     let untracked = files.iter().filter(|file| file.untracked).count();
+    let custom_hooks = run_ok(root, &["config", "--get", "core.hooksPath"])
+        .await
+        .unwrap_or_default()
+        .trim()
+        .to_string();
+    let pre_push_path = run_ok(root, &["rev-parse", "--git-path", "hooks/pre-push"])
+        .await
+        .unwrap_or_default()
+        .trim()
+        .to_string();
+    let pre_push_hook = !pre_push_path.is_empty() && {
+        let path = Path::new(&pre_push_path);
+        let path = if path.is_absolute() {
+            path.to_path_buf()
+        } else {
+            Path::new(root).join(path)
+        };
+        path.is_file()
+    };
 
     let mut ctx = String::new();
     ctx.push_str(&format!(
-        "Repository: {}\nBranch: {}\nDefault branch: {}\nDefault remote: {}\nRemotes: {}\nUpstream: {}\nAhead: {}\nBehind: {}\nDetached HEAD: {}\nMerge in progress: {}\n\nRepository statistics:\nCommits: {}\nLocal branches ({}): {}\nRemote branches: {}\nTags ({}): {}\nStashes: {}\nWorking tree: {} changed, {} staged, {} untracked\n\nChanged files:\n",
+        "Repository: {}\nBranch: {}\nDefault branch: {}\nDefault remote: {}\nRemotes: {}\nUpstream: {}\nAhead: {}\nBehind: {}\nDetached HEAD: {}\nMerge in progress: {}\nComparison: last fetched upstream\nPre-push hook: {}\ncore.hooksPath: {}\n\nRepository statistics:\nCommits: {}\nLocal branches ({}): {}\nRemote branches: {}\nTags ({}): {}\nStashes: {}\nWorking tree: {} changed, {} staged, {} untracked\n\nChanged files:\n",
         summary.name,
         summary.branch,
         summary.default_branch,
@@ -1026,6 +1045,8 @@ pub async fn model_context(root: &str, staged_only: bool) -> GResult<String> {
         summary.behind,
         if summary.detached { "yes" } else { "no" },
         if summary.merging { "yes" } else { "no" },
+        if pre_push_hook { "configured" } else { "none" },
+        if custom_hooks.is_empty() { "default" } else { "custom" },
         commit_count,
         local_names.len(),
         compact_names(&local_names, 20),
