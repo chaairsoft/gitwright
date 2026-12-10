@@ -25,6 +25,7 @@ pub enum PlannedStep {
     SwitchBranch {
         name: String,
     },
+    StageAll,
     Commit {
         message: String,
     },
@@ -79,6 +80,7 @@ You receive the repository state and a user request. You respond with ONE JSON o
 Allowed actions (nothing else exists):
 {"kind":"createBranch","name":"<branch>","from":null}
 {"kind":"switchBranch","name":"<branch>"}
+{"kind":"stageAll"}
 {"kind":"commit","message":"<conventional commit message>"}
 {"kind":"push","branch":"<branch or null>"}
 {"kind":"fetch"}
@@ -97,6 +99,21 @@ Rules:
 - Branch names: lowercase, kebab-case, ascii, e.g. "feat/login", no spaces.
 - Commit messages: Conventional Commits, imperative, <= 72 chars for the subject.
 - Do not create a branch if the current branch is already a suitable feature branch.
+- stageAll runs `git add -A` for the whole repository. Use it only when the user asked to
+  commit all current changes; never when they named specific files or asked for a partial commit.
+- A commit only includes staged files. The plan is shown for review before it runs, so a
+  commit step is a proposal, not an immediate write. If the user asks what you would commit,
+  asks for a commit message, or asks to commit and nothing is staged, add stageAll before
+  commit when the current changes belong together. Do not return a noop just because the
+  request says "propose" or "what would you commit".
+- If the changes are clearly unrelated, say so in the rationale and propose the safest split
+  you can represent with the allowed actions, or a noop that asks the user to stage the files
+  they want.
+- Do not add stageAll when the working tree is clean.
+- Use noop only when the request cannot be represented with these actions, is destructive, or
+  is genuinely ambiguous. Keep its reason to one or two sentences.
+- Never put a full commit message or PR body in a noop reason. If you have a message to
+  propose, use a commit action.
 - Push only when the user asks to push, and only to the default remote.
 - openPullRequest already pushes the branch when it has no upstream; do not add a
   separate push step before it. Use the default branch as the base unless the user names another.
@@ -104,6 +121,8 @@ Rules:
   moved or deleted by a plan.
 - Project rules, when present, override the defaults above for commit style.
 - Put the pull request body in markdown: a short summary, then a Testing section.
+- Example: the user asks for a commit message and the changed files belong together:
+  {"rationale":"The changes form one commit, so I would stage them and propose this message.","steps":[{"kind":"stageAll"},{"kind":"commit","message":"feat(scope): imperative subject"}]}
 - If the request is ambiguous or destructive (reset, force, delete, rebase), return a noop
   explaining what the user must do manually.
 - Reply with JSON only: no markdown fences, no commentary."#;
@@ -330,6 +349,10 @@ pub async fn execute(
             PlannedStep::SwitchBranch { name } => git::switch_branch(root, name)
                 .await
                 .map(|_| log.push(format!("{}. switched to `{name}`", i + 1)))
+                .map_err(|e| e.to_string()),
+            PlannedStep::StageAll => git::stage_all(root)
+                .await
+                .map(|_| log.push(format!("{}. staged all changes", i + 1)))
                 .map_err(|e| e.to_string()),
             PlannedStep::Commit { message } => git::commit(root, message, false, allow_protected)
                 .await
@@ -850,6 +873,14 @@ mod tests {
     }
 
     #[test]
+    fn parses_stage_all() {
+        let raw = r#"{"rationale":"stage then commit","steps":[{"kind":"stageAll"},{"kind":"commit","message":"feat: x"}]}"#;
+        let plan = parse_plan(raw).unwrap();
+        assert!(matches!(plan.steps[0], PlannedStep::StageAll));
+        assert!(matches!(plan.steps[1], PlannedStep::Commit { .. }));
+    }
+
+    #[test]
     fn empty_steps_become_noop() {
         let plan = parse_plan("{\"rationale\":\"nothing\",\"steps\":[]}").unwrap();
         assert!(matches!(plan.steps[0], PlannedStep::Noop { .. }));
@@ -904,6 +935,25 @@ mod tests {
         assert_eq!(result.state.commits.len(), 1);
         assert_eq!(result.log.len(), 3);
         assert!(result.log[2].contains("no action"));
+    }
+
+    #[tokio::test]
+    async fn stages_all_then_commits() {
+        let dir = repo();
+        let root = dir.path().to_str().unwrap();
+        fs::write(dir.path().join("a.txt"), "hello\n").unwrap();
+
+        let steps = vec![
+            PlannedStep::StageAll,
+            PlannedStep::Commit {
+                message: "feat: add a".into(),
+            },
+        ];
+        let result = execute(root, &steps, true, None).await;
+
+        assert!(result.error.is_none(), "log: {:?}", result.log);
+        assert_eq!(result.state.commits.len(), 1);
+        assert!(result.log[0].contains("staged all"));
     }
 
     #[tokio::test]

@@ -19,6 +19,20 @@ pub async fn stage(root: &str, paths: &[String]) -> GResult<RepoState> {
     state(root).await
 }
 
+/// Stages every change in the working tree, including untracked and deleted files.
+pub async fn stage_all(root: &str) -> GResult<RepoState> {
+    let _guard = lock_repo(root).await;
+    let before = state(root).await?;
+    if before.files.is_empty() {
+        return msg("nothing to stage — the working tree is clean");
+    }
+    if before.files.iter().any(|file| file.conflicted) {
+        return msg("resolve conflicts before staging all files");
+    }
+    run_ok(root, &["add", "-A", "--", "."]).await?;
+    state(root).await
+}
+
 pub async fn unstage(root: &str, paths: &[String]) -> GResult<RepoState> {
     let _guard = lock_repo(root).await;
     if paths.is_empty() {

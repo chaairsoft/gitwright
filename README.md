@@ -148,7 +148,7 @@ model and GitHub, and is fully bilingual (English/Arabic with true RTL).
 
 | | |
 |---|---|
-| ✅ Closed action schema | `createBranch`, `switchBranch`, `commit`, `push`, `fetch`, `pull`, `createTag`, `openPullRequest`, `noop` — no free-form command field exists |
+| ✅ Closed action schema | `createBranch`, `switchBranch`, `stageAll`, `commit`, `push`, `fetch`, `pull`, `createTag`, `openPullRequest`, `noop` — no free-form command field exists |
 | ✅ Human approval | Nothing runs before **Run plan**; every step is shown with its details |
 | ✅ Double validation | The UI is untrusted: `execute_plan` re-checks every step in Rust |
 | ✅ Multi-turn chat | Previous turns are passed to the planner as context |
@@ -311,7 +311,7 @@ These are deliberate or known gaps — not marketing omissions.
 
 ### Testing and security limits
 
-- **99 Rust tests and 26 frontend tests, but no E2E yet.** End-to-end coverage is still missing.
+- **101 Rust tests and 26 frontend tests, but no E2E yet.** End-to-end coverage is still missing.
 - Secret redaction before sending context to the model is **heuristic** (markers and
   patterns). Very short or unlabelled secrets can slip through.
 - The app inherits your Git identity: it can reach anything your credentials can. There are
@@ -551,7 +551,7 @@ reset from `Settings → Appearance`.
 ## Tests and CI
 
 ```bash
-cargo test --manifest-path src-tauri/Cargo.toml     # 99 Rust tests
+cargo test --manifest-path src-tauri/Cargo.toml     # 101 Rust tests
 npm test                                            # 26 frontend tests (Vitest)
 npm run build                                       # typecheck + production bundle
 ```

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Agent plans can stage all changes before committing. A commit plan with nothing staged is
+  blocked with a clear prompt instead of failing when it runs.
+- About keeps only app diagnostics; Git version, identity and credentials live in Git status.
+- The update dialog hides the release-page download table and renders the notes as Markdown.
+- Generated release notes put the highlights before the download table.
+
 ## 0.2.0 — 2026-12-09
 
 - Release builds strip the binary (`strip = true`), so Linux packages are smaller.

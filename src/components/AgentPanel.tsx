@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, memo, lazy, Suspense } from "react";
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowRightLeft,
   CloudDownload,
   GitBranch,
   GitCommitHorizontal,
   GitPullRequest,
+  ListPlus,
   Loader2,
   Play,
   Send,
@@ -35,6 +37,8 @@ function stepIcon(step: PlannedStep) {
     case "createBranch":
     case "switchBranch":
       return <GitBranch className="size-3" />;
+    case "stageAll":
+      return <ListPlus className="size-3" />;
     case "commit":
       return <GitCommitHorizontal className="size-3" />;
     case "push":
@@ -63,6 +67,8 @@ function stepText(
         : t("agent.step.createBranch", { name: step.name ?? "" });
     case "switchBranch":
       return t("agent.step.switch", { name: step.name ?? "" });
+    case "stageAll":
+      return t("agent.step.stageAll");
     case "commit":
       return (
         <>
@@ -98,10 +104,16 @@ function PlanCard({ msg }: { msg: Extract<AgentMessage, { role: "plan" }> }) {
   const { t } = useI18n();
   const onProtectedBranch = useStore((s) => s.state?.summary.protectedBranch ?? false);
   const protectMain = useStore((s) => s.settings?.protectMain ?? true);
+  const files = useStore((s) => s.state?.files);
   const [allowProtected, setAllowProtected] = useState(false);
 
   const touchesProtected =
     onProtectedBranch && protectMain && msg.plan.steps.some((s) => s.kind === "commit");
+  const needsStaging =
+    msg.plan.steps.some((s) => s.kind === "commit") &&
+    !msg.plan.steps.some((s) => s.kind === "stageAll") &&
+    files !== undefined &&
+    files.every((file) => !file.staged);
   const running = msg.status === "running";
   const finished = msg.status === "done" || msg.status === "failed";
 
@@ -154,6 +166,15 @@ function PlanCard({ msg }: { msg: Extract<AgentMessage, { role: "plan" }> }) {
           </div>
         ) : null}
 
+        {needsStaging && !finished ? (
+          <div className="mt-2.5 flex items-start gap-2 rounded-md border border-warning/25 bg-warning/10 px-2 py-1.5">
+            <AlertTriangle className="mt-0.5 size-3 shrink-0 text-warning" />
+            <span className="flex-1 text-[10.5px] leading-snug text-warning">
+              {t("agent.stageRequired")}
+            </span>
+          </div>
+        ) : null}
+
         {msg.log.length > 0 ? (
           <div className="mt-2.5 space-y-1 rounded-md border border-border bg-background/50 p-2">
             {msg.log.map((line, i) => (
@@ -183,7 +204,9 @@ function PlanCard({ msg }: { msg: Extract<AgentMessage, { role: "plan" }> }) {
             size="sm"
             className="gap-1.5"
             onClick={() => runPlan(msg.id, allowProtected)}
-            disabled={running || (touchesProtected && !allowProtected)}
+            disabled={
+              running || (touchesProtected && !allowProtected) || needsStaging
+            }
           >
             {running ? (
               <Loader2 className="size-3.5 animate-spin" />

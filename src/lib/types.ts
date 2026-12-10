@@ -160,6 +160,7 @@ export interface RecentRepo {
 export type StepKind =
   | "createBranch"
   | "switchBranch"
+  | "stageAll"
   | "commit"
   | "push"
   | "fetch"

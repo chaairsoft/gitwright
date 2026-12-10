@@ -259,6 +259,8 @@
   "agent.step.createBranch": "إنشاء {name} والانتقال إليه",
   "agent.step.createBranchFrom": "إنشاء {name} من {from} والانتقال إليه",
   "agent.step.switch": "الانتقال إلى {name}",
+  "agent.step.stageAll": "تجهيز كل التغييرات",
+  "agent.stageRequired": "لا توجد ملفات مجهّزة. جهّز الملفات من Changes، أو اطلب خطة تبدأ بـstageAll.",
   "agent.step.commit": "Commit",
   "agent.step.push": "Push للفرع {branch}",
   "agent.step.pushCurrent": "Push للفرع الحالي",

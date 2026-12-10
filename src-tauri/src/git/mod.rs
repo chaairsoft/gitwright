@@ -1207,7 +1207,7 @@ pub mod write;
 pub use write::{
     abort_merge, checkout_remote_branch, commit, create_branch, delete_branch,
     delete_remote_branch, merge_branch, pull, pull_with_envs, push, push_tag, push_tag_with_token,
-    push_with_token, rename_branch, resolve_side, stage, switch_branch, unstage,
+    push_with_token, rename_branch, resolve_side, stage, stage_all, switch_branch, unstage,
 };
 
 // ---------------------------------------------------------------------------

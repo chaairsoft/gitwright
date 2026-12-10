@@ -145,7 +145,7 @@ Gitwright يسلك طريقًا ثالثًا:
 
 | | |
 |---|---|
-| ✅ مخطّط أفعال مغلق | `createBranch`, `switchBranch`, `commit`, `push`, `fetch`, `pull`, `createTag`, `openPullRequest`, `noop` — لا يوجد حقل يحمل أمرًا |
+| ✅ مخطّط أفعال مغلق | `createBranch`, `switchBranch`, `stageAll`, `commit`, `push`, `fetch`, `pull`, `createTag`, `openPullRequest`, `noop` — لا يوجد حقل يحمل أمرًا |
 | ✅ موافقة بشرية | لا شيء يُنفَّذ قبل **Run plan**، وكل خطوة معروضة بتفاصيلها |
 | ✅ تحقق مزدوج | الواجهة غير موثوقة: `execute_plan` يعيد التحقق من كل خطوة في Rust |
 | ✅ محادثة متعددة الأدوار | تُمرَّر الأدوار السابقة إلى المخطّط كسياق |
@@ -304,7 +304,7 @@ Gitwright يسلك طريقًا ثالثًا:
 
 ### الاختبار والأمان
 
-- **99 اختبار Rust و26 اختبار واجهة، لكن بلا E2E.** التغطية الشاملة ما زالت ناقصة.
+- **101 اختبار Rust و26 اختبار واجهة، لكن بلا E2E.** التغطية الشاملة ما زالت ناقصة.
 - تنقيح الأسرار قبل إرسال السياق للنموذج **استدلالي** (علامات وأنماط). المفاتيح القصيرة
   أو غير الموسومة قد تمرّ.
 - التطبيق يرث هويتك في Git: يصل إلى كل ما تصل إليه بياناتك، بلا نطاقات لكل مستودع.
@@ -518,7 +518,7 @@ React (WebView)  ──invoke──▶  أوامر Rust  ──argv/HTTP──�
 ## الاختبارات وCI
 
 ```bash
-cargo test --manifest-path src-tauri/Cargo.toml     # 99 اختبار Rust
+cargo test --manifest-path src-tauri/Cargo.toml     # 101 اختبار Rust
 npm test                                            # 26 اختبار واجهة (Vitest)
 npm run build                                       # فحص الأنواع + حزمة الإنتاج
 ```

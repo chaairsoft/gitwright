@@ -259,6 +259,8 @@
   "agent.step.createBranch": "Create and switch to {name}",
   "agent.step.createBranchFrom": "Create and switch to {name} from {from}",
   "agent.step.switch": "Switch to {name}",
+  "agent.step.stageAll": "Stage all changes",
+  "agent.stageRequired": "Nothing is staged. Stage files in Changes, or ask for a plan that starts with stageAll.",
   "agent.step.commit": "Commit",
   "agent.step.push": "Push {branch}",
   "agent.step.pushCurrent": "Push the current branch",
