@@ -11,6 +11,11 @@
 - [ ] `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings` (manual CI job)
 - [ ] Manually checked the affected workflow in the app
 
+## Changelog
+
+- [ ] Added or updated a user-facing entry under `## Unreleased`, or this change does not need one.
+- [ ] The entry follows `CONTRIBUTING.md`: benefit first, grouped by area, no internal jargon.
+
 ## Safety
 
 - [ ] No shell call was added; free text uses `--flag=value`.

@@ -133,7 +133,7 @@ power; chat assistants answer with instructions you still have to type and verif
 Gitwright takes a third path:
 
 1. You type *"commit the UI changes and open a PR against main"*.
-2. The model returns a **plan** made of typed steps (`commit`, `push`, `openPullRequest`…),
+2. The model returns a **plan** made of clear steps (commit, push, open a pull request…),
    never free-form commands.
 3. You review, edit or reject each step.
 4. Rust re-validates the plan and runs real `git` or a validated GitHub request.
@@ -149,37 +149,37 @@ model and GitHub, and is fully bilingual (English/Arabic with true RTL).
 
 | | |
 |---|---|
-| ✅ Closed action schema | `createBranch`, `switchBranch`, `stageAll`, `commit`, `push`, `fetch`, `pull`, `createTag`, `openPullRequest`, `noop` — no free-form command field exists |
+| ✅ Fixed action set | Branch, stage, commit, push, fetch, pull, tag and pull-request actions only — no free-form command field |
 | ✅ Human approval | Nothing runs before **Run plan**; every step is shown with its details |
-| ✅ Double validation | The UI is untrusted: `execute_plan` re-checks every step in Rust |
+| ✅ Double validation | Every step is checked again in Rust before it runs |
 | ✅ Multi-turn chat | Previous turns are passed to the planner as context |
 | ✅ Explain / diagnose mode | "Why did the push fail?", "What changed here?" — read-only answers |
 | ✅ Repository rules | `.gitwright/rules.md` injects team conventions into commit/PR prompts |
 | ✅ AI text generation | Commit messages, PR descriptions, release notes from the real diff/commits |
 | ✅ Formatted answers | GitHub-flavored Markdown: headings, lists, tables, code blocks and safe links |
 | ✅ Real context | Branch, remotes, upstream, ahead/behind, diff, recent commits, repository counts, and GitHub permissions/protection/check status when enabled |
-| ✅ Live examples | Suggestion chips use the current branch, base and upstream, and submit the translated prompt |
-| ✅ Conversation history | Per repository, local `0600` file capped at 50 messages / 512 KB; disable or delete all in Settings |
+| ✅ Live examples | Suggestion buttons use the current branch, base and upstream, and send the text you see |
+| ✅ Conversation history | Per repository, private local file capped at 50 messages / 512 KB; disable or delete all in Settings |
 
 ### Daily Git
 
 | | |
 |---|---|
-| ✅ Stage / unstage | Whole files **and individual hunks** (`git apply --cached`, reversed for unstage) |
+| ✅ Stage / unstage | Whole files **and parts of a file (hunks)** |
 | ✅ Commit / amend | Protected-branch guard on `main`/`master`, with an explicit override |
 | ✅ Merge | Into the current branch, with an optional merge commit and branch cleanup |
 | ✅ Conflicts | Merge stops on conflicts; a three-pane window (incoming / result / current) resolves each one, or the whole file; abort, then commit |
 | ✅ Branches | Create, switch, rename, delete (with a confirmed force for unmerged), compare; check out remote branches |
 | ✅ Fetch / pull / push | Upstream setup, ahead/behind counts, clear errors |
 | ✅ Stash | Push (incl. untracked), list, apply, pop, drop |
-| ✅ Discard | Per file, with confirmation and path-escape protection |
+| ✅ Discard | Per file, with confirmation and protection against paths outside the repository |
 | ✅ Tags | Create, list, delete (local), push one to the remote |
 | ✅ Remotes | Add, edit URL, remove, multiple remotes |
-| ✅ Files | Browse a `.gitignore`-aware tree, create/rename/delete files and folders, edit in a CodeMirror editor (syntax highlighting, search, ⌘S) |
+| ✅ Files | Browse files while respecting `.gitignore`, create/rename/delete files and folders, and edit in the built-in editor with syntax highlighting, search and ⌘S |
 | ✅ Initialize | Create a repository in any folder, then open it |
 | ✅ Live refresh | External edits, commits and checkouts refresh the app automatically |
 | ✅ Repository folder | Open the working copy in your file manager |
-| ✅ Undo | Undo the last commit via reflog, safely |
+| ✅ Undo | Undo the last commit safely |
 
 ### Inspect
 
@@ -191,7 +191,7 @@ model and GitHub, and is fully bilingual (English/Arabic with true RTL).
 | ✅ Blame | Full blame with author/time/commit, up to 3000 lines |
 | ✅ File history | `--follow` history for any file |
 | ✅ History search | By message, author or path |
-| ✅ Reflog | Recent HEAD movements in-app |
+| ✅ Reflog | Recent branch movements in-app |
 
 ### GitHub
 
@@ -206,7 +206,7 @@ model and GitHub, and is fully bilingual (English/Arabic with true RTL).
 | ✅ Releases | Create a release with AI-drafted notes |
 | ✅ Publish | Create a public or private repository and push the branch |
 | ✅ Visibility | Public, private or internal badge in the header |
-| ✅ GitHub session | Account, token scopes, rate limits and reset time, with a live connection test |
+| ✅ GitHub session | Account, token permissions, rate limits and reset time, with a live connection test |
 | ✅ Pagination | Paginated lists up to 1000 items, with 3000 files per pull request |
 
 ### Clone and remotes
@@ -214,36 +214,36 @@ model and GitHub, and is fully bilingual (English/Arabic with true RTL).
 | | |
 |---|---|
 | ✅ Clone | Any URL git supports, destination picker, optional branch |
-| ✅ Branch discovery | `git ls-remote` before cloning, with a native picker |
+| ✅ Branch discovery | Discover branches before cloning, with a native picker |
 | ✅ Shallow clone | Optional depth |
 | ✅ Live progress | Streamed `--progress` output |
-| ✅ Cancel | Kills the child process and removes the partial directory |
+| ✅ Cancel | Stops the clone and removes the partial folder |
 
 ### Appearance
 
 | | |
 |---|---|
 | ✅ Themes | Light / dark / system |
-| ✅ Accents | 7 presets plus a custom hex, with a WCAG AA contrast check |
+| ✅ Accents | 7 presets plus a custom color, with a WCAG AA contrast check |
 | ✅ Neutrals | 4 neutral scales for backgrounds, borders and cards |
-| ✅ Fonts | Bundled OFL families for Latin, Arabic and code, plus a System option |
+| ✅ Fonts | Bundled open-source fonts for Latin, Arabic and code, plus a System option |
 | ✅ Layout | Collapsible sidebar and detail panel, draggable widths, per-repository layout memory |
-| ✅ Motion | Follows the OS reduced-motion setting; no dialog animation (WebKitGTK flicker fix) |
-| ✅ Bilingual UI | Full English and Arabic dictionaries; a missing Arabic key is a TypeScript error |
+| ✅ Motion | Follows the OS reduced-motion setting |
+| ✅ Bilingual UI | Full English and Arabic translations; missing Arabic text fails the build |
 
 ### Settings and safety
 
 | | |
 |---|---|
-| ✅ API key storage | OS keychain (Secret Service / Keychain / Credential Manager), `0600` file fallback |
-| ✅ Audit log | Append-only JSONL for every write operation, viewable in-app, 0600, rotated at 2 MB |
-| ✅ Git status | HTTPS helper, SSH agent, the signed-in GitHub account with token scopes and a live `ls-remote` test |
-| ✅ GitHub sign-in | OAuth Device Flow; the token stays in the keychain and no secret is shipped |
+| ✅ API key storage | OS keychain (Secret Service / Keychain / Credential Manager), with a private local file fallback |
+| ✅ Audit log | A read-only activity log records every write, viewable in-app, stored privately, rotated at 2 MB |
+| ✅ Git status | Shows how Git signs in, your GitHub account, token permissions and a live connection test |
+| ✅ GitHub sign-in | Sign in with GitHub; the token stays in the OS keychain and no client secret ships |
 | ✅ Git detection | A blocking install guide when Git is missing; version, identity and credentials in Git status |
 | ✅ Git identity | Name and email globally or per repository; a banner warns before a commit can fail |
 | ✅ About tab | Version, author, license, links, one-click diagnostics and the update check |
 | ✅ Recent repositories | Remove one entry or clear the list; removing the open repository (or the last entry) returns to the start screen. Repositories on disk are untouched |
-| ✅ Friendly errors | Rust classifies failures into stable codes; the UI shows a translated, actionable sentence |
+| ✅ Friendly errors | Failures become clear, translated sentences with a suggested next step |
 | ✅ Reset UI prefs | Inline-confirmed reset of theme/language/palette/fonts/layout |
 | ✅ Updater | Signed updates from GitHub Releases, verified before install |
 
@@ -256,7 +256,7 @@ These are deliberate or known gaps — not marketing omissions.
 ### Git behaviour
 
 - **Conflicts are resolved one at a time, not line by line.** The merge window shows
-  incoming/result/current for a single conflict (with the base section when git writes diff3)
+  incoming/result/current for a single conflict (with the base section when Git provides it)
   and the result is editable, but there is no full-file three-way diff or line-level accept.
 - **No general rebase, reset, revert or force-push yet.** Undo last commit is the only
   history rewrite (a safe soft reset of `HEAD`); the rest are not in the agent's action
@@ -280,9 +280,9 @@ These are deliberate or known gaps — not marketing omissions.
 - **Release assets and branch protection are read-only.** A release can be created with
   generated notes, but assets cannot be uploaded and branch protection/rulesets cannot be
   edited from the app.
-- **Rate limits, SSO and scope errors** come from the GitHub API as actionable messages; retries
-  and backoff are not automatic yet. Fine-grained tokens do not expose scopes, so that row is
-  empty for them.
+- **Rate limits, SSO and permission errors** come from the GitHub API as actionable messages;
+  retries and backoff are not automatic yet. Fine-grained tokens do not report permissions, so
+  that row is empty for them.
 - HTTPS clone, fetch, pull and push use the stored GitHub token when one exists; SSH remains
   available and no token is required for local operations.
 
@@ -298,7 +298,7 @@ These are deliberate or known gaps — not marketing omissions.
 - **No sandbox packaging** (Flatpak/Snap): they would block access to `~/.gitconfig`, the
   SSH agent and the keychain.
 - **No single-instance guard**; two windows can open the same repository.
-- **The built-in editor is not an IDE.** CodeMirror highlights JS/TS, JSON, Markdown, HTML,
+- **The built-in editor is not an IDE.** The editor highlights JS/TS, JSON, Markdown, HTML,
   CSS, Rust, Python and YAML, but there is no language server, diagnostics or multi-file tab
   set; binary and larger-than-2 MB files are read-only, and can be opened in the default app.
 
@@ -312,7 +312,7 @@ These are deliberate or known gaps — not marketing omissions.
 
 ### Testing and security limits
 
-- **106 Rust tests and 26 frontend tests, but no E2E yet.** End-to-end coverage is still missing.
+- **106 Rust tests and 30 frontend tests, but no E2E yet.** End-to-end coverage is still missing.
 - Secret redaction before sending context to the model is **heuristic** (markers and
   patterns). Very short or unlabelled secrets can slip through.
 - The app inherits your Git identity: it can reach anything your credentials can. There are
@@ -472,17 +472,17 @@ React (WebView)  ──invoke──▶  Rust commands  ──argv/HTTP──▶ 
 |---|---|
 | `src-tauri/src/git/` | Git operations in modules (`status/read` core, `write`, `files`, `stash`, `history`, `blame`, `details`, `clone`) |
 | `src-tauri/src/agent.rs` | Step schema, planner, executor, commit/PR/release prompts |
-| `src-tauri/src/agent_history.rs` | Per-repository conversation files (`0600`, 50 messages / 512 KB) |
+| `src-tauri/src/agent_history.rs` | Private per-repository conversation files (only you can read them, 50 messages / 512 KB) |
 | `src-tauri/src/llm.rs` | OpenAI-compatible client and output cleanup |
 | `src-tauri/src/github/` | GitHub API client, tokens, repositories, pull requests, releases |
-| `src-tauri/src/auth.rs` | Detects how git authenticates; read-only `ls-remote` test |
-| `src-tauri/src/settings.rs` | Settings, keychain with `0600` fallback |
-| `src-tauri/src/audit.rs` | Append-only JSONL audit trail |
+| `src-tauri/src/auth.rs` | Detects how git authenticates; read-only connection test |
+| `src-tauri/src/settings.rs` | Settings, keychain with a private local-file fallback |
+| `src-tauri/src/audit.rs` | Read-only activity log |
 | `src/lib/store.ts` | UI state and every async operation |
 | `src/components/` | Sidebar, header, changes, diff, composer, history, pulls, agent |
 | `src-tauri/src/errors.rs` | Classifies failures into stable error codes for the UI |
 | `src/lib/i18n.ts` | Translation loader; typed keys from the JSON files |
-| `src/locales/{en,ar}.json` | All UI text, one file per language (a missing Arabic key is a compile error) |
+| `src/locales/{en,ar}.json` | All UI text, one file per language (missing Arabic text fails the build) |
 
 Why not libgit2? It lags behind real Git for hooks, credential helpers, LFS and merge
 strategies. Gitwright drives the system `git`, so your configuration behaves exactly as it
@@ -497,7 +497,8 @@ does in the terminal.
    `sh -c`.
 2. **Closed schema.** The model picks from a fixed set of actions; no field carries a command.
 3. **Human approval.** Nothing runs before *Run plan*.
-4. **Double validation.** `execute_plan` re-validates each step in Rust; the UI is untrusted.
+4. **Double validation.** Every step is checked again in Rust before it runs; the UI cannot
+   bypass that check.
 5. **Branch protection.** Direct commits to `main`/`master` need an explicit override.
 6. **Path rejection.** `..` and absolute paths are refused before reaching Git.
 7. **Content injection.** File names and diffs are labelled "data, not instructions", and the
@@ -545,9 +546,9 @@ an AI company.
 
 | What | Where |
 |---|---|
-| Settings, audit log, `0600` credential fallback | Linux `~/.config/com.chaairsoft.gitwright/`, macOS `~/Library/Application Support/com.chaairsoft.gitwright/`, Windows `%APPDATA%\com.chaairsoft.gitwright\` |
+| Settings, audit log, private credential fallback | Linux `~/.config/com.chaairsoft.gitwright/`, macOS `~/Library/Application Support/com.chaairsoft.gitwright/`, Windows `%APPDATA%\com.chaairsoft.gitwright\` |
 | API key | OS keychain (`com.chaairsoft.gitwright`) when available |
-| Agent conversation history | `<config dir>/agent/<hash>.json`, `0600`, one file per repository, last 50 messages / 512 KB |
+| Agent conversation history | `<config dir>/agent/<hash>.json`, private (`0600`, only you can read it), one file per repository, last 50 messages / 512 KB |
 | Verified update package | `<cache dir>/updates/Gitwright-<version>.pkg`, reused after a restart |
 | UI preferences (theme, language, fonts, layout) | `localStorage`, keys prefixed `gitwright.` |
 | Cloned repositories | Wherever you chose |
@@ -561,8 +562,8 @@ at 2 MB. The webview storage holds no secrets.
 
 The UI ships with complete English and Arabic dictionaries. Arabic switches the document to
 `dir="rtl"`, mirrors the layout and uses an Arabic font family. Dates and counts always use
-Latin digits (1, 2, 3) in both languages. A missing Arabic key fails the type check, so the
-two languages stay in sync.
+Latin digits (1, 2, 3) in both languages. Missing Arabic text fails the build, so the two
+languages stay in sync.
 
 Appearance settings apply before the first paint (no flash), are stored per device, and can be
 reset from `Settings → Appearance`.
@@ -573,7 +574,7 @@ reset from `Settings → Appearance`.
 
 ```bash
 cargo test --manifest-path src-tauri/Cargo.toml     # 106 Rust tests
-npm test                                            # 26 frontend tests (Vitest)
+npm test                                            # 30 frontend tests (Vitest)
 npm run build                                       # typecheck + production bundle
 ```
 
@@ -606,8 +607,9 @@ post a token, API key or an unredacted diff.
 6. Forks must use their own GitHub OAuth app. Never commit `src-tauri/github-client-id.txt`.
 
 Use the issue and pull request templates: they ask for the version, your OS, the tests you
-ran and the safety checks. Open a discussion or issue before large features so the design can
-be discussed first.
+ran and the safety checks. See [CONTRIBUTING.md](CONTRIBUTING.md) for the full guide, including
+the changelog style. Open a discussion or issue before large features so the design can be
+discussed first.
 
 ---
 
