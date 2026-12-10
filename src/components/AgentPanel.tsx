@@ -23,6 +23,13 @@ import { useI18n, type MessageKey } from "@/lib/i18n";
 import type { PlannedStep } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import {
+  Dropdown,
+  DropdownContent,
+  DropdownItem,
+  DropdownLabel,
+  DropdownTrigger,
+} from "@/components/ui/dropdown";
 import { Textarea } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 
@@ -236,29 +243,48 @@ function AgentPanelBase() {
   const branch = state?.summary.branch || "main";
   const baseBranch = state?.summary.defaultBranch || "main";
   const upstream = state?.summary.upstream;
+  const remotes = state?.summary.remotes ?? [];
   const changed = state?.files.length ?? 0;
+  const staged = state?.files.filter((file) => file.staged).length ?? 0;
   const stats = t("agent.suggest.explain.stats");
-  const suggestions =
-    mode === "plan"
-      ? [
-          changed > 0
-            ? t("agent.suggest.plan.commitChanges", { count: changed })
-            : t("agent.suggest.plan.branch"),
-          t("agent.suggest.plan.message"),
-          t("agent.suggest.plan.fixBranch"),
-        ]
-      : [
-          branch !== baseBranch
-            ? t("agent.suggest.explain.compare", { branch, base: baseBranch })
-            : changed > 0
-              ? t("agent.suggest.explain.workingTree", { count: changed })
-              : stats,
-          upstream
-            ? t("agent.suggest.explain.push", { upstream })
-            : t("agent.suggest.explain.noUpstream"),
-          stats,
-          t("agent.suggest.explain.release", { branch }),
-        ].filter((value, index, list) => list.indexOf(value) === index);
+  const planSuggestions = [
+    changed > 0
+      ? t("agent.suggest.plan.commitChanges", { count: changed })
+      : t("agent.suggest.plan.branch"),
+    t("agent.suggest.plan.message"),
+    t("agent.suggest.plan.branch"),
+    remotes.length > 0
+      ? upstream
+        ? t("agent.suggest.plan.push", { remote: upstream })
+        : t("agent.suggest.plan.pushUpstream")
+      : null,
+    changed > 0 ? t("agent.suggest.plan.fixBranchAll") : null,
+    staged > 0 ? t("agent.suggest.plan.fixBranch") : null,
+    remotes.length > 0 ? t("agent.suggest.plan.fetch") : null,
+    remotes.length > 0 ? t("agent.suggest.plan.pull") : null,
+    remotes.length > 0 ? t("agent.suggest.plan.pr", { base: baseBranch }) : null,
+  ].filter((value): value is string => Boolean(value));
+  const explainSuggestions = [
+    branch !== baseBranch
+      ? t("agent.suggest.explain.compare", { branch, base: baseBranch })
+      : changed > 0
+        ? t("agent.suggest.explain.workingTree", { count: changed })
+        : stats,
+    upstream
+      ? t("agent.suggest.explain.push", { upstream })
+      : t("agent.suggest.explain.noUpstream"),
+    stats,
+    t("agent.suggest.explain.release", { branch }),
+  ];
+  const suggestions = Array.from(
+    new Set(mode === "plan" ? planSuggestions : explainSuggestions),
+  );
+  const visibleSuggestions = suggestions.slice(0, 4);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const choose = (value: string) => {
+    setIntent(value);
+    requestAnimationFrame(() => inputRef.current?.focus());
+  };
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -293,7 +319,7 @@ function AgentPanelBase() {
                 <button
                   key={s}
                   className="rounded-md border border-border bg-card/50 px-2.5 py-1.5 text-start text-[11px] text-muted-foreground transition-colors hover:border-primary/30 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
-                  onClick={() => setIntent(s)}
+                  onClick={() => choose(s)}
                   disabled={!state}
                 >
                   {s}
@@ -371,8 +397,43 @@ function AgentPanelBase() {
             {mode === "plan" ? t("agent.hint.plan") : t("agent.hint.explain")}
           </span>
         </div>
+        {agent.length > 0 ? (
+          <div className="mb-1.5 flex items-center gap-1 overflow-x-auto pb-0.5">
+            {visibleSuggestions.map((s) => (
+              <button
+                key={s}
+                className="shrink-0 whitespace-nowrap rounded-full border border-border bg-card/50 px-2 py-1 text-[10px] text-muted-foreground transition-colors hover:border-primary/30 hover:text-foreground"
+                onClick={() => choose(s)}
+              >
+                {s}
+              </button>
+            ))}
+            {suggestions.length > visibleSuggestions.length ? (
+              <Dropdown>
+                <DropdownTrigger asChild>
+                  <button className="shrink-0 whitespace-nowrap rounded-full border border-border bg-card/50 px-2 py-1 text-[10px] text-muted-foreground transition-colors hover:border-primary/30 hover:text-foreground">
+                    {t("agent.suggest.more")}
+                  </button>
+                </DropdownTrigger>
+                <DropdownContent side="top" align="start" className="max-h-72 w-80 overflow-y-auto">
+                  <DropdownLabel>{t("agent.suggest.title")}</DropdownLabel>
+                  {suggestions.map((s) => (
+                    <DropdownItem
+                      key={s}
+                      className="whitespace-normal leading-relaxed"
+                      onSelect={() => choose(s)}
+                    >
+                      {s}
+                    </DropdownItem>
+                  ))}
+                </DropdownContent>
+              </Dropdown>
+            ) : null}
+          </div>
+        ) : null}
         <div className="flex items-center gap-1.5">
           <Textarea
+            ref={inputRef}
             dir="auto"
             value={intent}
             onChange={(e) => setIntent(e.target.value)}
