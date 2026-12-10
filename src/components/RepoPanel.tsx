@@ -7,6 +7,7 @@ import {
   History,
   Loader2,
   Plus,
+  Rocket,
   RotateCcw,
   Tag,
   Trash2,
@@ -22,6 +23,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ReleaseDetailsDialog } from "@/components/ReleaseDetailsDialog";
+import { ReleaseDialog } from "@/components/ReleaseDialog";
 import { Tip } from "@/components/ui/tooltip";
 import {
   Dialog,
@@ -69,6 +71,7 @@ function RepoPanelBase() {
   const [tagTarget, setTagTarget] = useState("");
   const [deleteTag, setDeleteTag] = useState<TagInfo | null>(null);
   const [releaseTag, setReleaseTag] = useState<string | null>(null);
+  const [releaseOpen, setReleaseOpen] = useState(false);
 
   const [remoteName, setRemoteName] = useState("");
   const [remoteUrl, setRemoteUrl] = useState("");
@@ -209,6 +212,19 @@ function RepoPanelBase() {
               >
                 <Plus className="size-3" />
                 {t("common.add")}
+              </Button>
+            </div>
+
+            <div className="flex justify-end">
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-7 gap-1.5"
+                onClick={() => setReleaseOpen(true)}
+                disabled={!!busy}
+              >
+                <Rocket className="size-3" />
+                {t("release.title")}
               </Button>
             </div>
 
@@ -678,6 +694,12 @@ function RepoPanelBase() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ReleaseDialog
+        open={releaseOpen}
+        initialTag={tagName.trim()}
+        onOpenChange={setReleaseOpen}
+      />
 
       <ReleaseDetailsDialog
         open={releaseTag !== null}

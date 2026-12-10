@@ -900,5 +900,10 @@
   "repo.releaseCancel": "Cancel",
   "repo.releaseShow": "Show in folder",
   "repo.releaseDownloaded": "Downloaded {name}.",
-  "repo.releaseDownloadCancelled": "Download cancelled."
+  "repo.releaseDownloadCancelled": "Download cancelled.",
+  "agent.step.pushTag": "Push tag {name}",
+  "agent.suggest.plan.tagAndPush": "Create a version tag for the latest commit and push it",
+  "agent.suggest.explain.nextVersion": "Suggest the next version from the tags and recent commits",
+  "agent.suggest.explain.releaseChecklist": "What is the checklist to publish a new release?",
+  "agent.suggest.explain.sinceLastTag": "What changed since the last tag?"
 }

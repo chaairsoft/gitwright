@@ -40,6 +40,9 @@ pub enum PlannedStep {
         #[serde(default)]
         message: Option<String>,
     },
+    PushTag {
+        name: String,
+    },
     OpenPullRequest {
         title: String,
         #[serde(default)]
@@ -86,6 +89,7 @@ Allowed actions (nothing else exists):
 {"kind":"fetch"}
 {"kind":"pull"}
 {"kind":"createTag","name":"v1.2.0","message":"<annotation or null>"}
+{"kind":"pushTag","name":"v1.2.0"}
 {"kind":"openPullRequest","title":"<pr title>","body":"<markdown body>","base":"<base branch>","draft":false}
 {"kind":"noop","reason":"<why nothing can be done>"}
 
@@ -115,14 +119,17 @@ Rules:
 - Never put a full commit message or PR body in a noop reason. If you have a message to
   propose, use a commit action.
 - Use only the listed actions. If the request needs merge, stash, discard, amend, reset,
-  rebase, revert, force-push, branch/tag deletion or tag pushing, return a noop that names the
-  matching panel; never approximate it with a different action.
+  rebase, revert, force-push or branch/tag deletion, return a noop that names the matching
+  panel; never approximate it with a different action.
 - Keep the plan to at most 12 steps.
 - Push only when the user asks to push, and only to the default remote.
 - openPullRequest already pushes the branch when it has no upstream; do not add a
   separate push step before it. Use the default branch as the base unless the user names another.
 - Do not create tags unless the user asks for a version/release marker; tags are never
   moved or deleted by a plan.
+- pushTag pushes an existing local tag to the default remote. When the user asks to create
+  and push a tag, plan createTag then pushTag. A tag push does not create or publish a GitHub
+  release.
 - GitHub context may be appended. Use it: if the branch is protected or requires a
   pull request, prefer createBranch + commit + openPullRequest over a direct commit. If the
   token lacks push or workflow scope, return a noop naming the fix. Never assume a permission
@@ -503,6 +510,21 @@ pub async fn execute(
                 git::create_tag(root, name, message.clone(), None)
                     .await
                     .map(|_| log.push(format!("{}. created tag `{name}`", i + 1)))
+                    .map_err(|e| e.to_string())
+            }
+            PlannedStep::PushTag { name } => {
+                let remote = summary.default_remote.clone();
+                let result = match app {
+                    Some(app) => github::credentials::push_tag(app, root, &remote, name)
+                        .await
+                        .map(|_| ()),
+                    None => git::push_tag(root, &remote, name)
+                        .await
+                        .map(|_| ())
+                        .map_err(|e| e.to_string()),
+                };
+                result
+                    .map(|_| log.push(format!("{}. pushed tag `{name}` to `{remote}`", i + 1)))
                     .map_err(|e| e.to_string())
             }
             PlannedStep::Push { branch } => {
@@ -927,6 +949,14 @@ mod tests {
         let raw = "```json\n{\"rationale\":\"r\",\"steps\":[{\"kind\":\"switchBranch\",\"name\":\"dev\"}]}\n```";
         let plan = parse_plan(raw).unwrap();
         assert_eq!(plan.steps.len(), 1);
+    }
+
+    #[test]
+    fn parses_push_tag() {
+        let raw = r#"{"rationale":"tag then push","steps":[{"kind":"createTag","name":"v1.0.0","message":null},{"kind":"pushTag","name":"v1.0.0"}]}"#;
+        let plan = parse_plan(raw).unwrap();
+        assert!(matches!(plan.steps[0], PlannedStep::CreateTag { .. }));
+        assert!(matches!(plan.steps[1], PlannedStep::PushTag { .. }));
     }
 
     #[test]

@@ -55,6 +55,7 @@ function stepIcon(step: PlannedStep) {
     case "pull":
       return <ArrowDown className="size-3" />;
     case "createTag":
+    case "pushTag":
       return <Tag className="size-3" />;
     case "openPullRequest":
       return <GitPullRequest className="size-3" />;
@@ -95,6 +96,8 @@ function stepText(
       return t("agent.step.pull");
     case "createTag":
       return t("agent.step.tag", { name: step.name ?? "" });
+    case "pushTag":
+      return t("agent.step.pushTag", { name: step.name ?? "" });
     case "openPullRequest":
       return step.draft
         ? t("agent.step.prDraft", { title: step.title ?? "" })
@@ -253,6 +256,9 @@ function AgentPanelBase() {
       : t("agent.suggest.plan.branch"),
     t("agent.suggest.plan.message"),
     t("agent.suggest.plan.branch"),
+    state?.summary.hasCommits && remotes.length > 0
+      ? t("agent.suggest.plan.tagAndPush")
+      : null,
     remotes.length > 0
       ? upstream
         ? t("agent.suggest.plan.push", { remote: upstream })
@@ -270,11 +276,14 @@ function AgentPanelBase() {
       : changed > 0
         ? t("agent.suggest.explain.workingTree", { count: changed })
         : stats,
+    t("agent.suggest.explain.nextVersion"),
+    t("agent.suggest.explain.sinceLastTag"),
+    t("agent.suggest.explain.release", { branch }),
+    t("agent.suggest.explain.releaseChecklist"),
     upstream
       ? t("agent.suggest.explain.push", { upstream })
       : t("agent.suggest.explain.noUpstream"),
     stats,
-    t("agent.suggest.explain.release", { branch }),
   ];
   const suggestions = Array.from(
     new Set(mode === "plan" ? planSuggestions : explainSuggestions),

@@ -8,7 +8,6 @@ import {
   KeyRound,
   Loader2,
   RefreshCw,
-  Rocket,
 } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useStore } from "@/lib/store";
@@ -31,7 +30,6 @@ import {
 import { CreatePullRequestDialog } from "@/components/CreatePullRequestDialog";
 import { PullRequestDetailsDialog } from "@/components/PullRequestDetailsDialog";
 import { PublishDialog } from "@/components/PublishDialog";
-import { ReleaseDialog } from "@/components/ReleaseDialog";
 
 const FILTERS: { key: PullsFilter; label: MessageKey }[] = [
   { key: "open", label: "pulls.filter.open" },
@@ -363,7 +361,6 @@ function PullsPanelBase({ onOpenSettings }: { onOpenSettings: () => void }) {
 
   const { t } = useI18n();
   const [createOpen, setCreateOpen] = useState(false);
-  const [releaseOpen, setReleaseOpen] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
   const [mergeTarget, setMergeTarget] = useState<PullRequest | null>(null);
   const [detailsTarget, setDetailsTarget] = useState<PullRequest | null>(null);
@@ -424,16 +421,6 @@ function PullsPanelBase({ onOpenSettings }: { onOpenSettings: () => void }) {
               <RefreshCw className="size-3.5" />
             </Button>
           </Tip>
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-1.5"
-            onClick={() => setReleaseOpen(true)}
-            disabled={!!busy || blocked}
-          >
-            <Rocket className="size-3.5" />
-            {t("pulls.release")}
-          </Button>
           <Button
             size="sm"
             className="gap-1.5"
@@ -545,7 +532,6 @@ function PullsPanelBase({ onOpenSettings }: { onOpenSettings: () => void }) {
           if (!open) void loadPullRequests(filter);
         }}
       />
-      <ReleaseDialog open={releaseOpen} onOpenChange={setReleaseOpen} />
       <MergeDialog
         pr={mergeTarget}
         onClose={() => setMergeTarget(null)}

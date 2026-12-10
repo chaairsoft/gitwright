@@ -167,6 +167,7 @@ export type StepKind =
   | "fetch"
   | "pull"
   | "createTag"
+  | "pushTag"
   | "openPullRequest"
   | "noop";
 

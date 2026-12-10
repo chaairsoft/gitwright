@@ -149,7 +149,7 @@ model and GitHub, and is fully bilingual (English/Arabic with true RTL).
 
 | | |
 |---|---|
-| ✅ Fixed action set | Branch, stage, commit, push, fetch, pull, tag and pull-request actions only — no free-form command field |
+| ✅ Fixed action set | Branch, stage, commit, push, fetch, pull, tag, push tag and pull-request actions only — no free-form command field |
 | ✅ Human approval | Nothing runs before **Run plan**; every step is shown with its details |
 | ✅ Double validation | Every step is checked again in Rust before it runs |
 | ✅ Multi-turn chat | Previous turns are passed to the planner as context |
@@ -173,7 +173,7 @@ model and GitHub, and is fully bilingual (English/Arabic with true RTL).
 | ✅ Fetch / pull / push | Upstream setup, ahead/behind counts, clear errors |
 | ✅ Stash | Push (incl. untracked), list, apply, pop, drop |
 | ✅ Discard | Per file, with confirmation and protection against paths outside the repository |
-| ✅ Tags | Create, list, delete (local), push one to the remote, see whether it is already on the remote, open its GitHub release notes, and download its assets |
+| ✅ Tags | Create, list, delete (local), push one to the remote, see whether it is already on the remote, open its GitHub release notes, download its assets, and create a release |
 | ✅ Remotes | Add, edit URL, remove, multiple remotes |
 | ✅ Files | Browse files while respecting `.gitignore`, create/rename/delete files and folders, and edit in the built-in editor with syntax highlighting, search and ⌘S |
 | ✅ Initialize | Create a repository in any folder, then open it |
@@ -312,7 +312,7 @@ These are deliberate or known gaps — not marketing omissions.
 
 ### Testing and security limits
 
-- **106 Rust tests and 30 frontend tests, but no E2E yet.** End-to-end coverage is still missing.
+- **107 Rust tests and 30 frontend tests, but no E2E yet.** End-to-end coverage is still missing.
 - Secret redaction before sending context to the model is **heuristic** (markers and
   patterns). Very short or unlabelled secrets can slip through.
 - The app inherits your Git identity: it can reach anything your credentials can. There are
@@ -573,7 +573,7 @@ reset from `Settings → Appearance`.
 ## Tests and CI
 
 ```bash
-cargo test --manifest-path src-tauri/Cargo.toml     # 106 Rust tests
+cargo test --manifest-path src-tauri/Cargo.toml     # 107 Rust tests
 npm test                                            # 30 frontend tests (Vitest)
 npm run build                                       # typecheck + production bundle
 ```

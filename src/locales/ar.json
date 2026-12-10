@@ -900,5 +900,10 @@
   "repo.releaseCancel": "إلغاء",
   "repo.releaseShow": "إظهار في المجلد",
   "repo.releaseDownloaded": "تم تنزيل {name}.",
-  "repo.releaseDownloadCancelled": "أُلغي التنزيل."
+  "repo.releaseDownloadCancelled": "أُلغي التنزيل.",
+  "agent.step.pushTag": "دفع tag {name}",
+  "agent.suggest.plan.tagAndPush": "أنشئ tag إصدار لآخر commit وادفعه",
+  "agent.suggest.explain.nextVersion": "اقترح الإصدار التالي من الوسوم وآخر commits",
+  "agent.suggest.explain.releaseChecklist": "ما قائمة الخطوات لنشر إصدار جديد؟",
+  "agent.suggest.explain.sinceLastTag": "ما الذي تغيّر منذ آخر tag؟"
 }

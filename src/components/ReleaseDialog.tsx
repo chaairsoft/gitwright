@@ -18,9 +18,11 @@ import {
 export function ReleaseDialog({
   open,
   onOpenChange,
+  initialTag,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  initialTag?: string;
 }) {
   const state = useStore((s) => s.state);
   const busy = useStore((s) => s.busy);
@@ -39,14 +41,15 @@ export function ReleaseDialog({
 
   useEffect(() => {
     if (!open) return;
-    setTag("");
-    setTitle("");
+    const initial = initialTag?.trim() ?? "";
+    setTag(initial);
+    setTitle(initial);
     setNotes("");
     setDraft(false);
     setPrerelease(false);
     setTarget(state?.summary.branch ?? "main");
     setError(null);
-  }, [open, state?.summary.branch]);
+  }, [open, state?.summary.branch, initialTag]);
 
   const canSubmit = tag.trim().length > 0 && !busy;
 

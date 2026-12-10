@@ -9,12 +9,20 @@ cached or raw refusal. See CONTRIBUTING.md.
 
 ## Unreleased
 
+### Agent
+
+- The Agent can push an existing tag to the default remote, and create and push a tag in one
+  plan.
+- Suggestions now include release prompts: create and push a version tag, suggest the next
+  version, see what changed since the last tag, and ask for a release checklist.
+
 ### Git
 
 - Tags now show whether they are already on the remote, so push only appears when it is
   needed, and delete stays visible.
 - Each tag now has a release details button that opens its GitHub release notes and asset list.
 - Release assets download directly in the app with progress, cancel and Show in folder.
+- The New release button now lives in Repo → Tags, next to the tag field.
 
 ## 0.2.1 — 2026-12-10
 
