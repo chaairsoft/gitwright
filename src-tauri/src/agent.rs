@@ -114,6 +114,10 @@ Rules:
   is genuinely ambiguous. Keep its reason to one or two sentences.
 - Never put a full commit message or PR body in a noop reason. If you have a message to
   propose, use a commit action.
+- Use only the listed actions. If the request needs merge, stash, discard, amend, reset,
+  rebase, revert, force-push, branch/tag deletion or tag pushing, return a noop that names the
+  matching panel; never approximate it with a different action.
+- Keep the plan to at most 12 steps.
 - Push only when the user asks to push, and only to the default remote.
 - openPullRequest already pushes the branch when it has no upstream; do not add a
   separate push step before it. Use the default branch as the base unless the user names another.
@@ -309,6 +313,21 @@ async fn pull_remote(app: Option<&tauri::AppHandle>, root: &str) -> Result<(), S
     }
 }
 
+/// Resolve the GitHub remote and token before a plan pushes or opens a PR.
+async fn require_github_context(
+    app: Option<&tauri::AppHandle>,
+    root: &str,
+) -> Result<github::GitHubContext, String> {
+    let Some(app) = app else {
+        return Err("A GitHub remote and token are required to open a pull request.".into());
+    };
+    match github::context(app, root).await {
+        Ok(Some(context)) if context.token.is_some() => Ok(context),
+        Ok(_) => Err("A GitHub remote and token are required to open a pull request.".into()),
+        Err(error) => Err(error.to_string()),
+    }
+}
+
 /// Executes an approved plan. Every step is re-validated here: the frontend is
 /// never trusted with an unvalidated action.
 pub async fn execute(
@@ -331,7 +350,19 @@ pub async fn execute(
         }
     };
 
-    for (i, step) in steps.iter().enumerate().take(MAX_STEPS) {
+    if steps.len() > MAX_STEPS {
+        let message = format!("plan has too many steps (maximum {MAX_STEPS})");
+        return PlanResult {
+            log: vec![format!(
+                "plan has {} steps; the maximum is {MAX_STEPS}",
+                steps.len()
+            )],
+            state: git::state(root).await.unwrap_or_else(|_| empty_state()),
+            error: Some(message),
+        };
+    }
+
+    for (i, step) in steps.iter().enumerate() {
         let result: Result<(), String> = match step {
             PlannedStep::CreateBranch { name, from } => {
                 if let Some(from) = from.as_deref().filter(|f| !f.is_empty()) {
@@ -389,6 +420,15 @@ pub async fn execute(
                     }
                 });
 
+                let gh = match require_github_context(app, root).await {
+                    Ok(context) => context,
+                    Err(message) => {
+                        log.push(format!("{}. failed: {message}", i + 1));
+                        error = Some(message);
+                        break;
+                    }
+                };
+
                 if upstream.is_none() {
                     if let Err(e) = push_branch(app, root, &remote_name, &branch).await {
                         log.push(format!("{}. push before PR failed: {e}", i + 1));
@@ -405,22 +445,14 @@ pub async fn execute(
                     head: branch.clone(),
                     draft: *draft,
                 };
-                let created = match app {
-                    Some(app) => match github::context(app, root).await {
-                        Ok(Some(ctx)) if ctx.token.is_some() => {
-                            github::pull_requests::create_pull_request(
-                                &ctx.host,
-                                ctx.token.as_deref().unwrap_or_default(),
-                                &ctx.repo,
-                                spec,
-                            )
-                            .await
-                            .map_err(|error| error.to_string())
-                        }
-                        _ => Err("A GitHub token is required to open a pull request.".to_string()),
-                    },
-                    None => Err("A GitHub token is required to open a pull request.".to_string()),
-                };
+                let created = github::pull_requests::create_pull_request(
+                    &gh.host,
+                    gh.token.as_deref().unwrap_or_default(),
+                    &gh.repo,
+                    spec,
+                )
+                .await
+                .map_err(|error| error.to_string());
                 match created {
                     Ok(pr) => {
                         let label = pr
@@ -954,6 +986,53 @@ mod tests {
         assert!(result.error.is_none(), "log: {:?}", result.log);
         assert_eq!(result.state.commits.len(), 1);
         assert!(result.log[0].contains("staged all"));
+    }
+
+    #[tokio::test]
+    async fn switches_branches_and_creates_a_local_tag() {
+        let dir = repo();
+        let root = dir.path().to_str().unwrap();
+        fs::write(dir.path().join("a.txt"), "hello\n").unwrap();
+
+        let steps = vec![
+            PlannedStep::StageAll,
+            PlannedStep::Commit {
+                message: "feat: add a".into(),
+            },
+            PlannedStep::CreateBranch {
+                name: "feat/tag-test".into(),
+                from: Some("main".into()),
+            },
+            PlannedStep::CreateTag {
+                name: "v0.1.0-test".into(),
+                message: Some("test tag".into()),
+            },
+            PlannedStep::SwitchBranch {
+                name: "main".into(),
+            },
+        ];
+        let result = execute(root, &steps, true, None).await;
+
+        assert!(result.error.is_none(), "log: {:?}", result.log);
+        assert_eq!(result.state.summary.branch, "main");
+        let tags = git::tags(root).await.unwrap();
+        assert!(tags.iter().any(|tag| tag.name == "v0.1.0-test"));
+    }
+
+    #[tokio::test]
+    async fn rejects_plans_over_the_step_limit() {
+        let dir = repo();
+        let root = dir.path().to_str().unwrap();
+        let steps: Vec<PlannedStep> = (0..=MAX_STEPS)
+            .map(|i| PlannedStep::Noop {
+                reason: format!("step {i}"),
+            })
+            .collect();
+
+        let result = execute(root, &steps, false, None).await;
+
+        assert!(result.error.is_some());
+        assert!(result.error.unwrap().contains("too many steps"));
     }
 
     #[tokio::test]

@@ -31,6 +31,7 @@ plan, then run it against real `git`.
 - [Auto-update](#auto-update)
 - [Architecture](#architecture)
 - [Security model](#security-model)
+- [What leaves your machine](#what-leaves-your-machine)
 - [Data on disk](#data-on-disk)
 - [Languages and appearance](#languages-and-appearance)
 - [Tests and CI](#tests-and-ci)
@@ -311,7 +312,7 @@ These are deliberate or known gaps — not marketing omissions.
 
 ### Testing and security limits
 
-- **101 Rust tests and 26 frontend tests, but no E2E yet.** End-to-end coverage is still missing.
+- **103 Rust tests and 26 frontend tests, but no E2E yet.** End-to-end coverage is still missing.
 - Secret redaction before sending context to the model is **heuristic** (markers and
   patterns). Very short or unlabelled secrets can slip through.
 - The app inherits your Git identity: it can reach anything your credentials can. There are
@@ -506,7 +507,8 @@ does in the terminal.
 10. **No `--no-verify`.** Repository hooks behave normally.
 11. **Credentials stay in the OS keychain.** GitHub tokens live there and reach git only
     through a private process environment; they never enter the webview or logs. Git can
-    still use your own helper or SSH agent.
+    still use your own helper or SSH agent. The GitHub token is never included in model
+    prompts; only repository context is sent to the model provider.
 12. **Free text is not a flag.** Values use `--flag=value`, PR state is an allowlist, and tags
     are validated with `check-ref-format`.
 13. **Least privilege.** The Tauri capability set allows only `core`, `dialog`, `opener`,
@@ -517,6 +519,21 @@ does in the terminal.
 
 Known weak spots (heuristic redaction, string-based error classification) are listed under
 [Limitations](#limitations).
+
+---
+
+## What leaves your machine
+
+| Destination | What is sent |
+|---|---|
+| Model provider | Your prompt, repository context (branch names, remotes, file names, diffs, recent commits) and the generated answer. The GitHub token is never included. |
+| GitHub | Only the API requests and git operations you run, authenticated with the token from the OS keychain. |
+| GitHub Releases | Update checks and signed update downloads. |
+| Anywhere else | Nothing. No telemetry, analytics or background upload. |
+
+The model API key authenticates the request to the provider; it is not part of the prompt.
+Git credentials stay in the OS keychain, and the GitHub token is never sent to the model
+provider.
 
 ---
 
@@ -551,7 +568,7 @@ reset from `Settings → Appearance`.
 ## Tests and CI
 
 ```bash
-cargo test --manifest-path src-tauri/Cargo.toml     # 101 Rust tests
+cargo test --manifest-path src-tauri/Cargo.toml     # 103 Rust tests
 npm test                                            # 26 frontend tests (Vitest)
 npm run build                                       # typecheck + production bundle
 ```

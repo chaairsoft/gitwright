@@ -417,6 +417,9 @@ function AgentPanelBase() {
             </Button>
           )}
         </div>
+        <p className="mt-1.5 px-0.5 text-[9.5px] leading-snug text-muted-foreground/60">
+          {t("agent.privacy")}
+        </p>
       </div>
     </div>
   );

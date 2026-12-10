@@ -4,6 +4,12 @@
 
 - Agent plans can stage all changes before committing. A commit plan with nothing staged is
   blocked with a clear prompt instead of failing when it runs.
+- Agent plans over 12 steps are rejected instead of being silently truncated.
+- Opening a pull request checks the GitHub remote and token before pushing anything.
+- Unsupported requests (merge, stash, amend, reset, rebase, force-push, tag pushing) return a
+  clear noop instead of an approximation.
+- The Agent, Settings and security policy now state that GitHub tokens are never included in
+  model prompts; only repository context is sent to the model provider.
 - About keeps only app diagnostics; Git version, identity and credentials live in Git status.
 - The update dialog hides the release-page download table and renders the notes as Markdown.
 - Generated release notes put the highlights before the download table.

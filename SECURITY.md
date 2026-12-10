@@ -46,6 +46,10 @@ never published.
 
 - The model API key and GitHub tokens live in the OS keychain, with a `0600` file only as a
   fallback.
+- The GitHub token is never included in model prompts. The model receives repository context
+  (file names, diffs, recent commits) but no credentials. The model API key authenticates the
+  request to the provider and is not part of the prompt content.
+- No telemetry or analytics are sent anywhere.
 - GitHub sign-in uses the OAuth Device Flow. The `client_id` is public by design; no
   `client_secret` is shipped. The requested scopes are `repo` and `read:org`, and sign-out
   deletes the local token. Tokens are never returned to the webview or written to logs.
