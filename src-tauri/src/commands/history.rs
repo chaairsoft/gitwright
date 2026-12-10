@@ -40,8 +40,22 @@ pub async fn branch_from(
 }
 
 #[tauri::command]
-pub async fn list_tags(repo: String) -> Result<Vec<TagInfo>, ApiError> {
-    git::tags(&repo).await.map_err(e)
+pub async fn list_tags(app: AppHandle, repo: String) -> Result<Vec<TagInfo>, ApiError> {
+    let mut tags = git::tags(&repo).await.map_err(e)?;
+    match crate::github::credentials::remote_tags(&app, &repo).await {
+        Ok(names) => {
+            let names: std::collections::HashSet<String> = names.into_iter().collect();
+            for tag in &mut tags {
+                tag.on_remote = Some(names.contains(&tag.name));
+            }
+        }
+        Err(_) => {
+            for tag in &mut tags {
+                tag.on_remote = None;
+            }
+        }
+    }
+    Ok(tags)
 }
 
 #[tauri::command]

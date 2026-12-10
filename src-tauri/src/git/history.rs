@@ -96,6 +96,9 @@ pub struct TagInfo {
     pub name: String,
     pub short_oid: String,
     pub subject: String,
+    /// Some(true) when the tag exists on the default remote, Some(false) when
+    /// it does not, None when the remote could not be checked.
+    pub on_remote: Option<bool>,
 }
 
 pub async fn tags(root: &str) -> GResult<Vec<TagInfo>> {
@@ -121,6 +124,7 @@ pub async fn tags(root: &str) -> GResult<Vec<TagInfo>> {
                 name,
                 short_oid,
                 subject,
+                on_remote: None,
             })
         })
         .collect())

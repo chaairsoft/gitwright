@@ -882,5 +882,7 @@
   "pulls.noRemote": "No GitHub remote",
   "pulls.noRemoteHint": "Publish this repository or add a GitHub remote first.",
   "pulls.publishAction": "Publish repository",
-  "pulls.openSettings": "Open Settings"
+  "pulls.openSettings": "Open Settings",
+  "repo.tagOnRemote": "On remote",
+  "repo.pushTagUnknown": "Push {name} (remote status unknown)"
 }

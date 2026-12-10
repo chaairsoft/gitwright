@@ -12,6 +12,41 @@ pub struct RemoteBranch {
     pub oid: String,
 }
 
+/// Lists tag names on a remote without cloning. Uses the user's git credentials.
+pub async fn remote_tags(url: &str, envs: &[(String, String)]) -> GResult<Vec<String>> {
+    validate_remote_url(url)?;
+    let out = super::run_timeout_env(
+        ".",
+        &["ls-remote", "--tags", "--refs", "--", url.trim()],
+        Duration::from_secs(20),
+        None,
+        envs,
+    )
+    .await?;
+
+    if out.code != 0 {
+        let detail = out.stderr.trim();
+        return Err(GitError::Failed(if detail.is_empty() {
+            "git ls-remote --tags failed".to_string()
+        } else {
+            detail.to_string()
+        }));
+    }
+
+    Ok(out
+        .stdout
+        .lines()
+        .filter_map(|line| {
+            let refname = line.split_once('\t')?.1.trim();
+            let name = refname.strip_prefix("refs/tags/")?;
+            if name.is_empty() || name.ends_with("^{}") {
+                return None;
+            }
+            Some(name.to_string())
+        })
+        .collect())
+}
+
 /// Lists heads on a remote without cloning. Uses the user's git credentials.
 pub async fn remote_branches(url: &str) -> GResult<Vec<RemoteBranch>> {
     validate_remote_url(url)?;

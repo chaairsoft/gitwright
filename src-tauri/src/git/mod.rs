@@ -1458,7 +1458,7 @@ pub use clone::{clone_repo, clone_repo_stream, clone_repo_stream_with_envs, Prog
 // Remote branches
 // ---------------------------------------------------------------------------
 pub mod remote_branches;
-pub use remote_branches::{remote_branches, RemoteBranch};
+pub use remote_branches::{remote_branches, remote_tags, RemoteBranch};
 
 #[cfg(test)]
 mod tests;

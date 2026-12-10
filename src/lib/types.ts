@@ -277,6 +277,8 @@ export interface TagInfo {
   name: string;
   shortOid: string;
   subject: string;
+  /** true when the tag exists on the default remote; null when unknown */
+  onRemote: boolean | null;
 }
 
 export interface RemoteInfo {

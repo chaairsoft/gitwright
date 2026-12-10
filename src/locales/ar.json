@@ -882,5 +882,7 @@
   "pulls.noRemote": "لا يوجد remote لـGitHub",
   "pulls.noRemoteHint": "انشر هذا المستودع أو أضف remote لـGitHub أولًا.",
   "pulls.publishAction": "نشر المستودع",
-  "pulls.openSettings": "فتح الإعدادات"
+  "pulls.openSettings": "فتح الإعدادات",
+  "repo.tagOnRemote": "على الريموت",
+  "repo.pushTagUnknown": "دفع {name} (حالة الريموت غير معروفة)"
 }

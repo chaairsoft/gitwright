@@ -124,6 +124,19 @@ pub async fn push_tag(
         .map_err(|error| error.to_string())
 }
 
+/// Tag names present on the repository's default remote. Uses the stored
+/// token for HTTPS remotes and the normal SSH path otherwise.
+pub async fn remote_tags(app: &AppHandle, root: &str) -> Result<Vec<String>, String> {
+    let state = git::state(root).await.map_err(|error| error.to_string())?;
+    let Some(url) = state.summary.remote_url else {
+        return Err("no remote".into());
+    };
+    let envs = auth_envs(app, [url.as_str()]);
+    git::remote_tags(&url, &envs)
+        .await
+        .map_err(|error| error.to_string())
+}
+
 pub async fn fetch(app: &AppHandle, root: &str) -> Result<RepoState, String> {
     let remotes = git::remotes(root)
         .await

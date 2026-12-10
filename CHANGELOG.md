@@ -7,6 +7,13 @@ the user must take; avoid internal terms such as noop, truncated, scope, head ch
 cached or raw refusal. See CONTRIBUTING.md.
 -->
 
+## Unreleased
+
+### Git
+
+- Tags now show whether they are already on the remote, so the push action only appears when
+  it is needed.
+
 ## 0.2.1 — 2026-12-10
 
 ### Agent
