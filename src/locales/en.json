@@ -913,13 +913,11 @@
   "release.prepare.title": "Prepare release",
   "release.prepare.desc": "Update version files for any project. Files come from Git, so each .gitignore is respected. Nothing is committed, tagged, pushed or published.",
   "release.prepare.current": "Current version",
-  "release.prepare.currentHint": "Detected from the project. Change it only if the detection is wrong.",
   "release.prepare.version": "New version",
   "release.prepare.date": "Release date",
   "release.prepare.patch": "Patch",
   "release.prepare.minor": "Minor",
   "release.prepare.major": "Major",
-  "release.prepare.includeOther": "Also update other files that mention {version}",
   "release.prepare.files": "Files",
   "release.prepare.noFiles": "No version file matched. Enter the current version, or edit the files manually.",
   "release.prepare.onlyFiles": "This only edits the selected files. Review the diff, then commit, tag and push when you are ready.",
@@ -951,5 +949,12 @@
   "release.prepare.warn.scanLimited": "The scan stopped after {count} files. Some files may be missing.",
   "release.prepare.warn.noUnreleased": "{path} has no Unreleased section, so it will not be changed.",
   "release.prepare.warn.noChanges": "No file would change. Check the version and the selected files.",
-  "release.prepare.note.differentVersion": "Different version; not selected by default"
+  "release.prepare.note.differentVersion": "Different version; not selected by default",
+  "release.prepare.currentDetected": "Detected from the project. This field is read-only.",
+  "release.prepare.currentMissing": "No version file was detected. Enter the current version to search other files.",
+  "release.prepare.findOther": "Find other files that contain {version}",
+  "release.prepare.findOtherHint": "README, docs, configs and files without a known version format. They stay unselected until you choose them.",
+  "release.prepare.otherSearching": "Searching other files…",
+  "release.prepare.otherFound": "{count} other file(s) found — select the ones to update.",
+  "release.prepare.otherNone": "No other file contains this version."
 }

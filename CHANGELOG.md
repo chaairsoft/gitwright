@@ -9,6 +9,8 @@ cached or raw refusal. See CONTRIBUTING.md.
 
 ## Unreleased
 
+## 0.2.2 — 2026-12-11
+
 ### Agent
 
 - The Agent can push an existing tag to the default remote, and create and push a tag in one
@@ -30,6 +32,9 @@ cached or raw refusal. See CONTRIBUTING.md.
   there is no hardcoded list of build folders.
 - Version files whose current version differs from the detected one are left unchecked, so a
   committed vendored package is not changed by accident.
+- The detected current version is read-only; it is only editable when no version file was
+  found. The optional other-files search now explains itself and leaves every extra match
+  unchecked.
 
 ### Git
 

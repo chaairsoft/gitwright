@@ -24,6 +24,9 @@ const MAX_OTHER_READS: usize = 800;
 #[serde(rename_all = "camelCase")]
 pub struct ReleasePreview {
     pub current_version: Option<String>,
+    /// The version found in the project, before any manual current-version
+    /// override. `None` means no version file was detected.
+    pub detected_version: Option<String>,
     pub version: String,
     pub suggested_version: Option<String>,
     pub suggestions: Option<VersionSuggestions>,
@@ -152,6 +155,7 @@ pub async fn preview(
     if target.is_empty() {
         return Ok(ReleasePreview {
             current_version: effective_current,
+            detected_version: discovered.current.clone(),
             version: String::new(),
             suggested_version: None,
             suggestions: None,
@@ -178,6 +182,7 @@ pub async fn preview(
 
     Ok(ReleasePreview {
         current_version: effective_current,
+        detected_version: discovered.current.clone(),
         version: target,
         suggested_version: suggestions.as_ref().map(|value| value.patch.clone()),
         suggestions,
@@ -1489,6 +1494,7 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(preview.current_version.as_deref(), Some("1.0.0"));
+        assert_eq!(preview.detected_version.as_deref(), Some("1.0.0"));
         assert_eq!(preview.version, "1.0.1");
         assert!(preview
             .changes
@@ -1580,6 +1586,7 @@ mod tests {
             .await
             .unwrap();
         assert!(preview.version.is_empty());
+        assert!(preview.detected_version.is_none());
         assert!(preview
             .warnings
             .iter()

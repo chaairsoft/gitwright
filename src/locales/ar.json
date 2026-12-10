@@ -913,13 +913,11 @@
   "release.prepare.title": "تجهيز إصدار",
   "release.prepare.desc": "حدّث ملفات الإصدار لأي مشروع. تُقرأ الملفات من Git مع احترام `.gitignore`. لا يتم commit أو إنشاء tag أو push أو نشر.",
   "release.prepare.current": "الإصدار الحالي",
-  "release.prepare.currentHint": "مكتشف من المشروع. غيّره فقط إذا كان الاكتشاف خاطئًا.",
   "release.prepare.version": "الإصدار الجديد",
   "release.prepare.date": "تاريخ الإصدار",
   "release.prepare.patch": "تصحيحي",
   "release.prepare.minor": "ثانوي",
   "release.prepare.major": "رئيسي",
-  "release.prepare.includeOther": "حدّث أيضًا الملفات الأخرى التي تذكر {version}",
   "release.prepare.files": "الملفات",
   "release.prepare.noFiles": "لم يُطابق أي ملف إصدار. أدخل الإصدار الحالي، أو عدّل الملفات يدويًا.",
   "release.prepare.onlyFiles": "هذا يعدّل الملفات المحددة فقط. راجع الـdiff، ثم اعمل commit وأنشئ tag وادفعه عندما تكون جاهزًا.",
@@ -951,5 +949,12 @@
   "release.prepare.warn.scanLimited": "توقف الفحص بعد {count} ملفًا. قد تكون بعض الملفات ناقصة.",
   "release.prepare.warn.noUnreleased": "لا يحتوي {path} على قسم Unreleased، لذلك لن يتغيّر.",
   "release.prepare.warn.noChanges": "لن يتغيّر أي ملف. تحقق من الإصدار والملفات المحددة.",
-  "release.prepare.note.differentVersion": "إصدار مختلف؛ غير محدد افتراضيًا"
+  "release.prepare.note.differentVersion": "إصدار مختلف؛ غير محدد افتراضيًا",
+  "release.prepare.currentDetected": "مكتشف من المشروع. هذا الحقل للقراءة فقط.",
+  "release.prepare.currentMissing": "لم يُكتشف ملف إصدار. أدخل الإصدار الحالي للبحث في الملفات الأخرى.",
+  "release.prepare.findOther": "ابحث عن ملفات أخرى تحتوي على {version}",
+  "release.prepare.findOtherHint": "README والوثائق والإعدادات والملفات التي لا تملك صيغة إصدار معروفة. تبقى غير محددة حتى تختارها.",
+  "release.prepare.otherSearching": "يبحث في الملفات الأخرى…",
+  "release.prepare.otherFound": "وُجد {count} ملف/ملفات أخرى — اختر ما تريد تحديثه.",
+  "release.prepare.otherNone": "لا يوجد ملف آخر يحتوي على هذا الإصدار."
 }

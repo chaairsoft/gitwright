@@ -288,6 +288,7 @@ export interface VersionSuggestions {
 
 export interface ReleasePreview {
   currentVersion: string | null;
+  detectedVersion: string | null;
   version: string;
   suggestedVersion: string | null;
   suggestions: VersionSuggestions | null;

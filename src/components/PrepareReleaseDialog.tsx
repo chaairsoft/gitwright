@@ -59,6 +59,7 @@ export function PrepareReleaseDialog({
   const [date, setDate] = useState(today);
   const [includeOther, setIncludeOther] = useState(false);
   const [preview, setPreview] = useState<ReleasePreview | null>(null);
+  const [detected, setDetected] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(false);
   const [applying, setApplying] = useState(false);
@@ -87,6 +88,7 @@ export function PrepareReleaseDialog({
       );
       if (request !== requestRef.current) return;
       setPreview(result);
+      setDetected(result.detectedVersion ?? null);
       if (initial) {
         setCurrent(result.currentVersion ?? "");
       }
@@ -114,6 +116,7 @@ export function PrepareReleaseDialog({
     setDate(nextDate);
     setIncludeOther(false);
     setPreview(null);
+    setDetected(null);
     setSelected(new Set());
     setError(null);
     setLoading(false);
@@ -188,6 +191,7 @@ export function PrepareReleaseDialog({
   };
 
   const changes = preview?.changes ?? [];
+  const otherCount = changes.filter((change) => change.kind === "other").length;
   const normalizedTarget = target.trim().replace(/^[vV]/, "");
   const targetMatches = Boolean(preview?.version) && preview!.version === normalizedTarget;
   const canApply =
@@ -206,13 +210,22 @@ export function PrepareReleaseDialog({
 
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-2">
-            <Field label={t("release.prepare.current")} hint={t("release.prepare.currentHint")}>
+            <Field
+              label={t("release.prepare.current")}
+              hint={
+                detected
+                  ? t("release.prepare.currentDetected")
+                  : t("release.prepare.currentMissing")
+              }
+            >
               <Input
                 value={current}
                 onChange={(event) => setCurrent(event.target.value)}
                 placeholder="1.2.3"
                 spellCheck={false}
-                className="font-mono text-[12px]"
+                readOnly={detected !== null}
+                aria-readonly={detected !== null}
+                className={`font-mono text-[12px] ${detected ? "bg-muted/40" : ""}`}
               />
             </Field>
             <Field label={t("release.prepare.version")}>
@@ -253,20 +266,34 @@ export function PrepareReleaseDialog({
             </div>
           </div>
 
-          <label className="flex items-start gap-2 rounded-md border border-border bg-card/40 px-2.5 py-2">
-            <input
-              type="checkbox"
-              className="mt-0.5 size-3.5 accent-primary"
-              checked={includeOther}
-              disabled={!preview?.currentVersion}
-              onChange={(event) => setIncludeOther(event.target.checked)}
-            />
-            <span className="text-[11px] leading-snug">
-              {t("release.prepare.includeOther", {
-                version: preview?.currentVersion ?? current,
-              })}
-            </span>
-          </label>
+          <div className="rounded-md border border-border bg-card/40 px-2.5 py-2">
+            <label className="flex items-start gap-2">
+              <input
+                type="checkbox"
+                className="mt-0.5 size-3.5 shrink-0 accent-primary"
+                checked={includeOther}
+                disabled={!preview?.currentVersion}
+                onChange={(event) => setIncludeOther(event.target.checked)}
+              />
+              <span className="flex-1 text-[11px] leading-snug">
+                {t("release.prepare.findOther", {
+                  version: preview?.currentVersion ?? current,
+                })}
+              </span>
+            </label>
+            <p className="ms-5 mt-1 text-[10px] leading-snug text-muted-foreground/70">
+              {t("release.prepare.findOtherHint")}
+            </p>
+            {includeOther ? (
+              <p className="ms-5 mt-0.5 text-[9.5px] text-muted-foreground">
+                {loading
+                  ? t("release.prepare.otherSearching")
+                  : otherCount > 0
+                    ? t("release.prepare.otherFound", { count: otherCount })
+                    : t("release.prepare.otherNone")}
+              </p>
+            ) : null}
+          </div>
 
           {error ? (
             <p className="rounded-md border border-destructive/25 bg-destructive/10 px-2 py-1.5 text-[11px] text-destructive">
