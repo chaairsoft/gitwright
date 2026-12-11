@@ -9,13 +9,6 @@ cached or raw refusal. See CONTRIBUTING.md.
 
 ## Unreleased
 
-## 0.2.4 — 2026-12-11
-
-### GitHub
-
-- The GitHub sign-in button now appears in Settings → Git status before a repository is open,
-  so you can connect first and clone afterwards.
-
 ## 0.2.3 — 2026-12-11
 
 ### Windows
