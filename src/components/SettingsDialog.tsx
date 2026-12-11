@@ -726,6 +726,20 @@ function SettingsDialogBase({
     : [];
 
   const connected = Boolean(session);
+  // The GitHub host must be reachable before any repository is open, so the
+  // user can sign in first and clone afterwards.
+  const fallbackHost: GitHubRemote = {
+    remote: "github.com",
+    url: "https://github.com",
+    host: "github.com",
+    owner: "",
+    repo: "",
+    hasToken: session?.host === "github.com",
+    tokenStorage: session?.host === "github.com" ? session.storage : "none",
+  };
+  const displayHosts = hosts.some((host) => host.host === "github.com")
+    ? hosts
+    : [fallbackHost, ...hosts];
   const fallbackReady = auth ? auth.recommended !== "none" : false;
 
   const authWarnings: string[] = auth ? [] : [];
@@ -1354,20 +1368,16 @@ function SettingsDialogBase({
 
                   <Section title={t("settings.hosts.title")} hint={t("settings.hosts.hint")}>
                     {!repoRoot ? (
-                      <p className="text-[10.5px] text-muted-foreground">
+                      <p className="mb-1.5 text-[10.5px] text-muted-foreground">
                         {t("settings.hosts.noRepo")}
                       </p>
                     ) : hostsLoading ? (
-                      <div className="flex h-10 items-center justify-center">
+                      <div className="mb-1.5 flex h-8 items-center justify-center">
                         <Loader2 className="size-3.5 animate-spin text-muted-foreground" />
                       </div>
-                    ) : hosts.length === 0 ? (
-                      <p className="text-[10.5px] text-muted-foreground">
-                        {t("settings.hosts.empty")}
-                      </p>
-                    ) : (
-                      <div className="space-y-1.5">
-                        {hosts.map((host) => (
+                    ) : null}
+                    <div className="space-y-1.5">
+                      {displayHosts.map((host) => (
                           <div
                             key={`${host.remote}:${host.url}`}
                             className="rounded-md border border-border/70 bg-background/40 px-2.5 py-1.5"
@@ -1539,9 +1549,8 @@ function SettingsDialogBase({
                               </div>
                             )}
                           </div>
-                        ))}
-                      </div>
-                    )}
+                      ))}
+                    </div>
                   </Section>
 
                   {authLoading && !auth ? (

@@ -773,7 +773,6 @@
   "settings.hosts.title": "المضيفون البعيدون",
   "settings.hosts.hint": "من remotes هذا المستودع؛ يُضاف github.com دائمًا حتى تتصل قبل النشر.",
   "settings.hosts.noRepo": "افتح مستودعًا لاكتشاف remotes.",
-  "settings.hosts.empty": "لا توجد remotes في هذا المستودع.",
   "settings.hosts.connected": "متصل ({storage})",
   "settings.hosts.addToken": "إضافة توكن",
   "settings.hosts.signOut": "تسجيل الخروج",

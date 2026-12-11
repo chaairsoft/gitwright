@@ -773,7 +773,6 @@
   "settings.hosts.title": "Remote hosts",
   "settings.hosts.hint": "From this repository's remotes; github.com is always listed so you can connect before publishing.",
   "settings.hosts.noRepo": "Open a repository to detect its remotes.",
-  "settings.hosts.empty": "This repository has no remotes.",
   "settings.hosts.connected": "Connected ({storage})",
   "settings.hosts.addToken": "Add token",
   "settings.hosts.signOut": "Sign out",
