@@ -275,27 +275,6 @@ function RepoPanelBase() {
                     <span className="min-w-0 flex-1 truncate text-[10.5px] text-muted-foreground">
                       {tag.subject}
                     </span>
-                    {tag.onRemote === true ? (
-                      <span className="shrink-0 rounded bg-success/10 px-1 text-[9px] font-medium text-success">
-                        {t("repo.tagOnRemote")}
-                      </span>
-                    ) : (
-                      <Tip
-                        label={
-                          tag.onRemote === null
-                            ? t("repo.pushTagUnknown", { name: tag.name })
-                            : t("repo.pushTag", { name: tag.name })
-                        }
-                      >
-                        <button
-                          className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
-                          onClick={() => void pushTag(tag.name)}
-                          disabled={!!busy}
-                        >
-                          <CloudUpload className="size-3" />
-                        </button>
-                      </Tip>
-                    )}
                     {release ? (
                       <span
                         className={cn(
@@ -341,6 +320,27 @@ function RepoPanelBase() {
                         <FileText className="size-3" />
                       </button>
                     </Tip>
+                    {tag.onRemote === true ? (
+                      <span className="shrink-0 rounded bg-success/10 px-1 text-[9px] font-medium text-success">
+                        {t("repo.tagOnRemote")}
+                      </span>
+                    ) : (
+                      <Tip
+                        label={
+                          tag.onRemote === null
+                            ? t("repo.pushTagUnknown", { name: tag.name })
+                            : t("repo.pushTag", { name: tag.name })
+                        }
+                      >
+                        <button
+                          className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+                          onClick={() => void pushTag(tag.name)}
+                          disabled={!!busy}
+                        >
+                          <CloudUpload className="size-3" />
+                        </button>
+                      </Tip>
+                    )}
                     <Tip label={t("repo.deleteTag")}>
                       <button
                         className="rounded p-1 text-muted-foreground hover:bg-destructive/15 hover:text-destructive"
