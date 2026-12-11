@@ -14,6 +14,9 @@ head check, immutable, cached or raw refusal. See CONTRIBUTING.md.
 
 - **Fixed** — The GitHub sign-in button now appears in Settings → Git status before a
   repository is open, so you can connect first and clone afterwards.
+- **Improved** — Fetch, pull and push are disabled when a GitHub HTTPS remote has no
+  connected account and Git is still choosing a credential helper. Hovering explains how to
+  connect GitHub in Settings → Git status or switch the remote to SSH.
 
 ### Interface
 

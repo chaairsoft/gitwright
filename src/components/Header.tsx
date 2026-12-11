@@ -29,7 +29,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tip } from "@/components/ui/tooltip";
 import { PublishDialog } from "@/components/PublishDialog";
-import type { RepositoryVisibility } from "@/lib/types";
+import type { GitAuthInfo, GitHubRemote, RepositoryVisibility } from "@/lib/types";
 
 function HeaderBase() {
   const state = useStore((s) => s.state);
@@ -44,6 +44,8 @@ function HeaderBase() {
   const { t } = useI18n();
   const [publishOpen, setPublishOpen] = useState(false);
   const [visibility, setVisibility] = useState<RepositoryVisibility | null>(null);
+  const [githubRemotes, setGithubRemotes] = useState<GitHubRemote[]>([]);
+  const [gitAuth, setGitAuth] = useState<GitAuthInfo | null>(null);
   const updatePhase = useUpdater((s) => s.phase);
   const updateVersion = useUpdater((s) => s.version);
   const updateProgress = useUpdater((s) => s.progress);
@@ -79,6 +81,45 @@ function HeaderBase() {
     };
   }, [repoRoot, repoRemote]);
 
+  // The header needs to know whether an HTTPS GitHub remote has a usable
+  // account or helper before it offers fetch/pull/push. Reload after the
+  // Settings dialog changes a token or when the window regains focus.
+  useEffect(() => {
+    if (!repoRoot) {
+      setGithubRemotes([]);
+      setGitAuth(null);
+      return;
+    }
+    let cancelled = false;
+    const load = () => {
+      api
+        .githubRemotes(repoRoot)
+        .then((list) => {
+          if (!cancelled) setGithubRemotes(list);
+        })
+        .catch(() => {
+          if (!cancelled) setGithubRemotes([]);
+        });
+      api
+        .gitAuthInfo()
+        .then((info) => {
+          if (!cancelled) setGitAuth(info);
+        })
+        .catch(() => {
+          if (!cancelled) setGitAuth(null);
+        });
+    };
+    load();
+    const onAuth = () => load();
+    window.addEventListener("gitwright:github-auth", onAuth);
+    window.addEventListener("focus", onAuth);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("gitwright:github-auth", onAuth);
+      window.removeEventListener("focus", onAuth);
+    };
+  }, [repoRoot, repoRemote]);
+
   if (!state) {
     return (
       <header className="flex h-11 items-center border-b border-border px-4">
@@ -90,6 +131,22 @@ function HeaderBase() {
   const { summary } = state;
   const dirty = state.files.length;
   const webUrl = repoWebUrl(summary.remoteUrl);
+  const helper = gitAuth?.githubHelper?.toLowerCase() ?? "";
+  const helperNeedsSetup =
+    gitAuth !== null && (!gitAuth.httpsReady || helper.includes("helper-selector"));
+  const isHttpsRemote = (remote: GitHubRemote) => /^https?:\/\//i.test(remote.url);
+  const defaultGithubRemote = githubRemotes.find(
+    (remote) => remote.remote === summary.defaultRemote,
+  );
+  const fetchBlocked =
+    helperNeedsSetup &&
+    githubRemotes.some((remote) => isHttpsRemote(remote) && !remote.hasToken);
+  const pushPullBlocked =
+    helperNeedsSetup &&
+    defaultGithubRemote !== undefined &&
+    isHttpsRemote(defaultGithubRemote) &&
+    !defaultGithubRemote.hasToken;
+  const githubAuthHint = t("header.githubAuthRequired");
 
   const openRemote = async () => {
     if (!webUrl) return;
@@ -267,26 +324,32 @@ function HeaderBase() {
             <RefreshCw className="size-3.5" />
           </Button>
         </Tip>
-        <Tip label={t("header.fetch")}>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            onClick={fetchRemote}
-            disabled={!!busy || summary.remotes.length === 0}
-          >
-            <CloudDownload className="size-3.5" />
-          </Button>
+        <Tip label={fetchBlocked ? githubAuthHint : t("header.fetch")}>
+          <span tabIndex={fetchBlocked ? 0 : undefined} className="inline-flex">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={fetchRemote}
+              disabled={!!busy || summary.remotes.length === 0 || fetchBlocked}
+            >
+              <CloudDownload className="size-3.5" />
+            </Button>
+          </span>
         </Tip>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="gap-1.5 text-muted-foreground"
-          onClick={pull}
-          disabled={!!busy || !summary.upstream}
-        >
-          <ArrowDown className="size-3.5" />
-          {t("header.pull")}
-        </Button>
+        <Tip label={pushPullBlocked ? githubAuthHint : t("header.pull")}>
+          <span tabIndex={pushPullBlocked ? 0 : undefined} className="inline-flex">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="gap-1.5 text-muted-foreground"
+              onClick={pull}
+              disabled={!!busy || !summary.upstream || pushPullBlocked}
+            >
+              <ArrowDown className="size-3.5" />
+              {t("header.pull")}
+            </Button>
+          </span>
+        </Tip>
         {summary.remotes.length === 0 ? (
           <Button
             size="sm"
@@ -298,15 +361,19 @@ function HeaderBase() {
             {t("header.publish")}
           </Button>
         ) : (
-          <Button
-            size="sm"
-            className="gap-1.5"
-            onClick={push}
-            disabled={!!busy || summary.remotes.length === 0}
-          >
-            <Upload className="size-3.5" />
-            {t("header.push")}
-          </Button>
+          <Tip label={pushPullBlocked ? githubAuthHint : t("header.push")}>
+            <span tabIndex={pushPullBlocked ? 0 : undefined} className="inline-flex">
+              <Button
+                size="sm"
+                className="gap-1.5"
+                onClick={push}
+                disabled={!!busy || summary.remotes.length === 0 || pushPullBlocked}
+              >
+                <Upload className="size-3.5" />
+                {t("header.push")}
+              </Button>
+            </span>
+          </Tip>
         )}
       </div>
 

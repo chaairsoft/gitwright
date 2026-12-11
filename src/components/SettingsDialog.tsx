@@ -144,6 +144,10 @@ function ThemeOption({
   );
 }
 
+function notifyGithubAuthChanged() {
+  window.dispatchEvent(new Event("gitwright:github-auth"));
+}
+
 function Section({
   title,
   hint,
@@ -423,6 +427,7 @@ function SettingsDialogBase({
       setTokenHost(null);
       setTokenValue("");
       loadHosts(true);
+      notifyGithubAuthChanged();
       toast("success", t("settings.hosts.connectedAs", { login: account.login }));
     } catch (err) {
       toast("error", errorText(err));
@@ -435,6 +440,7 @@ function SettingsDialogBase({
     try {
       await api.clearGitHubToken(host.host);
       loadHosts(true);
+      notifyGithubAuthChanged();
       toast("success", t("settings.hosts.tokenCleared"));
     } catch (err) {
       toast("error", errorText(err));
@@ -1430,6 +1436,7 @@ function SettingsDialogBase({
                                 onDone={(account) => {
                                   setLoginHost(null);
                                   loadHosts(true);
+                                  notifyGithubAuthChanged();
                                   toast(
                                     "success",
                                     t("settings.hosts.connectedAs", {
@@ -1656,6 +1663,7 @@ function SettingsDialogBase({
                           onClick={() => {
                             loadAuth();
                             loadHosts(true);
+                            notifyGithubAuthChanged();
                           }}
                           disabled={authLoading}
                         >
