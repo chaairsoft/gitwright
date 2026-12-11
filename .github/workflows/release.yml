@@ -154,7 +154,7 @@ jobs:
 
       - uses: tauri-apps/tauri-action@v1
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
           # Public OAuth client id, injected at build time. Never a secret.
           # Repository variable: GITWRIGHT_CLIENT_ID (GitHub forbids GITHUB_*).
           GITHUB_CLIENT_ID: ${{ vars.GITWRIGHT_CLIENT_ID }}
