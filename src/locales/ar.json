@@ -509,7 +509,7 @@
   "repo.deleteTag": "حذف الـ tag",
   "repo.deleteTagBody": "سيُحذف {name} محليًا. دفع الحذف متروك لك.",
   "repo.tagName": "v1.2.0",
-  "repo.tagMessage": "تعليق (اختياري)",
+  "repo.tagMessage": "تعليق (اختياري) — مثال: Gitwright v0.2.5",
   "repo.tagTarget": "HEAD",
   "repo.reflogHint": "كل حركة لـ HEAD. لا شيء يضيع هنا.",
   "repo.undo": "تراجع عن آخر commit",

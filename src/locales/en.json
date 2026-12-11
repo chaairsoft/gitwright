@@ -509,7 +509,7 @@
   "repo.deleteTag": "Delete tag",
   "repo.deleteTagBody": "{name} will be removed locally. Pushing the deletion is up to you.",
   "repo.tagName": "v1.2.0",
-  "repo.tagMessage": "annotation (optional)",
+  "repo.tagMessage": "annotation (optional) — e.g. Gitwright v0.2.5",
   "repo.tagTarget": "HEAD",
   "repo.reflogHint": "Every movement of HEAD. Nothing is lost here.",
   "repo.undo": "Undo last commit",
