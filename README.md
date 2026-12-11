@@ -176,7 +176,7 @@ model and GitHub, and is fully bilingual (English/Arabic with true RTL).
 | ✅ Tags | Create, list, delete (local), push one to the remote, see whether it is already on the remote, open its GitHub release notes, download its assets, and create a release |
 | ✅ Release prep | Find version files in any project (npm, Cargo, Python, Composer, Pub, .NET, Gradle, Ruby, Helm and more) using the project `.gitignore`, preview each edit, update only what you select, and move the changelog out of Unreleased. Nothing is committed, tagged or published |
 | ✅ Remotes | Add, edit URL, remove, multiple remotes |
-| ✅ Files | Browse files while respecting `.gitignore`, create/rename/delete files and folders, and edit in the built-in editor with syntax highlighting, search and ⌘S |
+| ✅ Files | Browse files while respecting `.gitignore`, create/rename/delete files and folders, and edit in the built-in editor with syntax highlighting for JS/TS, JSON, HTML, CSS, Markdown, YAML, XML, Vue, Rust, Python, Go, C/C++, Java, PHP, SQL, Shell, TOML, `.env`, Dockerfile and more, plus search and ⌘S |
 | ✅ Initialize | Create a repository in any folder, then open it |
 | ✅ Live refresh | External edits, commits and checkouts refresh the app automatically |
 | ✅ Repository folder | Open the working copy in your file manager |

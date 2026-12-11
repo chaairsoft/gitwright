@@ -17,6 +17,9 @@ head check, immutable, cached or raw refusal. See CONTRIBUTING.md.
 
 ### Interface
 
+- **New** — The file editor now highlights Vue, XML, SQL, Java, C/C++, PHP, Go, Sass, TOML,
+  `.env`, INI, shell, Dockerfile, diff, Ruby, Perl, Swift, Lua, Haskell, Clojure, PowerShell,
+  Protobuf, Verilog, VHDL, Visual Basic and Stylus.
 - **Fixed** — Opening a repository folder or a file in the default app no longer fails on
   Windows when the repository is outside your home folder.
 

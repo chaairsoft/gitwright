@@ -23,7 +23,9 @@ import {
   foldGutter,
   foldKeymap,
   indentOnInput,
+  StreamLanguage,
   syntaxHighlighting,
+  type StreamParser,
 } from "@codemirror/language";
 import { highlightSelectionMatches, searchKeymap } from "@codemirror/search";
 import {
@@ -36,11 +38,79 @@ import { tags as t } from "@lezer/highlight";
 import { usePrefs } from "@/lib/prefs";
 
 /**
- * CodeMirror is loaded for every language up front only as a dynamic import:
- * opening a Markdown file must not download the Rust grammar.
+ * Every language is a dynamic import: opening a Markdown file must not
+ * download every grammar the editor knows.
  */
+function baseName(path: string): string {
+  return path.toLowerCase().split(/[\\/]/).pop() ?? "";
+}
+
+async function legacyLanguage(
+  load: () => Promise<unknown>,
+  name: string,
+): Promise<Extension> {
+  const module = (await load()) as Record<string, unknown>;
+  const parser = module[name] as StreamParser<unknown>;
+  return StreamLanguage.define(parser);
+}
+
 async function languageFor(path: string): Promise<Extension> {
-  const ext = path.toLowerCase().split(".").pop() ?? "";
+  const base = baseName(path);
+
+  // Files whose name, not extension, selects the grammar.
+  if (base === ".env" || base.startsWith(".env.")) {
+    return legacyLanguage(
+      () => import("@codemirror/legacy-modes/mode/properties"),
+      "properties",
+    );
+  }
+  if (
+    base === "dockerfile" ||
+    base.startsWith("dockerfile.") ||
+    base === "containerfile"
+  ) {
+    return legacyLanguage(
+      () => import("@codemirror/legacy-modes/mode/dockerfile"),
+      "dockerFile",
+    );
+  }
+  if (base === "cmakelists.txt") {
+    return legacyLanguage(
+      () => import("@codemirror/legacy-modes/mode/cmake"),
+      "cmake",
+    );
+  }
+  if (base === "nginx.conf") {
+    return legacyLanguage(
+      () => import("@codemirror/legacy-modes/mode/nginx"),
+      "nginx",
+    );
+  }
+  if (
+    base === "gemfile" ||
+    base === "rakefile" ||
+    base === "podfile" ||
+    base === "vagrantfile"
+  ) {
+    return legacyLanguage(
+      () => import("@codemirror/legacy-modes/mode/ruby"),
+      "ruby",
+    );
+  }
+  if (base === "cargo.lock" || base === "pipfile") {
+    return legacyLanguage(
+      () => import("@codemirror/legacy-modes/mode/toml"),
+      "toml",
+    );
+  }
+  if (base === ".editorconfig" || base === ".gitconfig") {
+    return legacyLanguage(
+      () => import("@codemirror/legacy-modes/mode/properties"),
+      "properties",
+    );
+  }
+
+  const ext = base.split(".").pop() ?? "";
   switch (ext) {
     case "js":
     case "jsx":
@@ -54,12 +124,15 @@ async function languageFor(path: string): Promise<Extension> {
       const { javascript } = await import("@codemirror/lang-javascript");
       return javascript({ jsx: true, typescript: true });
     }
-    case "json": {
+    case "json":
+    case "jsonc":
+    case "json5": {
       const { json } = await import("@codemirror/lang-json");
       return json();
     }
     case "md":
-    case "markdown": {
+    case "markdown":
+    case "mdx": {
       const { markdown } = await import("@codemirror/lang-markdown");
       return markdown();
     }
@@ -84,6 +157,235 @@ async function languageFor(path: string): Promise<Extension> {
     case "yaml": {
       const { yaml } = await import("@codemirror/lang-yaml");
       return yaml();
+    }
+    case "xml":
+    case "svg":
+    case "plist":
+    case "csproj":
+    case "fsproj":
+    case "vbproj":
+    case "props":
+    case "targets":
+    case "xaml":
+    case "xsl":
+    case "xslt":
+    case "rss":
+    case "atom":
+    case "nuspec": {
+      const { xml } = await import("@codemirror/lang-xml");
+      return xml();
+    }
+    case "vue": {
+      const { vue } = await import("@codemirror/lang-vue");
+      return vue();
+    }
+    case "sql": {
+      const { sql } = await import("@codemirror/lang-sql");
+      return sql();
+    }
+    case "java": {
+      const { java } = await import("@codemirror/lang-java");
+      return java();
+    }
+    case "c":
+    case "h":
+    case "cc":
+    case "cpp":
+    case "cxx":
+    case "hpp":
+    case "hh":
+    case "hxx": {
+      const { cpp } = await import("@codemirror/lang-cpp");
+      return cpp();
+    }
+    case "php": {
+      const { php } = await import("@codemirror/lang-php");
+      return php();
+    }
+    case "go": {
+      const { go } = await import("@codemirror/lang-go");
+      return go();
+    }
+    case "scss": {
+      const { sass } = await import("@codemirror/lang-sass");
+      return sass();
+    }
+    case "sass": {
+      const { sass } = await import("@codemirror/lang-sass");
+      return sass({ indented: true });
+    }
+    case "toml": {
+      return legacyLanguage(
+        () => import("@codemirror/legacy-modes/mode/toml"),
+        "toml",
+      );
+    }
+    case "ini":
+    case "cfg":
+    case "conf":
+    case "properties":
+    case "env":
+    case "editorconfig":
+    case "npmrc":
+    case "yarnrc": {
+      return legacyLanguage(
+        () => import("@codemirror/legacy-modes/mode/properties"),
+        "properties",
+      );
+    }
+    case "sh":
+    case "bash":
+    case "zsh": {
+      return legacyLanguage(
+        () => import("@codemirror/legacy-modes/mode/shell"),
+        "shell",
+      );
+    }
+    case "diff":
+    case "patch": {
+      return legacyLanguage(
+        () => import("@codemirror/legacy-modes/mode/diff"),
+        "diff",
+      );
+    }
+    case "cmake": {
+      return legacyLanguage(
+        () => import("@codemirror/legacy-modes/mode/cmake"),
+        "cmake",
+      );
+    }
+    case "rb":
+    case "gemspec": {
+      return legacyLanguage(
+        () => import("@codemirror/legacy-modes/mode/ruby"),
+        "ruby",
+      );
+    }
+    case "pl":
+    case "pm": {
+      return legacyLanguage(
+        () => import("@codemirror/legacy-modes/mode/perl"),
+        "perl",
+      );
+    }
+    case "r": {
+      return legacyLanguage(
+        () => import("@codemirror/legacy-modes/mode/r"),
+        "r",
+      );
+    }
+    case "swift": {
+      return legacyLanguage(
+        () => import("@codemirror/legacy-modes/mode/swift"),
+        "swift",
+      );
+    }
+    case "lua": {
+      return legacyLanguage(
+        () => import("@codemirror/legacy-modes/mode/lua"),
+        "lua",
+      );
+    }
+    case "hs": {
+      return legacyLanguage(
+        () => import("@codemirror/legacy-modes/mode/haskell"),
+        "haskell",
+      );
+    }
+    case "clj":
+    case "cljs":
+    case "cljc":
+    case "edn": {
+      return legacyLanguage(
+        () => import("@codemirror/legacy-modes/mode/clojure"),
+        "clojure",
+      );
+    }
+    case "coffee": {
+      return legacyLanguage(
+        () => import("@codemirror/legacy-modes/mode/coffeescript"),
+        "coffeeScript",
+      );
+    }
+    case "groovy": {
+      return legacyLanguage(
+        () => import("@codemirror/legacy-modes/mode/groovy"),
+        "groovy",
+      );
+    }
+    case "jl": {
+      return legacyLanguage(
+        () => import("@codemirror/legacy-modes/mode/julia"),
+        "julia",
+      );
+    }
+    case "f":
+    case "f90":
+    case "f95":
+    case "f03":
+    case "f08": {
+      return legacyLanguage(
+        () => import("@codemirror/legacy-modes/mode/fortran"),
+        "fortran",
+      );
+    }
+    case "erl":
+    case "hrl": {
+      return legacyLanguage(
+        () => import("@codemirror/legacy-modes/mode/erlang"),
+        "erlang",
+      );
+    }
+    case "ps1":
+    case "psm1": {
+      return legacyLanguage(
+        () => import("@codemirror/legacy-modes/mode/powershell"),
+        "powerShell",
+      );
+    }
+    case "proto": {
+      return legacyLanguage(
+        () => import("@codemirror/legacy-modes/mode/protobuf"),
+        "protobuf",
+      );
+    }
+    case "tcl": {
+      return legacyLanguage(
+        () => import("@codemirror/legacy-modes/mode/tcl"),
+        "tcl",
+      );
+    }
+    case "v":
+    case "sv": {
+      return legacyLanguage(
+        () => import("@codemirror/legacy-modes/mode/verilog"),
+        "verilog",
+      );
+    }
+    case "vhd":
+    case "vhdl": {
+      return legacyLanguage(
+        () => import("@codemirror/legacy-modes/mode/vhdl"),
+        "vhdl",
+      );
+    }
+    case "vb": {
+      return legacyLanguage(
+        () => import("@codemirror/legacy-modes/mode/vb"),
+        "vb",
+      );
+    }
+    case "vbs": {
+      return legacyLanguage(
+        () => import("@codemirror/legacy-modes/mode/vbscript"),
+        "vbScript",
+      );
+    }
+    case "styl": {
+      return legacyLanguage(
+        () => import("@codemirror/legacy-modes/mode/stylus"),
+        "stylus",
+      );
     }
     default:
       return [];
@@ -305,10 +607,12 @@ export function CodeEditor({
 
   useEffect(() => {
     let cancelled = false;
-    void languageFor(path).then((extension) => {
-      if (cancelled) return;
-      viewRef.current?.dispatch({ effects: language.reconfigure(extension) });
-    });
+    void languageFor(path)
+      .then((extension) => {
+        if (cancelled) return;
+        viewRef.current?.dispatch({ effects: language.reconfigure(extension) });
+      })
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
