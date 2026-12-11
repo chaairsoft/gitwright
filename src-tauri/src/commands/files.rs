@@ -1,5 +1,8 @@
 //! Worktree browsing and file editing.
+use std::path::{Path, PathBuf};
+
 use tauri::AppHandle;
+use tauri_plugin_opener::OpenerExt;
 
 use crate::errors::ApiError;
 use crate::git;
@@ -25,6 +28,42 @@ pub async fn list_dir(
 #[tauri::command]
 pub async fn read_file(repo: String, path: String) -> Result<git::FileText, ApiError> {
     git::read_file(&repo, &path).map_err(e)
+}
+
+/// Opens a path inside the open repository with the system default app.
+///
+/// The frontend cannot use the opener plugin directly for arbitrary paths: its
+/// capability scope only covers `$HOME` and `$TEMP`, which rejects projects on
+/// another drive. This command resolves the path and proves it stays inside the
+/// repository before asking the OS to open it.
+#[tauri::command]
+pub async fn open_repo_path(app: AppHandle, repo: String, path: String) -> Result<(), ApiError> {
+    let root = std::fs::canonicalize(&repo).map_err(|error| {
+        ApiError::new(
+            "pathOpenFailed",
+            format!("could not resolve the repository: {error}"),
+        )
+    })?;
+    let target = if Path::new(&path).is_absolute() {
+        PathBuf::from(&path)
+    } else {
+        root.join(&path)
+    };
+    let target = std::fs::canonicalize(&target).map_err(|error| {
+        ApiError::new(
+            "pathOpenFailed",
+            format!("could not resolve the path: {error}"),
+        )
+    })?;
+    if !target.starts_with(&root) {
+        return Err(ApiError::new(
+            "pathOutsideRepo",
+            "that path is outside the open repository",
+        ));
+    }
+    app.opener()
+        .open_path(target.to_string_lossy().to_string(), None::<&str>)
+        .map_err(|error| ApiError::new("pathOpenFailed", error.to_string()))
 }
 
 #[tauri::command]

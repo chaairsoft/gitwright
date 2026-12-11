@@ -55,6 +55,7 @@ pub fn run() {
             file_diff,
             list_dir,
             read_file,
+            open_repo_path,
             write_file,
             create_dir,
             rename_path,

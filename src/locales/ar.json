@@ -965,5 +965,7 @@
   "repo.releasePublishWarn": "النشر يجعل هذا الإصدار عامًا ولا يمكن التراجع عنه. إذا كان المستودع يستخدم إصدارات غير قابلة للتعديل، تصبح أصوله للقراءة فقط. تأكد من انتهاء البناء ورفع الأصول أولًا.",
   "repo.releasePublishDone": "تم نشر الإصدار {tag}.",
   "error.releasePublishConfirm": "نشر الإصدار يحتاج إلى تأكيد.",
-  "error.releaseNotFound": "لا يوجد إصدار لهذا الـtag."
+  "error.releaseNotFound": "لا يوجد إصدار لهذا الـtag.",
+  "error.pathOutsideRepo": "هذا المسار خارج المستودع المفتوح.",
+  "error.pathOpenFailed": "تعذّر فتح هذا المسار."
 }

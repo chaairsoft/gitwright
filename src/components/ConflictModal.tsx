@@ -6,7 +6,6 @@ import {
   ExternalLink,
   Loader2,
 } from "lucide-react";
-import { openPath } from "@tauri-apps/plugin-opener";
 import { useStore } from "@/lib/store";
 import { useI18n } from "@/lib/i18n";
 import { api, errorText } from "@/lib/ipc";
@@ -148,7 +147,7 @@ export function ConflictModal() {
 
   const openExternal = () => {
     if (!root || !path) return;
-    void openPath(`${root}/${path}`).catch((err) => toast("error", String(err)));
+    void api.openRepoPath(root, path).catch((err) => toast("error", String(err)));
   };
 
   const hunks = parsed?.hunks ?? [];

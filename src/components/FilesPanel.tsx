@@ -14,7 +14,6 @@ import {
   Save,
   Trash2,
 } from "lucide-react";
-import { openPath } from "@tauri-apps/plugin-opener";
 import { useStore } from "@/lib/store";
 import { useI18n } from "@/lib/i18n";
 import { api, errorText } from "@/lib/ipc";
@@ -172,7 +171,7 @@ function FilesPanelBase() {
 
   const openExternal = (path: string) => {
     if (!root) return;
-    void openPath(`${root}/${path}`).catch((err) =>
+    void api.openRepoPath(root, path).catch((err) =>
       toast("error", String(err)),
     );
   };

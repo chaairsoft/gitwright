@@ -15,6 +15,11 @@ head check, immutable, cached or raw refusal. See CONTRIBUTING.md.
 - **Fixed** — The GitHub sign-in button now appears in Settings → Git status before a
   repository is open, so you can connect first and clone afterwards.
 
+### Interface
+
+- **Fixed** — Opening a repository folder or a file in the default app no longer fails on
+  Windows when the repository is outside your home folder.
+
 ## 0.2.3 — 2026-12-11
 
 ### Windows

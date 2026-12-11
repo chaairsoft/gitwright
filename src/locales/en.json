@@ -965,5 +965,7 @@
   "repo.releasePublishWarn": "Publishing makes this release public and cannot be undone. If the repository uses immutable releases, its assets become read-only. Make sure the build finished and the assets are uploaded first.",
   "repo.releasePublishDone": "Release {tag} is now published.",
   "error.releasePublishConfirm": "Publishing a release needs confirmation.",
-  "error.releaseNotFound": "No release exists for this tag."
+  "error.releaseNotFound": "No release exists for this tag.",
+  "error.pathOutsideRepo": "That path is outside the open repository.",
+  "error.pathOpenFailed": "Could not open that path."
 }

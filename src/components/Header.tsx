@@ -18,7 +18,7 @@ import {
   Sun,
   Upload,
 } from "lucide-react";
-import { openPath, openUrl } from "@tauri-apps/plugin-opener";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { useStore } from "@/lib/store";
 import { useUpdater } from "@/lib/updater";
 import { api } from "@/lib/ipc";
@@ -146,7 +146,7 @@ function HeaderBase() {
           size="icon-sm"
           className="text-muted-foreground"
           onClick={() =>
-            void openPath(summary.root).catch((err) =>
+            void api.openRepoPath(summary.root, ".").catch((err) =>
               toast("error", String(err)),
             )
           }

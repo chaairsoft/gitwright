@@ -89,6 +89,8 @@ export const api = {
     call<DirListing>("list_dir", { repo, path, showIgnored }),
   readFile: (repo: string, path: string) =>
     call<FileText>("read_file", { repo, path }),
+  openRepoPath: (repo: string, path: string) =>
+    call<void>("open_repo_path", { repo, path }),
   writeFile: (repo: string, path: string, text: string) =>
     call<RepoState>("write_file", { repo, path, text }),
   createDir: (repo: string, path: string) =>
