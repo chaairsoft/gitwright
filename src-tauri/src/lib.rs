@@ -8,6 +8,7 @@ mod errors;
 pub mod git;
 pub mod github;
 mod llm;
+mod process;
 mod release;
 mod settings;
 mod updater;

@@ -28,10 +28,10 @@ pub struct DiagnosticsInfo {
 }
 
 pub fn tool_version(command: &str) -> Option<String> {
-    let out = std::process::Command::new(command)
-        .arg("--version")
-        .output()
-        .ok()?;
+    let mut cmd = std::process::Command::new(command);
+    cmd.arg("--version");
+    crate::process::hide_console_std(&mut cmd);
+    let out = cmd.output().ok()?;
     if !out.status.success() {
         return None;
     }

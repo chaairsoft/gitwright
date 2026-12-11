@@ -45,30 +45,29 @@ fn anchor(repo: Option<&str>) -> PathBuf {
 }
 
 async fn run(dir: &Path, args: &[&str]) -> Result<(i32, String, String), String> {
-    let output = tokio::time::timeout(
-        TIMEOUT,
-        Command::new("git")
-            .arg("-C")
-            .arg(dir)
-            .args(args)
-            .env("GIT_TERMINAL_PROMPT", "0")
-            .env("GIT_OPTIONAL_LOCKS", "0")
-            .env("GIT_PAGER", "cat")
-            .env("NO_COLOR", "1")
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .output(),
-    )
-    .await
-    .map_err(|_| "git config timed out".to_string())?
-    .map_err(|error| {
-        if error.kind() == std::io::ErrorKind::NotFound {
-            "Git is not installed or not on PATH.".to_string()
-        } else {
-            format!("could not run git: {error}")
-        }
-    })?;
+    let mut command = Command::new("git");
+    crate::process::hide_console_tokio(&mut command);
+    command
+        .arg("-C")
+        .arg(dir)
+        .args(args)
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .env("GIT_OPTIONAL_LOCKS", "0")
+        .env("GIT_PAGER", "cat")
+        .env("NO_COLOR", "1")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let output = tokio::time::timeout(TIMEOUT, command.output())
+        .await
+        .map_err(|_| "git config timed out".to_string())?
+        .map_err(|error| {
+            if error.kind() == std::io::ErrorKind::NotFound {
+                "Git is not installed or not on PATH.".to_string()
+            } else {
+                format!("could not run git: {error}")
+            }
+        })?;
 
     Ok((
         output.status.code().unwrap_or(-1),

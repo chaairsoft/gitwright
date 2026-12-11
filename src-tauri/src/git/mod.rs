@@ -208,6 +208,7 @@ async fn run_timeout_env(
     envs: &[(String, String)],
 ) -> GResult<RawOut> {
     let mut cmd = Command::new("git");
+    crate::process::hide_console_tokio(&mut cmd);
     cmd.arg("-C")
         .arg(dir)
         .args(args)
@@ -1346,6 +1347,7 @@ async fn run_ok_stdin(dir: &str, args: &[&str], input: &str) -> GResult<String> 
     use tokio::io::AsyncWriteExt;
 
     let mut cmd = Command::new("git");
+    crate::process::hide_console_tokio(&mut cmd);
     cmd.arg("-C")
         .arg(dir)
         .args(args)

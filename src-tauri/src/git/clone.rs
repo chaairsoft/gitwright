@@ -109,6 +109,7 @@ pub async fn clone_repo_stream_with_envs(
     args.push(destination.to_string());
 
     let mut cmd = Command::new("git");
+    crate::process::hide_console_tokio(&mut cmd);
     cmd.arg("-C")
         .arg(&parent)
         .args(&args)

@@ -85,6 +85,7 @@ struct Out {
 
 async fn run(program: &str, args: &[&str], limit: Duration) -> Result<Out, String> {
     let mut cmd = Command::new(program);
+    crate::process::hide_console_tokio(&mut cmd);
     cmd.args(args)
         .env("GIT_TERMINAL_PROMPT", "0")
         .env("NO_COLOR", "1")
