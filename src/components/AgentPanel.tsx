@@ -10,6 +10,7 @@ import {
   ListPlus,
   Loader2,
   Play,
+  Rocket,
   Send,
   Square,
   ShieldAlert,
@@ -57,6 +58,9 @@ function stepIcon(step: PlannedStep) {
     case "createTag":
     case "pushTag":
       return <Tag className="size-3" />;
+    case "createRelease":
+    case "publishRelease":
+      return <Rocket className="size-3" />;
     case "openPullRequest":
       return <GitPullRequest className="size-3" />;
     default:
@@ -98,6 +102,22 @@ function stepText(
       return t("agent.step.tag", { name: step.name ?? "" });
     case "pushTag":
       return t("agent.step.pushTag", { name: step.name ?? "" });
+    case "createRelease":
+      return (
+        <>
+          {t("agent.step.createRelease", { tag: step.tag ?? "" })}
+          {step.title ? (
+            <div className="mt-0.5 text-[11px] text-foreground/80">{step.title}</div>
+          ) : null}
+          {step.notes ? (
+            <div className="mt-1 max-h-24 overflow-y-auto whitespace-pre-wrap rounded bg-muted/30 px-1.5 py-1 font-mono text-[10px] leading-relaxed text-muted-foreground">
+              {step.notes}
+            </div>
+          ) : null}
+        </>
+      );
+    case "publishRelease":
+      return t("agent.step.publishRelease", { tag: step.tag ?? "" });
     case "openPullRequest":
       return step.draft
         ? t("agent.step.prDraft", { title: step.title ?? "" })
@@ -117,6 +137,7 @@ function PlanCard({ msg }: { msg: Extract<AgentMessage, { role: "plan" }> }) {
   const protectMain = useStore((s) => s.settings?.protectMain ?? true);
   const files = useStore((s) => s.state?.files);
   const [allowProtected, setAllowProtected] = useState(false);
+  const [allowPublish, setAllowPublish] = useState(false);
 
   const touchesProtected =
     onProtectedBranch && protectMain && msg.plan.steps.some((s) => s.kind === "commit");
@@ -130,6 +151,7 @@ function PlanCard({ msg }: { msg: Extract<AgentMessage, { role: "plan" }> }) {
   const tagStep = msg.plan.steps.find(
     (step) => step.kind === "createTag" || step.kind === "pushTag",
   );
+  const publishStep = msg.plan.steps.find((step) => step.kind === "publishRelease");
   const tagName = tagStep?.name ?? "";
   const [tagDraft, setTagDraft] = useState(tagName);
   useEffect(() => {
@@ -142,7 +164,7 @@ function PlanCard({ msg }: { msg: Extract<AgentMessage, { role: "plan" }> }) {
   };
   const run = () => {
     applyTag();
-    runPlan(msg.id, allowProtected);
+    runPlan(msg.id, allowProtected, allowPublish);
   };
 
   return (
@@ -229,6 +251,20 @@ function PlanCard({ msg }: { msg: Extract<AgentMessage, { role: "plan" }> }) {
           </div>
         ) : null}
 
+        {publishStep && !finished ? (
+          <div className="mt-2.5 flex items-center gap-2 rounded-md border border-destructive/25 bg-destructive/10 px-2 py-1.5">
+            <ShieldAlert className="size-3 shrink-0 text-destructive" />
+            <span className="flex-1 text-[10.5px] leading-snug text-destructive">
+              {t("agent.publishWarn")}
+            </span>
+            <Switch
+              checked={allowPublish}
+              onCheckedChange={setAllowPublish}
+              aria-label={t("agent.allowPublish")}
+            />
+          </div>
+        ) : null}
+
         {needsStaging && !finished ? (
           <div className="mt-2.5 flex items-start gap-2 rounded-md border border-warning/25 bg-warning/10 px-2 py-1.5">
             <AlertTriangle className="mt-0.5 size-3 shrink-0 text-warning" />
@@ -270,6 +306,7 @@ function PlanCard({ msg }: { msg: Extract<AgentMessage, { role: "plan" }> }) {
             disabled={
               running ||
               (touchesProtected && !allowProtected) ||
+              (publishStep !== undefined && !allowPublish) ||
               needsStaging ||
               (tagStep !== undefined && !tagValid)
             }

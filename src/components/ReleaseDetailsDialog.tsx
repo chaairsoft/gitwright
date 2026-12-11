@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { Channel } from "@tauri-apps/api/core";
 import { save } from "@tauri-apps/plugin-dialog";
 import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
-import { Download, FileText, FolderOpen, Loader2 } from "lucide-react";
+import { Download, FileText, FolderOpen, Loader2, Rocket } from "lucide-react";
 import { api, errorCode, errorText } from "@/lib/ipc";
 import { useI18n } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
@@ -57,6 +57,8 @@ export function ReleaseDetailsDialog({
   const [downloaded, setDownloaded] = useState<{ assetId: number; path: string } | null>(
     null,
   );
+  const [publishing, setPublishing] = useState(false);
+  const [confirmPublish, setConfirmPublish] = useState(false);
   const toast = useStore((s) => s.toast);
 
   useEffect(() => {
@@ -67,6 +69,8 @@ export function ReleaseDetailsDialog({
     setRelease(null);
     setDownloading(null);
     setDownloaded(null);
+    setPublishing(false);
+    setConfirmPublish(false);
     api
       .releaseByTag(root, tag)
       .then((value) => {
@@ -140,6 +144,23 @@ export function ReleaseDetailsDialog({
     await api.cancelReleaseDownload();
   };
 
+  const publishDraft = async () => {
+    if (!root || !release || publishing) return;
+    setPublishing(true);
+    try {
+      await api.publishRelease(root, release.tagName, true);
+      toast("success", t("repo.releasePublishDone", { tag: release.tagName }));
+      setConfirmPublish(false);
+      setRelease((previous) => (previous ? { ...previous, draft: false } : previous));
+      const updated = await api.releaseByTag(root, release.tagName);
+      if (updated) setRelease(updated);
+    } catch (err) {
+      toast("error", errorText(err));
+    } finally {
+      setPublishing(false);
+    }
+  };
+
   const percent =
     downloading?.total && downloading.total > 0
       ? Math.min(100, Math.round((downloading.received / downloading.total) * 100))
@@ -190,6 +211,49 @@ export function ReleaseDetailsDialog({
                 ) : null}
               </div>
             </div>
+
+            {release.draft ? (
+              confirmPublish ? (
+                <div className="rounded-md border border-destructive/25 bg-destructive/10 px-2.5 py-2">
+                  <p className="text-[10.5px] leading-snug text-destructive">
+                    {t("repo.releasePublishWarn")}
+                  </p>
+                  <div className="mt-2 flex justify-end gap-2">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setConfirmPublish(false)}
+                      disabled={publishing}
+                    >
+                      {t("common.cancel")}
+                    </Button>
+                    <Button
+                      size="sm"
+                      className="gap-1.5"
+                      onClick={publishDraft}
+                      disabled={publishing}
+                    >
+                      {publishing ? (
+                        <Loader2 className="size-3.5 animate-spin" />
+                      ) : (
+                        <Rocket className="size-3.5" />
+                      )}
+                      {t("repo.releasePublishConfirm")}
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="gap-1.5"
+                  onClick={() => setConfirmPublish(true)}
+                >
+                  <Rocket className="size-3.5" />
+                  {t("repo.releasePublish")}
+                </Button>
+              )
+            ) : null}
 
             <div className="max-h-64 overflow-y-auto rounded-md border border-border bg-background/50 px-3 py-2">
               {release.body ? (

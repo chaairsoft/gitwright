@@ -144,8 +144,18 @@ export const api = {
     history: ChatTurn[] = [],
     onDelta?: Channel<string>,
   ) => call<string>("explain", { repo, question, history, onDelta }),
-  executePlan: (repo: string, steps: PlannedStep[], allowProtected: boolean) =>
-    call<PlanResult>("execute_plan", { repo, steps, allowProtected }),
+  executePlan: (
+    repo: string,
+    steps: PlannedStep[],
+    allowProtected: boolean,
+    allowPublish: boolean,
+  ) =>
+    call<PlanResult>("execute_plan", {
+      repo,
+      steps,
+      allowProtected,
+      allowPublish,
+    }),
   getSettings: () => call<Settings>("get_settings"),
   saveSettings: (settings: Settings) =>
     call<Settings>("save_settings", { settings }),
@@ -170,6 +180,8 @@ export const api = {
     call<ReleaseLink>("create_release", { repo, spec }),
   releaseByTag: (repo: string, tag: string) =>
     call<ReleaseDetails | null>("release_by_tag", { repo, tag }),
+  publishRelease: (repo: string, tag: string, confirm: boolean) =>
+    call<ReleaseLink>("publish_release", { repo, tag, confirm }),
   releasePreview: (
     repo: string,
     current: string | null,

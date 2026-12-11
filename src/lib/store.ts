@@ -157,7 +157,7 @@ interface Store {
   cancelGit: () => Promise<void>;
   setAgentMode: (mode: AskMode) => void;
   undoLastCommit: () => Promise<boolean>;
-  runPlan: (id: string, allowProtected: boolean) => Promise<void>;
+  runPlan: (id: string, allowProtected: boolean, allowPublish: boolean) => Promise<void>;
   setPlanTag: (id: string, name: string) => void;
   clearAgent: () => void;
   refreshDiff: () => Promise<void>;
@@ -1054,7 +1054,7 @@ export const useStore = create<Store>((set, get) => {
       }
     },
 
-    runPlan: async (id, allowProtected) => {
+    runPlan: async (id, allowProtected, allowPublish) => {
       const store = get();
       const state = store.state;
       const msg = store.agent.find((m) => m.id === id);
@@ -1074,6 +1074,7 @@ export const useStore = create<Store>((set, get) => {
           state.summary.root,
           msg.plan.steps,
           allow,
+          allowPublish,
         );
         set((s) => ({
           agent: s.agent.map((m) =>

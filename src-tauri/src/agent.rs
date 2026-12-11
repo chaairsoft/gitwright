@@ -43,6 +43,18 @@ pub enum PlannedStep {
     PushTag {
         name: String,
     },
+    CreateRelease {
+        tag: String,
+        #[serde(default)]
+        title: String,
+        #[serde(default)]
+        notes: String,
+        #[serde(default)]
+        prerelease: bool,
+    },
+    PublishRelease {
+        tag: String,
+    },
     OpenPullRequest {
         title: String,
         #[serde(default)]
@@ -90,6 +102,8 @@ Allowed actions (nothing else exists):
 {"kind":"pull"}
 {"kind":"createTag","name":"v1.2.0","message":"<annotation or null>"}
 {"kind":"pushTag","name":"v1.2.0"}
+{"kind":"createRelease","tag":"v1.2.0","title":"<release title>","notes":"<markdown notes>","prerelease":false}
+{"kind":"publishRelease","tag":"v1.2.0"}
 {"kind":"openPullRequest","title":"<pr title>","body":"<markdown body>","base":"<base branch>","draft":false}
 {"kind":"noop","reason":"<why nothing can be done>"}
 
@@ -136,6 +150,16 @@ Rules:
 - pushTag pushes an existing local tag to the default remote. When the user asks to create
   and push a tag, plan createTag then pushTag. A tag push does not create or publish a GitHub
   release.
+- createRelease creates a DRAFT GitHub release for a tag that already exists on the remote.
+  Use it only when the user explicitly asks for a GitHub release with notes. A tag push by
+  itself may start a release workflow that builds assets and creates the draft, so do not add
+  createRelease after pushTag unless the user asked for a GitHub release. If the tag is not on
+  the remote yet, plan pushTag before createRelease. This action never publishes. Release
+  notes should be markdown, user-facing and follow the project changelog style.
+- publishRelease publishes an existing draft release. Use it only when the user explicitly
+  asks to publish a release, and never in the same plan that creates it. Publishing is final
+  when the repository uses immutable releases, and it should wait until the build and assets
+  are ready. When in doubt, create a draft and let the user publish it.
 - GitHub context may be appended. Use it: if the branch is protected or requires a
   pull request, prefer createBranch + commit + openPullRequest over a direct commit. If the
   token lacks push or workflow scope, return a noop naming the fix. Never assume a permission
@@ -354,13 +378,15 @@ async fn pull_remote(app: Option<&tauri::AppHandle>, root: &str) -> Result<(), S
 async fn require_github_context(
     app: Option<&tauri::AppHandle>,
     root: &str,
+    action: &str,
 ) -> Result<github::GitHubContext, String> {
+    let message = format!("A GitHub remote and token are required to {action}.");
     let Some(app) = app else {
-        return Err("A GitHub remote and token are required to open a pull request.".into());
+        return Err(message);
     };
     match github::context(app, root).await {
         Ok(Some(context)) if context.token.is_some() => Ok(context),
-        Ok(_) => Err("A GitHub remote and token are required to open a pull request.".into()),
+        Ok(_) => Err(message),
         Err(error) => Err(error.to_string()),
     }
 }
@@ -371,6 +397,7 @@ pub async fn execute(
     root: &str,
     steps: &[PlannedStep],
     allow_protected: bool,
+    allow_publish: bool,
     app: Option<&tauri::AppHandle>,
 ) -> PlanResult {
     let mut log: Vec<String> = Vec::new();
@@ -457,7 +484,7 @@ pub async fn execute(
                     }
                 });
 
-                let gh = match require_github_context(app, root).await {
+                let gh = match require_github_context(app, root, "open a pull request").await {
                     Ok(context) => context,
                     Err(message) => {
                         log.push(format!("{}. failed: {message}", i + 1));
@@ -532,6 +559,122 @@ pub async fn execute(
                 result
                     .map(|_| log.push(format!("{}. pushed tag `{name}` to `{remote}`", i + 1)))
                     .map_err(|e| e.to_string())
+            }
+            PlannedStep::CreateRelease {
+                tag,
+                title,
+                notes,
+                prerelease,
+            } => {
+                let gh = match require_github_context(app, root, "create a release").await {
+                    Ok(context) => context,
+                    Err(message) => {
+                        log.push(format!("{}. failed: {message}", i + 1));
+                        error = Some(message);
+                        break;
+                    }
+                };
+                let token = gh.token.as_deref().unwrap_or_default();
+                let tag_exists =
+                    match github::releases::tag_exists(&gh.host, token, &gh.repo, tag).await {
+                        Ok(exists) => exists,
+                        Err(github_error) => {
+                            log.push(format!("{}. failed: {github_error}", i + 1));
+                            error = Some(github_error.to_string());
+                            break;
+                        }
+                    };
+                if !tag_exists {
+                    let message = format!("tag `{tag}` is not on the remote; push it first");
+                    log.push(format!("{}. failed: {message}", i + 1));
+                    error = Some(message);
+                    break;
+                }
+                match github::releases::by_tag(&gh.host, token, &gh.repo, tag).await {
+                    Ok(Some(_)) => {
+                        let message = format!("a release already exists for tag `{tag}`");
+                        log.push(format!("{}. failed: {message}", i + 1));
+                        error = Some(message);
+                        break;
+                    }
+                    Ok(None) => {}
+                    Err(github_error) => {
+                        log.push(format!("{}. failed: {github_error}", i + 1));
+                        error = Some(github_error.to_string());
+                        break;
+                    }
+                }
+                let title = if title.trim().is_empty() {
+                    tag.clone()
+                } else {
+                    title.clone()
+                };
+                let spec = github::models::NewRelease {
+                    tag: tag.clone(),
+                    title,
+                    notes: notes.clone(),
+                    draft: true,
+                    prerelease: *prerelease,
+                    target: None,
+                };
+                match github::releases::create(&gh.host, token, &gh.repo, spec).await {
+                    Ok(link) => {
+                        log.push(format!(
+                            "{}. created draft release `{tag}`: {}",
+                            i + 1,
+                            link.url
+                        ));
+                        Ok(())
+                    }
+                    Err(error) => Err(error.to_string()),
+                }
+            }
+            PlannedStep::PublishRelease { tag } => {
+                if !allow_publish {
+                    let message = "publishing a release needs confirmation".to_string();
+                    log.push(format!("{}. failed: {message}", i + 1));
+                    error = Some(message);
+                    break;
+                }
+                let gh = match require_github_context(app, root, "publish a release").await {
+                    Ok(context) => context,
+                    Err(message) => {
+                        log.push(format!("{}. failed: {message}", i + 1));
+                        error = Some(message);
+                        break;
+                    }
+                };
+                let token = gh.token.as_deref().unwrap_or_default();
+                let details = match github::releases::by_tag(&gh.host, token, &gh.repo, tag).await {
+                    Ok(details) => details,
+                    Err(github_error) => {
+                        log.push(format!("{}. failed: {github_error}", i + 1));
+                        error = Some(github_error.to_string());
+                        break;
+                    }
+                };
+                let Some(details) = details else {
+                    let message = format!("no release exists for tag `{tag}`");
+                    log.push(format!("{}. failed: {message}", i + 1));
+                    error = Some(message);
+                    break;
+                };
+                if !details.draft {
+                    log.push(format!("{}. release `{tag}` is already published", i + 1));
+                    Ok(())
+                } else {
+                    match github::releases::publish(&gh.host, token, &gh.repo, details.id).await {
+                        Ok(link) => {
+                            log.push(format!(
+                                "{}. published release `{tag}`: {}",
+                                i + 1,
+                                link.url
+                            ));
+                            Ok(())
+                        }
+                        Err(error) => Err(error.to_string()),
+                    }
+                }
             }
             PlannedStep::Push { branch } => {
                 let branch = match branch.clone().filter(|b| !b.is_empty()) {
@@ -966,6 +1109,14 @@ mod tests {
     }
 
     #[test]
+    fn parses_release_actions() {
+        let raw = r#"{"rationale":"draft then publish","steps":[{"kind":"createRelease","tag":"v1.0.0","title":"v1.0.0","notes":"What is new","prerelease":false},{"kind":"publishRelease","tag":"v1.0.0"}]}"#;
+        let plan = parse_plan(raw).unwrap();
+        assert!(matches!(plan.steps[0], PlannedStep::CreateRelease { .. }));
+        assert!(matches!(plan.steps[1], PlannedStep::PublishRelease { .. }));
+    }
+
+    #[test]
     fn parses_stage_all() {
         let raw = r#"{"rationale":"stage then commit","steps":[{"kind":"stageAll"},{"kind":"commit","message":"feat: x"}]}"#;
         let plan = parse_plan(raw).unwrap();
@@ -1021,7 +1172,7 @@ mod tests {
                 reason: "done".into(),
             },
         ];
-        let result = execute(root, &steps, false, None).await;
+        let result = execute(root, &steps, false, false, None).await;
 
         assert!(result.error.is_none(), "log: {:?}", result.log);
         assert_eq!(result.state.summary.branch, "feat/agent-test");
@@ -1042,7 +1193,7 @@ mod tests {
                 message: "feat: add a".into(),
             },
         ];
-        let result = execute(root, &steps, true, None).await;
+        let result = execute(root, &steps, true, false, None).await;
 
         assert!(result.error.is_none(), "log: {:?}", result.log);
         assert_eq!(result.state.commits.len(), 1);
@@ -1072,12 +1223,43 @@ mod tests {
                 name: "main".into(),
             },
         ];
-        let result = execute(root, &steps, true, None).await;
+        let result = execute(root, &steps, true, false, None).await;
 
         assert!(result.error.is_none(), "log: {:?}", result.log);
         assert_eq!(result.state.summary.branch, "main");
         let tags = git::tags(root).await.unwrap();
         assert!(tags.iter().any(|tag| tag.name == "v0.1.0-test"));
+    }
+
+    #[tokio::test]
+    async fn publishing_a_release_needs_confirmation() {
+        let dir = repo();
+        let root = dir.path().to_str().unwrap();
+        let steps = vec![PlannedStep::PublishRelease {
+            tag: "v1.0.0".into(),
+        }];
+        let result = execute(root, &steps, false, false, None).await;
+        assert!(result
+            .error
+            .as_deref()
+            .is_some_and(|error| error.contains("confirmation")));
+    }
+
+    #[tokio::test]
+    async fn creating_a_release_needs_a_github_connection() {
+        let dir = repo();
+        let root = dir.path().to_str().unwrap();
+        let steps = vec![PlannedStep::CreateRelease {
+            tag: "v1.0.0".into(),
+            title: String::new(),
+            notes: String::new(),
+            prerelease: false,
+        }];
+        let result = execute(root, &steps, false, false, None).await;
+        assert!(result
+            .error
+            .as_deref()
+            .is_some_and(|error| error.contains("GitHub")));
     }
 
     #[tokio::test]
@@ -1090,7 +1272,7 @@ mod tests {
             })
             .collect();
 
-        let result = execute(root, &steps, false, None).await;
+        let result = execute(root, &steps, false, false, None).await;
 
         assert!(result.error.is_some());
         assert!(result.error.unwrap().contains("too many steps"));
@@ -1106,7 +1288,7 @@ mod tests {
         let steps = vec![PlannedStep::Commit {
             message: "feat: add a".into(),
         }];
-        let result = execute(root, &steps, false, None).await;
+        let result = execute(root, &steps, false, false, None).await;
 
         assert!(result.error.is_some());
         assert_eq!(result.state.commits.len(), 0);

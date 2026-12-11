@@ -9,6 +9,18 @@ cached or raw refusal. See CONTRIBUTING.md.
 
 ## Unreleased
 
+### GitHub
+
+- A draft release can now be published from the release details window, with the same
+  confirmation and warning as the Agent.
+
+### Agent
+
+- The Agent can create a draft GitHub release for a tag that is already on the remote. The
+  plan shows the release notes before anything runs, and the release stays a draft.
+- The Agent can publish an existing draft only after you switch on an explicit confirmation.
+  The plan warns that publishing cannot be undone and that assets may become read-only.
+
 ## 0.2.2 — 2026-12-11
 
 ### Agent

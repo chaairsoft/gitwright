@@ -192,12 +192,15 @@ pub async fn execute_plan(
     repo: String,
     steps: Vec<PlannedStep>,
     allow_protected: bool,
+    allow_publish: bool,
 ) -> Result<PlanResult, ApiError> {
-    let result = core_agent::execute(&repo, &steps, allow_protected, Some(&app)).await;
+    let result =
+        core_agent::execute(&repo, &steps, allow_protected, allow_publish, Some(&app)).await;
     let detail = serde_json::json!({
         "repo": &repo,
         "steps": steps.len(),
         "allowProtected": allow_protected,
+        "allowPublish": allow_publish,
         "log": result.log
     });
     audit_log::record(

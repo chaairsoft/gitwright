@@ -168,6 +168,8 @@ export type StepKind =
   | "pull"
   | "createTag"
   | "pushTag"
+  | "createRelease"
+  | "publishRelease"
   | "openPullRequest"
   | "noop";
 
@@ -182,6 +184,9 @@ export interface PlannedStep {
   body?: string;
   base?: string | null;
   draft?: boolean;
+  tag?: string;
+  notes?: string;
+  prerelease?: boolean;
 }
 
 export interface Plan {
@@ -297,6 +302,7 @@ export interface ReleasePreview {
 }
 
 export interface ReleaseDetails {
+  id: number;
   tagName: string;
   name: string;
   body: string;

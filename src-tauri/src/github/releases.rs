@@ -26,6 +26,7 @@ pub struct ReleaseAsset {
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct ReleaseDetails {
+    pub id: u64,
     pub tag_name: String,
     pub name: String,
     pub body: String,
@@ -42,6 +43,8 @@ pub struct ReleaseDetails {
 
 #[derive(Deserialize)]
 struct ApiReleaseDetails {
+    #[serde(default)]
+    id: u64,
     #[serde(default)]
     tag_name: String,
     #[serde(default)]
@@ -146,6 +149,69 @@ pub async fn create(
     })
 }
 
+/// True when the tag ref exists on GitHub. Used before creating a release so
+/// the release is never attached to a tag that was only created locally.
+pub async fn tag_exists(
+    host: &GitHubHost,
+    token: &str,
+    repo: &GitHubRepo,
+    tag: &str,
+) -> Result<bool, GitHubError> {
+    let tag = tag.trim();
+    if tag.is_empty() {
+        return Err(GitHubError::Message("the tag name is empty".into()));
+    }
+    let client = client::client()?;
+    let response = client::request(
+        &client,
+        reqwest::Method::GET,
+        format!(
+            "{}/repos/{}/git/ref/tags/{}",
+            host.api_base,
+            repo.path(),
+            encode_segment(tag)
+        ),
+        token,
+    )
+    .send()
+    .await
+    .map_err(|error| GitHubError::Network(error.to_string()))?;
+    if response.status() == reqwest::StatusCode::NOT_FOUND {
+        return Ok(false);
+    }
+    client::ensure_success(response).await?;
+    Ok(true)
+}
+
+/// Publishes a draft release. With immutable releases enabled on the
+/// repository, this is the point of no return: assets can no longer change.
+pub async fn publish(
+    host: &GitHubHost,
+    token: &str,
+    repo: &GitHubRepo,
+    id: u64,
+) -> Result<ReleaseLink, GitHubError> {
+    let client = client::client()?;
+    let response = client::request(
+        &client,
+        reqwest::Method::PATCH,
+        format!("{}/repos/{}/releases/{id}", host.api_base, repo.path()),
+        token,
+    )
+    .json(&serde_json::json!({ "draft": false }))
+    .send()
+    .await
+    .map_err(|error| GitHubError::Network(error.to_string()))?;
+    let response = client::ensure_success(response).await?;
+    let release: ApiRelease = response
+        .json()
+        .await
+        .map_err(|error| GitHubError::Message(format!("could not read the release: {error}")))?;
+    Ok(ReleaseLink {
+        url: release.html_url,
+    })
+}
+
 /// Reads the release attached to a tag. A tag without a release returns None.
 pub async fn by_tag(
     host: &GitHubHost,
@@ -181,6 +247,7 @@ pub async fn by_tag(
         .await
         .map_err(|error| GitHubError::Message(format!("could not read the release: {error}")))?;
     Ok(Some(ReleaseDetails {
+        id: raw.id,
         tag_name: raw.tag_name,
         name: if raw.name.is_empty() {
             tag.to_string()

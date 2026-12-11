@@ -120,6 +120,7 @@ pub fn run() {
             create_pull_request,
             merge_pull_request,
             create_release,
+            publish_release,
             release_by_tag,
             release_preview,
             release_apply,

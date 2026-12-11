@@ -149,7 +149,7 @@ model and GitHub, and is fully bilingual (English/Arabic with true RTL).
 
 | | |
 |---|---|
-| ✅ Fixed action set | Branch, stage, commit, push, fetch, pull, tag, push tag and pull-request actions only — no free-form command field |
+| ✅ Fixed action set | Branch, stage, commit, push, fetch, pull, tag, push tag, draft/publish release and pull-request actions only — no free-form command field |
 | ✅ Human approval | Nothing runs before **Run plan**; every step is shown with its details |
 | ✅ Double validation | Every step is checked again in Rust before it runs |
 | ✅ Multi-turn chat | Previous turns are passed to the planner as context |
@@ -204,7 +204,7 @@ model and GitHub, and is fully bilingual (English/Arabic with true RTL).
 | ✅ PR editing | Draft ↔ ready, close/reopen, edit description |
 | ✅ Merge | Merge / squash / rebase, optional branch deletion |
 | ✅ Auto-merge | Where the repository allows it |
-| ✅ Releases | Create a release with AI-drafted notes |
+| ✅ Releases | Create a release with AI-drafted notes, and publish a draft with a clear confirmation |
 | ✅ Publish | Create a public or private repository and push the branch |
 | ✅ Visibility | Public, private or internal badge in the header |
 | ✅ GitHub session | Account, token permissions, rate limits and reset time, with a live connection test |
@@ -313,7 +313,7 @@ These are deliberate or known gaps — not marketing omissions.
 
 ### Testing and security limits
 
-- **123 Rust tests and 30 frontend tests, but no E2E yet.** End-to-end coverage is still missing.
+- **127 Rust tests and 30 frontend tests, but no E2E yet.** End-to-end coverage is still missing.
 - Secret redaction before sending context to the model is **heuristic** (markers and
   patterns). Very short or unlabelled secrets can slip through.
 - The app inherits your Git identity: it can reach anything your credentials can. There are
@@ -574,7 +574,7 @@ reset from `Settings → Appearance`.
 ## Tests and CI
 
 ```bash
-cargo test --manifest-path src-tauri/Cargo.toml     # 123 Rust tests
+cargo test --manifest-path src-tauri/Cargo.toml     # 127 Rust tests
 npm test                                            # 30 frontend tests (Vitest)
 npm run build                                       # typecheck + production bundle
 ```

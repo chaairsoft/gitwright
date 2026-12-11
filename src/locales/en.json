@@ -956,5 +956,15 @@
   "release.prepare.findOtherHint": "README, docs, configs and files without a known version format. They stay unselected until you choose them.",
   "release.prepare.otherSearching": "Searching other files…",
   "release.prepare.otherFound": "{count} other file(s) found — select the ones to update.",
-  "release.prepare.otherNone": "No other file contains this version."
+  "release.prepare.otherNone": "No other file contains this version.",
+  "agent.step.createRelease": "Create draft release {tag}",
+  "agent.step.publishRelease": "Publish release {tag}",
+  "agent.publishWarn": "Publishing makes the release public and cannot be undone. If the repository uses immutable releases, its assets become read-only. Make sure the build finished and the assets are uploaded first.",
+  "agent.allowPublish": "Allow publishing this release",
+  "repo.releasePublish": "Publish draft",
+  "repo.releasePublishConfirm": "Publish now",
+  "repo.releasePublishWarn": "Publishing makes this release public and cannot be undone. If the repository uses immutable releases, its assets become read-only. Make sure the build finished and the assets are uploaded first.",
+  "repo.releasePublishDone": "Release {tag} is now published.",
+  "error.releasePublishConfirm": "Publishing a release needs confirmation.",
+  "error.releaseNotFound": "No release exists for this tag."
 }

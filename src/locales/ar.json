@@ -956,5 +956,15 @@
   "release.prepare.findOtherHint": "README والوثائق والإعدادات والملفات التي لا تملك صيغة إصدار معروفة. تبقى غير محددة حتى تختارها.",
   "release.prepare.otherSearching": "يبحث في الملفات الأخرى…",
   "release.prepare.otherFound": "وُجد {count} ملف/ملفات أخرى — اختر ما تريد تحديثه.",
-  "release.prepare.otherNone": "لا يوجد ملف آخر يحتوي على هذا الإصدار."
+  "release.prepare.otherNone": "لا يوجد ملف آخر يحتوي على هذا الإصدار.",
+  "agent.step.createRelease": "إنشاء إصدار draft {tag}",
+  "agent.step.publishRelease": "نشر الإصدار {tag}",
+  "agent.publishWarn": "النشر يجعل الإصدار عامًا ولا يمكن التراجع عنه. إذا كان المستودع يستخدم إصدارات غير قابلة للتعديل، تصبح أصوله للقراءة فقط. تأكد من انتهاء البناء ورفع الأصول أولًا.",
+  "agent.allowPublish": "السماح بنشر هذا الإصدار",
+  "repo.releasePublish": "نشر الـdraft",
+  "repo.releasePublishConfirm": "انشر الآن",
+  "repo.releasePublishWarn": "النشر يجعل هذا الإصدار عامًا ولا يمكن التراجع عنه. إذا كان المستودع يستخدم إصدارات غير قابلة للتعديل، تصبح أصوله للقراءة فقط. تأكد من انتهاء البناء ورفع الأصول أولًا.",
+  "repo.releasePublishDone": "تم نشر الإصدار {tag}.",
+  "error.releasePublishConfirm": "نشر الإصدار يحتاج إلى تأكيد.",
+  "error.releaseNotFound": "لا يوجد إصدار لهذا الـtag."
 }

@@ -221,6 +221,57 @@ pub async fn release_by_tag(
     .map_err(e)
 }
 
+fn require_publish_confirmation(confirm: bool) -> Result<(), ApiError> {
+    if confirm {
+        Ok(())
+    } else {
+        Err(ApiError::new(
+            "releasePublishConfirm",
+            "publishing a release needs confirmation",
+        ))
+    }
+}
+
+/// Publishes a draft release from the release details window. The UI must
+/// pass `confirm: true` after showing the irreversible-action warning.
+#[tauri::command]
+pub async fn publish_release(
+    app: AppHandle,
+    repo: String,
+    tag: String,
+    confirm: bool,
+) -> Result<ReleaseLink, ApiError> {
+    let detail = serde_json::json!({
+        "repo": &repo,
+        "tag": &tag,
+        "confirm": confirm,
+    });
+    let res = async {
+        require_publish_confirmation(confirm)?;
+        let ctx = github_context(&app, &repo).await?;
+        let token = ctx.token.as_deref().unwrap_or_default();
+        let details = github::releases::by_tag(&ctx.host, token, &ctx.repo, &tag)
+            .await
+            .map_err(ApiError::from)?;
+        let Some(details) = details else {
+            return Err(ApiError::new(
+                "releaseNotFound",
+                "no release exists for this tag",
+            ));
+        };
+        if !details.draft {
+            return Ok(ReleaseLink {
+                url: details.html_url,
+            });
+        }
+        github::releases::publish(&ctx.host, token, &ctx.repo, details.id)
+            .await
+            .map_err(ApiError::from)
+    }
+    .await;
+    audit(&app, "publish_release", detail, res)
+}
+
 #[tauri::command]
 pub async fn pull_request_details(
     app: AppHandle,
@@ -438,4 +489,15 @@ pub async fn github_account(app: AppHandle, host: String) -> Result<GitHubAccoun
     github::account::viewer(&host, &token)
         .await
         .map_err(ApiError::from)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn publishing_a_release_needs_confirmation() {
+        assert!(require_publish_confirmation(false).is_err());
+        assert!(require_publish_confirmation(true).is_ok());
+    }
 }
