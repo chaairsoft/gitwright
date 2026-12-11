@@ -9,7 +9,12 @@ cached or raw refusal. See CONTRIBUTING.md.
 
 ## Unreleased
 
-## 0.2.2 — 2026-12-11
+## 0.2.3 — 2026-12-11
+
+### Windows
+
+- Opening the app no longer creates a console window for every Git command. Git now runs
+  hidden on Windows.
 
 ### Agent
 
