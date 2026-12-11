@@ -10,6 +10,11 @@ head check, immutable, cached or raw refusal. See CONTRIBUTING.md.
 
 ## Unreleased
 
+### GitHub
+
+- **Fixed** — Draft releases are now found in the release details window, so Publish draft
+  appears for a release created by the workflow.
+
 ## 0.2.4 — 2026-12-11
 
 ### GitHub

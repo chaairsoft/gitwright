@@ -213,6 +213,10 @@ pub async fn publish(
 }
 
 /// Reads the release attached to a tag. A tag without a release returns None.
+///
+/// The `/releases/tags/{tag}` endpoint does not return draft releases, so a
+/// 404 falls back to the release list. Drafts are only visible to tokens with
+/// push access, which is exactly the token this app uses.
 pub async fn by_tag(
     host: &GitHubHost,
     token: &str,
@@ -224,6 +228,7 @@ pub async fn by_tag(
         return Err(GitHubError::Message("the tag name is empty".into()));
     }
     let client = client::client()?;
+
     let response = client::request(
         &client,
         reqwest::Method::GET,
@@ -238,15 +243,42 @@ pub async fn by_tag(
     .send()
     .await
     .map_err(|error| GitHubError::Network(error.to_string()))?;
-    if response.status() == reqwest::StatusCode::NOT_FOUND {
-        return Ok(None);
+
+    if response.status() != reqwest::StatusCode::NOT_FOUND {
+        let response = client::ensure_success(response).await?;
+        let raw: ApiReleaseDetails = response.json().await.map_err(|error| {
+            GitHubError::Message(format!("could not read the release: {error}"))
+        })?;
+        return Ok(Some(details_from_api(raw, tag)));
     }
+
+    // Draft releases are omitted by the tag endpoint. Find it in the list.
+    let response = client::request(
+        &client,
+        reqwest::Method::GET,
+        format!(
+            "{}/repos/{}/releases?per_page=100",
+            host.api_base,
+            repo.path()
+        ),
+        token,
+    )
+    .send()
+    .await
+    .map_err(|error| GitHubError::Network(error.to_string()))?;
     let response = client::ensure_success(response).await?;
-    let raw: ApiReleaseDetails = response
+    let raw: Vec<ApiReleaseDetails> = response
         .json()
         .await
-        .map_err(|error| GitHubError::Message(format!("could not read the release: {error}")))?;
-    Ok(Some(ReleaseDetails {
+        .map_err(|error| GitHubError::Message(format!("could not read the releases: {error}")))?;
+    Ok(raw
+        .into_iter()
+        .find(|release| release.tag_name == tag)
+        .map(|release| details_from_api(release, tag)))
+}
+
+fn details_from_api(raw: ApiReleaseDetails, tag: &str) -> ReleaseDetails {
+    ReleaseDetails {
         id: raw.id,
         tag_name: raw.tag_name,
         name: if raw.name.is_empty() {
@@ -275,7 +307,7 @@ pub async fn by_tag(
                 download_count: asset.download_count,
             })
             .collect(),
-    }))
+    }
 }
 
 fn encode_segment(value: &str) -> String {
