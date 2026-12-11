@@ -17,7 +17,13 @@ import {
 import { useStore } from "@/lib/store";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { api, errorText } from "@/lib/ipc";
-import type { CompareResult, ReflogEntry, RemoteInfo, TagInfo } from "@/lib/types";
+import type {
+  CompareResult,
+  ReflogEntry,
+  ReleaseSummary,
+  RemoteInfo,
+  TagInfo,
+} from "@/lib/types";
 import { cn, timeAgo } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -63,6 +69,7 @@ function RepoPanelBase() {
   const [busy, setBusy] = useState<string | null>(null);
 
   const [tags, setTags] = useState<TagInfo[]>([]);
+  const [releases, setReleases] = useState<ReleaseSummary[]>([]);
   const [reflog, setReflog] = useState<ReflogEntry[]>([]);
   const [remotes, setRemotes] = useState<RemoteInfo[]>([]);
   const [compare, setCompare] = useState<CompareResult | null>(null);
@@ -72,6 +79,7 @@ function RepoPanelBase() {
   const [tagTarget, setTagTarget] = useState("");
   const [deleteTag, setDeleteTag] = useState<TagInfo | null>(null);
   const [releaseTag, setReleaseTag] = useState<string | null>(null);
+  const [publishOnOpen, setPublishOnOpen] = useState(false);
   const [releaseOpen, setReleaseOpen] = useState(false);
   const [prepareOpen, setPrepareOpen] = useState(false);
 
@@ -90,6 +98,7 @@ function RepoPanelBase() {
 
   const root = state?.summary.root;
   const branches = state?.branches ?? [];
+  const releaseByTag = new Map(releases.map((release) => [release.tagName, release]));
 
   const run = async (label: string, fn: () => Promise<void>) => {
     setBusy(label);
@@ -105,7 +114,14 @@ function RepoPanelBase() {
   useEffect(() => {
     if (!root) return;
     if (section === "tags") {
-      void run("Loading tags…", async () => setTags(await api.listTags(root)));
+      void run("Loading tags…", async () => {
+        setTags(await api.listTags(root));
+        try {
+          setReleases(await api.listReleases(root));
+        } catch {
+          setReleases([]);
+        }
+      });
     } else if (section === "reflog") {
       void run("Loading reflog…", async () => setReflog(await api.reflog(root)));
     } else if (section === "remotes") {
@@ -244,10 +260,12 @@ function RepoPanelBase() {
               <Empty>{t("repo.noTags")}</Empty>
             ) : (
               <div className="space-y-1">
-                {tags.map((tag) => (
+                {tags.map((tag) => {
+                  const release = releaseByTag.get(tag.name);
+                  return (
                   <div
                     key={tag.name}
-                    className="group flex items-center gap-2 rounded-md border border-border bg-card/40 px-2 py-1.5"
+                    className="group flex flex-wrap items-center gap-2 rounded-md border border-border bg-card/40 px-2 py-1.5"
                   >
                     <Tag className="size-3 shrink-0 text-primary/80" />
                     <span className="font-mono text-[11.5px] text-foreground/90">{tag.name}</span>
@@ -278,10 +296,47 @@ function RepoPanelBase() {
                         </button>
                       </Tip>
                     )}
+                    {release ? (
+                      <span
+                        className={cn(
+                          "shrink-0 rounded px-1 text-[9px] font-medium",
+                          release.draft
+                            ? "bg-warning/10 text-warning"
+                            : "bg-primary/10 text-primary",
+                        )}
+                      >
+                        {release.draft
+                          ? t("repo.releaseDraft")
+                          : t("repo.releasePublishedBadge")}
+                      </span>
+                    ) : null}
+                    {release?.prerelease ? (
+                      <span className="shrink-0 rounded bg-muted/60 px-1 text-[9px] font-medium text-muted-foreground">
+                        {t("repo.releasePrerelease")}
+                      </span>
+                    ) : null}
+                    {release?.draft ? (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-5 shrink-0 gap-1 px-1.5 text-[9.5px]"
+                        onClick={() => {
+                          setPublishOnOpen(true);
+                          setReleaseTag(tag.name);
+                        }}
+                        disabled={!!busy}
+                      >
+                        <Rocket className="size-2.5" />
+                        {t("repo.releasePublish")}
+                      </Button>
+                    ) : null}
                     <Tip label={t("repo.releaseDetails")}>
                       <button
                         className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
-                        onClick={() => setReleaseTag(tag.name)}
+                        onClick={() => {
+                          setPublishOnOpen(false);
+                          setReleaseTag(tag.name);
+                        }}
                       >
                         <FileText className="size-3" />
                       </button>
@@ -295,7 +350,8 @@ function RepoPanelBase() {
                       </button>
                     </Tip>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
@@ -718,8 +774,20 @@ function RepoPanelBase() {
       <ReleaseDetailsDialog
         open={releaseTag !== null}
         tag={releaseTag ?? ""}
+        initialPublish={publishOnOpen}
+        onPublished={() => {
+          if (root) {
+            void api
+              .listReleases(root)
+              .then(setReleases)
+              .catch(() => undefined);
+          }
+        }}
         onOpenChange={(open) => {
-          if (!open) setReleaseTag(null);
+          if (!open) {
+            setReleaseTag(null);
+            setPublishOnOpen(false);
+          }
         }}
       />
 

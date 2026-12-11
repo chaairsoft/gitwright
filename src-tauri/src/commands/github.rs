@@ -205,6 +205,21 @@ pub fn cancel_release_download(state: State<'_, AssetDownloadState>) {
 }
 
 #[tauri::command]
+pub async fn list_releases(
+    app: AppHandle,
+    repo: String,
+) -> Result<Vec<github::releases::ReleaseSummary>, ApiError> {
+    let ctx = github_context(&app, &repo).await?;
+    github::releases::list(
+        &ctx.host,
+        ctx.token.as_deref().unwrap_or_default(),
+        &ctx.repo,
+    )
+    .await
+    .map_err(e)
+}
+
+#[tauri::command]
 pub async fn release_by_tag(
     app: AppHandle,
     repo: String,

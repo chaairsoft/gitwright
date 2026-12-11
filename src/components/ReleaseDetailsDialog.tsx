@@ -39,10 +39,15 @@ export function ReleaseDetailsDialog({
   open,
   onOpenChange,
   tag,
+  initialPublish = false,
+  onPublished,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   tag: string;
+  /** Open with the irreversible-publish warning already expanded. */
+  initialPublish?: boolean;
+  onPublished?: () => void;
 }) {
   const root = useStore((s) => s.state?.summary.root);
   const { t, locale } = useI18n();
@@ -70,7 +75,7 @@ export function ReleaseDetailsDialog({
     setDownloading(null);
     setDownloaded(null);
     setPublishing(false);
-    setConfirmPublish(false);
+    setConfirmPublish(initialPublish);
     api
       .releaseByTag(root, tag)
       .then((value) => {
@@ -85,7 +90,7 @@ export function ReleaseDetailsDialog({
     return () => {
       cancelled = true;
     };
-  }, [open, root, tag]);
+  }, [open, root, tag, initialPublish]);
 
   const handleOpenChange = (next: boolean) => {
     if (!next && downloading) void api.cancelReleaseDownload();
@@ -154,6 +159,7 @@ export function ReleaseDetailsDialog({
       setRelease((previous) => (previous ? { ...previous, draft: false } : previous));
       const updated = await api.releaseByTag(root, release.tagName);
       if (updated) setRelease(updated);
+      onPublished?.();
     } catch (err) {
       toast("error", errorText(err));
     } finally {

@@ -14,6 +14,8 @@ head check, immutable, cached or raw refusal. See CONTRIBUTING.md.
 
 - **Fixed** — Draft releases are now found in the release details window, so Publish draft
   appears for a release created by the workflow.
+- **Improved** — Each tag shows whether its release is Draft or Published, and a draft can be
+  published from the tag row.
 
 ## 0.2.4 — 2026-12-11
 

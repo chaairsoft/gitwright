@@ -23,6 +23,20 @@ pub struct ReleaseAsset {
     pub download_count: u64,
 }
 
+/// A release as shown in the tag list. Drafts are included when the token
+/// has push access.
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct ReleaseSummary {
+    pub tag_name: String,
+    pub name: String,
+    pub draft: bool,
+    pub prerelease: bool,
+    pub html_url: String,
+    #[serde(default)]
+    pub published_at: Option<String>,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct ReleaseDetails {
@@ -210,6 +224,52 @@ pub async fn publish(
     Ok(ReleaseLink {
         url: release.html_url,
     })
+}
+
+/// Lists the latest releases for the tag list. The endpoint includes drafts
+/// for tokens with push access.
+pub async fn list(
+    host: &GitHubHost,
+    token: &str,
+    repo: &GitHubRepo,
+) -> Result<Vec<ReleaseSummary>, GitHubError> {
+    let client = client::client()?;
+    let response = client::request(
+        &client,
+        reqwest::Method::GET,
+        format!(
+            "{}/repos/{}/releases?per_page=100",
+            host.api_base,
+            repo.path()
+        ),
+        token,
+    )
+    .send()
+    .await
+    .map_err(|error| GitHubError::Network(error.to_string()))?;
+    let response = client::ensure_success(response).await?;
+    let raw: Vec<ApiReleaseDetails> = response
+        .json()
+        .await
+        .map_err(|error| GitHubError::Message(format!("could not read the releases: {error}")))?;
+    Ok(raw
+        .into_iter()
+        .map(|release| {
+            let tag = release.tag_name;
+            ReleaseSummary {
+                name: if release.name.is_empty() {
+                    tag.clone()
+                } else {
+                    release.name
+                },
+                tag_name: tag,
+                draft: release.draft,
+                prerelease: release.prerelease,
+                html_url: release.html_url,
+                published_at: release.published_at,
+            }
+        })
+        .collect())
 }
 
 /// Reads the release attached to a tag. A tag without a release returns None.

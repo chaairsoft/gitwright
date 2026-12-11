@@ -968,5 +968,6 @@
   "error.releaseNotFound": "لا يوجد إصدار لهذا الـtag.",
   "error.pathOutsideRepo": "هذا المسار خارج المستودع المفتوح.",
   "error.pathOpenFailed": "تعذّر فتح هذا المسار.",
-  "header.githubAuthRequired": "اربط حساب GitHub من Settings → Git status لاستخدام fetch وpull وpush عبر HTTPS، أو استخدم remote عبر SSH."
+  "header.githubAuthRequired": "اربط حساب GitHub من Settings → Git status لاستخدام fetch وpull وpush عبر HTTPS، أو استخدم remote عبر SSH.",
+  "repo.releasePublishedBadge": "منشور"
 }

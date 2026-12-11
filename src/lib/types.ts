@@ -301,6 +301,15 @@ export interface ReleasePreview {
   warnings: ReleaseWarning[];
 }
 
+export interface ReleaseSummary {
+  tagName: string;
+  name: string;
+  draft: boolean;
+  prerelease: boolean;
+  htmlUrl: string;
+  publishedAt: string | null;
+}
+
 export interface ReleaseDetails {
   id: number;
   tagName: string;

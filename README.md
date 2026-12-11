@@ -173,7 +173,7 @@ model and GitHub, and is fully bilingual (English/Arabic with true RTL).
 | ✅ Fetch / pull / push | Upstream setup, ahead/behind counts, clear errors |
 | ✅ Stash | Push (incl. untracked), list, apply, pop, drop |
 | ✅ Discard | Per file, with confirmation and protection against paths outside the repository |
-| ✅ Tags | Create, list, delete (local), push one to the remote, see whether it is already on the remote, open its GitHub release notes, download its assets, and create a release |
+| ✅ Tags | Create, list, delete (local), push one to the remote, see whether it is already on the remote, open its GitHub release notes, download its assets, create a release, and see or publish a draft from the tag row |
 | ✅ Release prep | Find version files in any project (npm, Cargo, Python, Composer, Pub, .NET, Gradle, Ruby, Helm and more) using the project `.gitignore`, preview each edit, update only what you select, and move the changelog out of Unreleased. Nothing is committed, tagged or published |
 | ✅ Remotes | Add, edit URL, remove, multiple remotes |
 | ✅ Files | Browse files while respecting `.gitignore`, create/rename/delete files and folders, and edit in the built-in editor with syntax highlighting for JS/TS, JSON, HTML, CSS, Markdown, YAML, XML, Vue, Rust, Python, Go, C/C++, Java, PHP, SQL, Shell, TOML, `.env`, Dockerfile and more, plus search and ⌘S |

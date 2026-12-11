@@ -123,6 +123,7 @@ pub fn run() {
             merge_pull_request,
             create_release,
             publish_release,
+            list_releases,
             release_by_tag,
             release_preview,
             release_apply,

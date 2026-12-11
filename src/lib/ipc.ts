@@ -31,6 +31,7 @@ import type {
   ReleaseDetails,
   ReleaseLink,
   ReleasePreview,
+  ReleaseSummary,
   RemoteBranch,
   GitHubRemote,
   GitHubRates,
@@ -182,6 +183,8 @@ export const api = {
     call<ReleaseLink>("create_release", { repo, spec }),
   releaseByTag: (repo: string, tag: string) =>
     call<ReleaseDetails | null>("release_by_tag", { repo, tag }),
+  listReleases: (repo: string) =>
+    call<ReleaseSummary[]>("list_releases", { repo }),
   publishRelease: (repo: string, tag: string, confirm: boolean) =>
     call<ReleaseLink>("publish_release", { repo, tag, confirm }),
   releasePreview: (
