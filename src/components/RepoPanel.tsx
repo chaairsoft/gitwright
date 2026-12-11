@@ -275,6 +275,21 @@ function RepoPanelBase() {
                     <span className="min-w-0 flex-1 truncate text-[10.5px] text-muted-foreground">
                       {tag.subject}
                     </span>
+                    {release?.draft ? (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-5 shrink-0 gap-1 px-1.5 text-[9.5px]"
+                        onClick={() => {
+                          setPublishOnOpen(true);
+                          setReleaseTag(tag.name);
+                        }}
+                        disabled={!!busy}
+                      >
+                        <Rocket className="size-2.5" />
+                        {t("repo.releasePublish")}
+                      </Button>
+                    ) : null}
                     {release ? (
                       <span
                         className={cn(
@@ -326,21 +341,6 @@ function RepoPanelBase() {
                         <FileText className="size-3" />
                       </button>
                     </Tip>
-                    {release?.draft ? (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="h-5 shrink-0 gap-1 px-1.5 text-[9.5px]"
-                        onClick={() => {
-                          setPublishOnOpen(true);
-                          setReleaseTag(tag.name);
-                        }}
-                        disabled={!!busy}
-                      >
-                        <Rocket className="size-2.5" />
-                        {t("repo.releasePublish")}
-                      </Button>
-                    ) : null}
                     <Tip label={t("repo.deleteTag")}>
                       <button
                         className="rounded p-1 text-muted-foreground hover:bg-destructive/15 hover:text-destructive"
