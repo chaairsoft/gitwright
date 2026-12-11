@@ -30,6 +30,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ReleaseDetailsDialog } from "@/components/ReleaseDetailsDialog";
 import { PrepareReleaseDialog } from "@/components/PrepareReleaseDialog";
+import { PublishReleaseDialog } from "@/components/PublishReleaseDialog";
 import { ReleaseDialog } from "@/components/ReleaseDialog";
 import { Tip } from "@/components/ui/tooltip";
 import {
@@ -79,7 +80,7 @@ function RepoPanelBase() {
   const [tagTarget, setTagTarget] = useState("");
   const [deleteTag, setDeleteTag] = useState<TagInfo | null>(null);
   const [releaseTag, setReleaseTag] = useState<string | null>(null);
-  const [publishOnOpen, setPublishOnOpen] = useState(false);
+  const [publishTag, setPublishTag] = useState<string | null>(null);
   const [releaseOpen, setReleaseOpen] = useState(false);
   const [prepareOpen, setPrepareOpen] = useState(false);
 
@@ -99,6 +100,13 @@ function RepoPanelBase() {
   const root = state?.summary.root;
   const branches = state?.branches ?? [];
   const releaseByTag = new Map(releases.map((release) => [release.tagName, release]));
+  const reloadReleases = () => {
+    if (!root) return;
+    void api
+      .listReleases(root)
+      .then(setReleases)
+      .catch(() => undefined);
+  };
 
   const run = async (label: string, fn: () => Promise<void>) => {
     setBusy(label);
@@ -280,10 +288,7 @@ function RepoPanelBase() {
                         variant="outline"
                         size="sm"
                         className="h-5 shrink-0 gap-1 px-1.5 text-[9.5px]"
-                        onClick={() => {
-                          setPublishOnOpen(true);
-                          setReleaseTag(tag.name);
-                        }}
+                        onClick={() => setPublishTag(tag.name)}
                         disabled={!!busy}
                       >
                         <Rocket className="size-2.5" />
@@ -333,10 +338,7 @@ function RepoPanelBase() {
                     <Tip label={t("repo.releaseDetails")}>
                       <button
                         className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
-                        onClick={() => {
-                          setPublishOnOpen(false);
-                          setReleaseTag(tag.name);
-                        }}
+                        onClick={() => setReleaseTag(tag.name)}
                       >
                         <FileText className="size-3" />
                       </button>
@@ -774,20 +776,18 @@ function RepoPanelBase() {
       <ReleaseDetailsDialog
         open={releaseTag !== null}
         tag={releaseTag ?? ""}
-        initialPublish={publishOnOpen}
-        onPublished={() => {
-          if (root) {
-            void api
-              .listReleases(root)
-              .then(setReleases)
-              .catch(() => undefined);
-          }
-        }}
+        onPublished={reloadReleases}
         onOpenChange={(open) => {
-          if (!open) {
-            setReleaseTag(null);
-            setPublishOnOpen(false);
-          }
+          if (!open) setReleaseTag(null);
+        }}
+      />
+
+      <PublishReleaseDialog
+        open={publishTag !== null}
+        tag={publishTag ?? ""}
+        onPublished={reloadReleases}
+        onOpenChange={(open) => {
+          if (!open) setPublishTag(null);
         }}
       />
 

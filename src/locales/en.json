@@ -969,5 +969,6 @@
   "error.pathOutsideRepo": "That path is outside the open repository.",
   "error.pathOpenFailed": "Could not open that path.",
   "header.githubAuthRequired": "Connect GitHub in Settings → Git status to use fetch, pull and push over HTTPS, or switch this remote to SSH.",
-  "repo.releasePublishedBadge": "Published"
+  "repo.releasePublishedBadge": "Published",
+  "repo.releasePublishTitle": "Publish release"
 }
