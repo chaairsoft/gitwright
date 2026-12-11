@@ -10,6 +10,8 @@ head check, immutable, cached or raw refusal. See CONTRIBUTING.md.
 
 ## Unreleased
 
+## 0.2.4 — 2026-12-11
+
 ### GitHub
 
 - **Fixed** — The GitHub sign-in button now appears in Settings → Git status before a
