@@ -1,5 +1,6 @@
 //! GitHub integration. This is the only hosting provider implemented.
 pub mod account;
+pub mod actions;
 pub mod agent_context;
 pub mod client;
 pub mod credentials;

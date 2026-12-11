@@ -33,6 +33,10 @@ head check, immutable, cached or raw refusal. See CONTRIBUTING.md.
   up; On remote stays next to the status and delete remains last.
 - **Improved** — Publishing a draft from the tag row now asks in a small confirmation window
   instead of opening the full release details window.
+- **New** — A new Actions tab lists workflow runs with live jobs and steps, filters, cancel,
+  re-run and re-run failed.
+- **New** — Tags show the release workflow status, and Publish draft waits until that workflow
+  succeeds.
 - **New** — The file editor now highlights Vue, XML, SQL, Java, C/C++, PHP, Go, Sass, TOML,
   `.env`, INI, shell, Dockerfile, diff, Ruby, Perl, Swift, Lua, Haskell, Clojure, PowerShell,
   Protobuf, Verilog, VHDL, Visual Basic and Stylus.

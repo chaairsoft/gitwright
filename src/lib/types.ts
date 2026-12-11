@@ -301,6 +301,49 @@ export interface ReleasePreview {
   warnings: ReleaseWarning[];
 }
 
+export interface WorkflowStep {
+  number: number;
+  name: string;
+  status: string;
+  conclusion: string | null;
+  startedAt: string | null;
+  completedAt: string | null;
+}
+
+export interface WorkflowJob {
+  id: number;
+  name: string;
+  status: string;
+  conclusion: string | null;
+  startedAt: string | null;
+  completedAt: string | null;
+  htmlUrl: string;
+  steps: WorkflowStep[];
+}
+
+export interface WorkflowRun {
+  id: number;
+  name: string;
+  displayTitle: string;
+  event: string;
+  status: string;
+  conclusion: string | null;
+  headBranch: string | null;
+  headSha: string;
+  runNumber: number;
+  runAttempt: number;
+  htmlUrl: string;
+  createdAt: string;
+  updatedAt: string;
+  actor: string | null;
+  path: string;
+}
+
+export interface WorkflowRunDetails {
+  run: WorkflowRun;
+  jobs: WorkflowJob[];
+}
+
 export interface ReleaseSummary {
   tagName: string;
   name: string;
@@ -355,6 +398,8 @@ export interface ReflogEntry {
 export interface TagInfo {
   name: string;
   shortOid: string;
+  /** Full SHA of the tagged commit. */
+  commitOid: string;
   subject: string;
   /** true when the tag exists on the default remote; null when unknown */
   onRemote: boolean | null;

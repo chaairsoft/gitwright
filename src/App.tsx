@@ -26,6 +26,7 @@ import {
   PanelRight,
   ShieldAlert,
   Upload,
+  Workflow,
   Wrench,
 } from "lucide-react";
 import { useStore, type TabKey } from "@/lib/store";
@@ -46,6 +47,12 @@ import { UpdateDialog } from "@/components/UpdateDialog";
 import { useUpdater } from "@/lib/updater";
 
 /** CodeMirror and its grammars load on the first visit to the Files tab. */
+const ActionsPanel = lazy(() =>
+  import("@/components/ActionsPanel").then((module) => ({
+    default: module.ActionsPanel,
+  })),
+);
+
 const FilesPanel = lazy(() =>
   import("@/components/FilesPanel").then((module) => ({
     default: module.FilesPanel,
@@ -352,6 +359,10 @@ export default function App() {
                         </span>
                       ) : null}
                     </TabsTrigger>
+                    <TabsTrigger value="actions">
+                      <Workflow className="size-3" />
+                      {t("app.tab.actions")}
+                    </TabsTrigger>
                     <TabsTrigger value="repo">
                       <Wrench className="size-3" />
                       {t("app.tab.repo")}
@@ -428,6 +439,17 @@ export default function App() {
                 {tab === "history" ? <HistoryPanel /> : null}
                 {tab === "pulls" ? (
                   <PullsPanel onOpenSettings={() => openSettingsTab("auth")} />
+                ) : null}
+                {tab === "actions" ? (
+                  <Suspense
+                    fallback={
+                      <div className="flex items-center justify-center py-10">
+                        <Loader2 className="size-4 animate-spin text-muted-foreground" />
+                      </div>
+                    }
+                  >
+                    <ActionsPanel onOpenSettings={() => openSettingsTab("auth")} />
+                  </Suspense>
                 ) : null}
                 {tab === "repo" ? <RepoPanel /> : null}
                 {tab === "agent" ? <AgentPanel /> : null}

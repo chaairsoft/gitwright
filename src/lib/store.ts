@@ -23,6 +23,7 @@ export type TabKey =
   | "files"
   | "history"
   | "pulls"
+  | "actions"
   | "repo"
   | "agent";
 
@@ -74,6 +75,10 @@ interface Store {
   busy: string | null;
   tab: TabKey;
   setTab: (tab: TabKey) => void;
+  /** Open the Actions tab with this run selected. */
+  pendingActionRun: number | null;
+  openActionRun: (id: number) => void;
+  consumeActionRun: () => void;
   /** A push was rejected because the remote has newer commits. */
   pushRejected: boolean;
   dismissPushRejected: () => void;
@@ -276,6 +281,7 @@ export const useStore = create<Store>((set, get) => {
   /** Everything that belongs to the currently open repository. */
   const closedRepo = () => ({
     state: null,
+    pendingActionRun: null,
     selected: null,
     diff: null,
     diffLoading: false,
@@ -316,6 +322,7 @@ export const useStore = create<Store>((set, get) => {
     booted: false,
     busy: null,
     tab: "changes",
+    pendingActionRun: null,
     pushRejected: false,
     conflictPath: null,
     selected: null,
@@ -444,6 +451,8 @@ export const useStore = create<Store>((set, get) => {
     dismissInit: () => set({ initPrompt: null }),
 
     setTab: (tab) => set({ tab }),
+    openActionRun: (id) => set({ tab: "actions", pendingActionRun: id }),
+    consumeActionRun: () => set({ pendingActionRun: null }),
     openConflict: (conflictPath) => set({ conflictPath }),
     closeConflict: () => set({ conflictPath: null }),
 

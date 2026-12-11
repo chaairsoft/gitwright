@@ -1,0 +1,770 @@
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  ExternalLink,
+  GitBranch,
+  Loader2,
+  RefreshCw,
+  RotateCcw,
+  Square,
+  Workflow,
+  XCircle,
+} from "lucide-react";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { useStore } from "@/lib/store";
+import { useI18n, type MessageKey } from "@/lib/i18n";
+import { api, errorCode, errorText } from "@/lib/ipc";
+import type { WorkflowJob, WorkflowRun, WorkflowRunDetails, WorkflowStep } from "@/lib/types";
+import { cn, timeAgo } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Tip } from "@/components/ui/tooltip";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+
+type StatusFilter = "all" | "running" | "success" | "failure" | "cancelled";
+
+function isActive(status: string) {
+  return status !== "completed";
+}
+
+function statusKey(status: string, conclusion: string | null): MessageKey {
+  const value = status === "completed" ? (conclusion ?? "unknown") : status;
+  switch (value) {
+    case "queued":
+    case "requested":
+    case "pending":
+      return "actions.status.queued";
+    case "waiting":
+      return "actions.status.waiting";
+    case "in_progress":
+      return "actions.status.running";
+    case "success":
+      return "actions.status.success";
+    case "failure":
+      return "actions.status.failure";
+    case "timed_out":
+      return "actions.status.timedOut";
+    case "startup_failure":
+      return "actions.status.startupFailure";
+    case "action_required":
+      return "actions.status.actionRequired";
+    case "cancelled":
+      return "actions.status.cancelled";
+    case "skipped":
+      return "actions.status.skipped";
+    case "neutral":
+    case "stale":
+      return "actions.status.neutral";
+    default:
+      return "actions.status.unknown";
+  }
+}
+
+function statusTone(status: string, conclusion: string | null): string {
+  if (isActive(status)) {
+    return status === "queued" || status === "waiting" || status === "requested"
+      ? "border-warning/25 bg-warning/10 text-warning"
+      : "border-primary/25 bg-primary/10 text-primary";
+  }
+  switch (conclusion) {
+    case "success":
+      return "border-success/25 bg-success/10 text-success";
+    case "failure":
+    case "timed_out":
+    case "startup_failure":
+    case "action_required":
+      return "border-destructive/25 bg-destructive/10 text-destructive";
+    default:
+      return "border-border bg-muted/50 text-muted-foreground";
+  }
+}
+
+function statusDotClass(status: string, conclusion: string | null): string {
+  if (isActive(status)) {
+    return status === "queued" || status === "waiting" || status === "requested"
+      ? "bg-warning"
+      : "bg-primary";
+  }
+  if (conclusion === "success") return "bg-success";
+  if (
+    conclusion === "failure" ||
+    conclusion === "timed_out" ||
+    conclusion === "startup_failure" ||
+    conclusion === "action_required"
+  ) {
+    return "bg-destructive";
+  }
+  return "bg-muted-foreground/60";
+}
+
+function StatusDot({ status, conclusion }: { status: string; conclusion: string | null }) {
+  if (isActive(status)) {
+    return <Loader2 className="size-3 shrink-0 animate-spin text-primary" />;
+  }
+  if (conclusion === "success") {
+    return <CheckCircle2 className="size-3 shrink-0 text-success" />;
+  }
+  if (
+    conclusion === "failure" ||
+    conclusion === "timed_out" ||
+    conclusion === "startup_failure" ||
+    conclusion === "action_required"
+  ) {
+    return <XCircle className="size-3 shrink-0 text-destructive" />;
+  }
+  if (conclusion === "cancelled") {
+    return <Square className="size-2.5 shrink-0 fill-current text-muted-foreground" />;
+  }
+  return <Clock className="size-3 shrink-0 text-muted-foreground" />;
+}
+
+function StatusBadge({
+  status,
+  conclusion,
+  t,
+}: {
+  status: string;
+  conclusion: string | null;
+  t: (key: MessageKey) => string;
+}) {
+  return (
+    <span
+      className={cn(
+        "inline-flex shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 text-[9.5px] font-medium",
+        statusTone(status, conclusion),
+      )}
+    >
+      {isActive(status) ? <Loader2 className="size-2.5 animate-spin" /> : null}
+      {t(statusKey(status, conclusion))}
+    </span>
+  );
+}
+
+function shortSha(sha: string) {
+  return sha ? sha.slice(0, 7) : "";
+}
+
+function durationText(start: string | null, end: string | null): string {
+  if (!start) return "";
+  const from = Date.parse(start);
+  const to = end ? Date.parse(end) : Date.now();
+  if (Number.isNaN(from) || Number.isNaN(to)) return "";
+  const seconds = Math.max(0, Math.round((to - from) / 1000));
+  if (seconds < 60) return `${seconds}s`;
+  const minutes = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+  if (minutes < 60) return `${minutes}m ${rest}s`;
+  const hours = Math.floor(minutes / 60);
+  return `${hours}h ${minutes % 60}m`;
+}
+
+function RunRow({
+  run,
+  busy,
+  onOpen,
+  onCancel,
+  onRerun,
+}: {
+  run: WorkflowRun;
+  busy: boolean;
+  onOpen: () => void;
+  onCancel: () => void;
+  onRerun: () => void;
+}) {
+  const { t, locale } = useI18n();
+  const active = isActive(run.status);
+  const failed =
+    run.conclusion === "failure" ||
+    run.conclusion === "timed_out" ||
+    run.conclusion === "startup_failure" ||
+    run.conclusion === "action_required";
+
+  return (
+    <div
+      className={cn(
+        "flex items-center gap-2 rounded-md border border-border bg-card/40 px-2 py-1.5 transition-colors hover:border-primary/25",
+        active && "border-primary/20",
+      )}
+    >
+      <span className={cn("size-1.5 shrink-0 rounded-full", statusDotClass(run.status, run.conclusion))} />
+      <button
+        type="button"
+        onClick={onOpen}
+        className="flex min-w-0 flex-1 items-center gap-2 text-start"
+      >
+        <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span className="truncate text-[11.5px] font-medium text-foreground">
+              {run.name || run.displayTitle}
+            </span>
+            <span className="shrink-0 text-[9.5px] text-muted-foreground/60">
+              #{run.runNumber}
+              {run.runAttempt > 1 ? ` · ${t("actions.attempt", { number: run.runAttempt })}` : ""}
+            </span>
+          </div>
+          <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[10px] text-muted-foreground">
+            {run.headBranch ? (
+              <span className="inline-flex min-w-0 items-center gap-0.5">
+                <GitBranch className="size-2.5 shrink-0" />
+                <span className="truncate font-mono">{run.headBranch}</span>
+              </span>
+            ) : null}
+            <span className="shrink-0 rounded bg-muted/60 px-1 font-mono text-[9px]">
+              {run.event}
+            </span>
+            <span className="shrink-0 font-mono text-[9px]">{shortSha(run.headSha)}</span>
+            {run.actor ? <span className="shrink-0">· {run.actor}</span> : null}
+            <span className="shrink-0">
+              · {timeAgo(Date.parse(run.createdAt) / 1000, locale)}
+            </span>
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <StatusBadge status={run.status} conclusion={run.conclusion} t={t} />
+          <span className="w-14 text-end text-[9.5px] text-muted-foreground">
+            {active
+              ? durationText(run.createdAt, null)
+              : durationText(run.createdAt, run.updatedAt)}
+          </span>
+        </div>
+      </button>
+      <div className="flex shrink-0 items-center gap-0.5">
+        {active ? (
+          <Tip label={t("actions.cancel")}>
+            <button
+              type="button"
+              className="rounded p-1 text-muted-foreground hover:bg-destructive/15 hover:text-destructive disabled:opacity-50"
+              onClick={onCancel}
+              disabled={busy}
+            >
+              <Square className="size-3" />
+            </button>
+          </Tip>
+        ) : (
+          <Tip label={failed ? t("actions.rerunFailed") : t("actions.rerun")}>
+            <button
+              type="button"
+              className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
+              onClick={onRerun}
+              disabled={busy}
+            >
+              <RotateCcw className="size-3" />
+            </button>
+          </Tip>
+        )}
+        <Tip label={t("actions.open")}>
+          <button
+            type="button"
+            className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+            onClick={() => void openUrl(run.htmlUrl)}
+          >
+            <ExternalLink className="size-3" />
+          </button>
+        </Tip>
+      </div>
+    </div>
+  );
+}
+
+function StepRow({ step, t }: { step: WorkflowStep; t: (key: MessageKey) => string }) {
+  return (
+    <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
+      <StatusDot status={step.status} conclusion={step.conclusion} />
+      <span className="min-w-0 flex-1 truncate">
+        {step.number}. {step.name}
+      </span>
+      <span className="shrink-0 text-[9px] text-muted-foreground/70">
+        {durationText(step.startedAt, step.completedAt)}
+      </span>
+    </div>
+  );
+}
+
+function JobCard({ job, t }: { job: WorkflowJob; t: (key: MessageKey) => string }) {
+  return (
+    <div className="rounded-md border border-border bg-background/40 px-2.5 py-2">
+      <div className="flex items-center gap-1.5">
+        <StatusDot status={job.status} conclusion={job.conclusion} />
+        <span className="min-w-0 flex-1 truncate text-[11px] font-medium text-foreground/90">
+          {job.name}
+        </span>
+        <StatusBadge status={job.status} conclusion={job.conclusion} t={t} />
+        <span className="shrink-0 text-[9.5px] text-muted-foreground">
+          {durationText(job.startedAt, job.completedAt)}
+        </span>
+      </div>
+      {job.steps.length > 0 ? (
+        <div className="mt-1.5 space-y-0.5 border-t border-border/60 pt-1.5">
+          {job.steps.map((step) => (
+            <StepRow key={`${job.id}-${step.number}`} step={step} t={t} />
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function RunDetailsDialog({
+  runId,
+  onClose,
+  onChanged,
+}: {
+  runId: number | null;
+  onClose: () => void;
+  onChanged: () => void;
+}) {
+  const root = useStore((s) => s.state?.summary.root);
+  const toast = useStore((s) => s.toast);
+  const { t, locale } = useI18n();
+  const [details, setDetails] = useState<WorkflowRunDetails | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const active = details ? isActive(details.run.status) : true;
+
+  useEffect(() => {
+    if (!root || runId === null) {
+      setDetails(null);
+      setError(null);
+      return;
+    }
+    let cancelled = false;
+    setLoading(true);
+    setDetails(null);
+    setError(null);
+    const load = (silent: boolean) => {
+      if (!silent) setLoading(true);
+      api
+        .actionsRun(root, runId)
+        .then((value) => {
+          if (!cancelled) {
+            setDetails(value);
+            setError(null);
+          }
+        })
+        .catch((err) => {
+          if (!cancelled) setError(errorText(err));
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
+    };
+    load(false);
+    const timer = active
+      ? window.setInterval(() => {
+          if (document.visibilityState === "visible") load(true);
+        }, 4000)
+      : undefined;
+    return () => {
+      cancelled = true;
+      if (timer) window.clearInterval(timer);
+    };
+  }, [root, runId, active]);
+
+  const runAction = async (kind: "cancel" | "rerun" | "rerun-failed") => {
+    if (!root || runId === null) return;
+    setBusy(kind);
+    try {
+      if (kind === "cancel") await api.actionsCancel(root, runId);
+      else if (kind === "rerun") await api.actionsRerun(root, runId);
+      else await api.actionsRerunFailed(root, runId);
+      toast("success", t(kind === "cancel" ? "actions.cancelledToast" : "actions.rerunToast"));
+      onChanged();
+      const updated = await api.actionsRun(root, runId);
+      setDetails(updated);
+    } catch (err) {
+      toast("error", errorText(err));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const run = details?.run;
+  const failed =
+    run?.conclusion === "failure" ||
+    run?.conclusion === "timed_out" ||
+    run?.conclusion === "startup_failure" ||
+    run?.conclusion === "action_required";
+
+  return (
+    <Dialog open={runId !== null} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-h-[88vh] max-w-2xl overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Workflow className="size-4 text-primary" />
+            {run?.name || t("actions.details")}
+          </DialogTitle>
+          <DialogDescription>{run?.displayTitle || ""}</DialogDescription>
+        </DialogHeader>
+
+        {loading && !details ? (
+          <div className="flex items-center justify-center gap-2 py-8 text-[11px] text-muted-foreground">
+            <Loader2 className="size-3.5 animate-spin" />
+            {t("common.loading")}
+          </div>
+        ) : error ? (
+          <p className="rounded-md border border-destructive/25 bg-destructive/10 px-2 py-1.5 text-[11px] text-destructive">
+            {error}
+          </p>
+        ) : !run ? (
+          <p className="py-4 text-[11px] text-muted-foreground">{t("actions.empty")}</p>
+        ) : (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-muted-foreground">
+              <StatusBadge status={run.status} conclusion={run.conclusion} t={t} />
+              <span className="rounded bg-muted/60 px-1 font-mono text-[9px]">
+                #{run.runNumber}
+                {run.runAttempt > 1 ? ` · ${t("actions.attempt", { number: run.runAttempt })}` : ""}
+              </span>
+              {run.headBranch ? (
+                <span className="inline-flex items-center gap-0.5">
+                  <GitBranch className="size-2.5" />
+                  <span className="font-mono">{run.headBranch}</span>
+                </span>
+              ) : null}
+              <span className="rounded bg-muted/60 px-1 font-mono text-[9px]">{run.event}</span>
+              <span className="font-mono text-[9px]">{shortSha(run.headSha)}</span>
+              {run.actor ? <span>· {run.actor}</span> : null}
+              <span>· {timeAgo(Date.parse(run.createdAt) / 1000, locale)}</span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-6 gap-1 px-2 text-[10px]"
+                onClick={() => void openUrl(run.htmlUrl)}
+              >
+                <ExternalLink className="size-3" />
+                {t("actions.open")}
+              </Button>
+              {isActive(run.status) ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-6 gap-1 px-2 text-[10px] text-destructive"
+                  onClick={() => void runAction("cancel")}
+                  disabled={!!busy}
+                >
+                  {busy === "cancel" ? (
+                    <Loader2 className="size-3 animate-spin" />
+                  ) : (
+                    <Square className="size-2.5" />
+                  )}
+                  {t("actions.cancel")}
+                </Button>
+              ) : (
+                <>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-6 gap-1 px-2 text-[10px]"
+                    onClick={() => void runAction("rerun")}
+                    disabled={!!busy}
+                  >
+                    {busy === "rerun" ? (
+                      <Loader2 className="size-3 animate-spin" />
+                    ) : (
+                      <RotateCcw className="size-3" />
+                    )}
+                    {t("actions.rerun")}
+                  </Button>
+                  {failed ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-6 gap-1 px-2 text-[10px]"
+                      onClick={() => void runAction("rerun-failed")}
+                      disabled={!!busy}
+                    >
+                      {busy === "rerun-failed" ? (
+                        <Loader2 className="size-3 animate-spin" />
+                      ) : (
+                        <AlertTriangle className="size-3" />
+                      )}
+                      {t("actions.rerunFailed")}
+                    </Button>
+                  ) : null}
+                </>
+              )}
+            </div>
+
+            <div>
+              <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
+                {t("actions.jobs")}
+              </p>
+              {details && details.jobs.length > 0 ? (
+                <div className="space-y-1.5">
+                  {details.jobs.map((job) => (
+                    <JobCard key={job.id} job={job} t={t} />
+                  ))}
+                </div>
+              ) : (
+                <p className="text-[10.5px] text-muted-foreground">{t("actions.noJobs")}</p>
+              )}
+            </div>
+          </div>
+        )}
+
+        <DialogFooter>
+          <Button variant="ghost" onClick={onClose}>
+            {t("common.close")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ActionsPanelBase({ onOpenSettings }: { onOpenSettings: () => void }) {
+  const root = useStore((s) => s.state?.summary.root);
+  const pendingActionRun = useStore((s) => s.pendingActionRun);
+  const consumeActionRun = useStore((s) => s.consumeActionRun);
+  const toast = useStore((s) => s.toast);
+  const { t, locale } = useI18n();
+  const [runs, setRuns] = useState<WorkflowRun[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [errorKind, setErrorKind] = useState<string | null>(null);
+  const [workflow, setWorkflow] = useState("all");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [selected, setSelected] = useState<number | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [updatedAt, setUpdatedAt] = useState<number | null>(null);
+
+  const loadRuns = useCallback(
+    async (silent = false) => {
+      if (!root) return;
+      if (!silent) setLoading(true);
+      try {
+        const list = await api.actionsRuns(root, { perPage: 40 });
+        setRuns(list);
+        setError(null);
+        setErrorKind(null);
+        setUpdatedAt(Date.now());
+      } catch (err) {
+        if (!silent) {
+          setError(errorText(err));
+          setErrorKind(errorCode(err));
+        }
+      } finally {
+        if (!silent) setLoading(false);
+      }
+    },
+    [root],
+  );
+
+  useEffect(() => {
+    void loadRuns();
+  }, [loadRuns]);
+
+  const hasActive = runs.some((run) => isActive(run.status));
+  useEffect(() => {
+    if (!root) return;
+    const tick = () => {
+      if (document.visibilityState === "visible") void loadRuns(true);
+    };
+    const timer = window.setInterval(tick, hasActive ? 5000 : 30000);
+    return () => window.clearInterval(timer);
+  }, [root, hasActive, loadRuns]);
+
+  useEffect(() => {
+    if (pendingActionRun === null) return;
+    setSelected(pendingActionRun);
+    consumeActionRun();
+  }, [pendingActionRun, consumeActionRun]);
+
+  const workflows = useMemo(
+    () => Array.from(new Set(runs.map((run) => run.name).filter(Boolean))).sort(),
+    [runs],
+  );
+
+  const visible = runs.filter((run) => {
+    if (workflow !== "all" && run.name !== workflow) return false;
+    switch (statusFilter) {
+      case "running":
+        return isActive(run.status);
+      case "success":
+        return run.conclusion === "success";
+      case "failure":
+        return (
+          run.conclusion === "failure" ||
+          run.conclusion === "timed_out" ||
+          run.conclusion === "startup_failure" ||
+          run.conclusion === "action_required"
+        );
+      case "cancelled":
+        return run.conclusion === "cancelled";
+      default:
+        return true;
+    }
+  });
+
+  const runAction = async (
+    kind: "cancel" | "rerun" | "rerun-failed",
+    run: WorkflowRun,
+  ) => {
+    if (!root) return;
+    const key = `${kind}:${run.id}`;
+    setBusy(key);
+    try {
+      if (kind === "cancel") await api.actionsCancel(root, run.id);
+      else if (kind === "rerun") await api.actionsRerun(root, run.id);
+      else await api.actionsRerunFailed(root, run.id);
+      toast("success", t(kind === "cancel" ? "actions.cancelledToast" : "actions.rerunToast"));
+      await loadRuns(true);
+    } catch (err) {
+      toast("error", errorText(err));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const filtered = visible.length !== runs.length;
+  const selectionClass =
+    "h-7 rounded-md border border-input bg-background/60 px-2 text-[10.5px] text-foreground";
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
+        <Workflow className="size-3.5 text-primary" />
+        <span className="text-[12px] font-semibold">{t("actions.title")}</span>
+        <span className="rounded bg-muted/60 px-1.5 py-0.5 text-[9.5px] text-muted-foreground">
+          {t("actions.count", { count: visible.length })}
+        </span>
+        <div className="ms-auto flex flex-wrap items-center gap-1.5">
+          <select
+            value={workflow}
+            onChange={(event) => setWorkflow(event.target.value)}
+            className={selectionClass}
+            aria-label={t("actions.filter.workflow")}
+          >
+            <option value="all">{t("actions.filter.workflow")}</option>
+            {workflows.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+          <select
+            value={statusFilter}
+            onChange={(event) => setStatusFilter(event.target.value as StatusFilter)}
+            className={selectionClass}
+            aria-label={t("actions.filter.all")}
+          >
+            <option value="all">{t("actions.filter.all")}</option>
+            <option value="running">{t("actions.filter.running")}</option>
+            <option value="success">{t("actions.filter.success")}</option>
+            <option value="failure">{t("actions.filter.failure")}</option>
+            <option value="cancelled">{t("actions.filter.cancelled")}</option>
+          </select>
+          <Tip label={t("actions.refresh")}>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => void loadRuns()}
+              disabled={loading}
+            >
+              <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
+            </Button>
+          </Tip>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-2 px-3 py-1 text-[9.5px] text-muted-foreground/60">
+        {updatedAt ? (
+          <span>
+            {t("actions.updated", {
+              time: new Date(updatedAt).toLocaleTimeString(locale),
+            })}
+          </span>
+        ) : null}
+        {hasActive ? (
+          <span className="inline-flex items-center gap-1 text-primary">
+            <span className="size-1.5 animate-pulse rounded-full bg-primary" />
+            {t("actions.live")}
+          </span>
+        ) : null}
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-y-auto p-3">
+        {error ? (
+          <div className="rounded-md border border-destructive/25 bg-destructive/10 px-2.5 py-2">
+            <p className="text-[11px] text-destructive">{error}</p>
+            {errorKind === "githubNoToken" || errorKind === "githubNoRemote" ? (
+              <Button
+                variant="outline"
+                size="sm"
+                className="mt-1.5 h-6 px-2 text-[10px]"
+                onClick={onOpenSettings}
+              >
+                {t("actions.connect")}
+              </Button>
+            ) : null}
+          </div>
+        ) : loading && runs.length === 0 ? (
+          <div className="flex items-center justify-center gap-2 py-10 text-[11px] text-muted-foreground">
+            <Loader2 className="size-3.5 animate-spin" />
+            {t("common.loading")}
+          </div>
+        ) : visible.length === 0 ? (
+          <div className="py-10 text-center">
+            <Workflow className="mx-auto mb-2 size-6 text-muted-foreground/40" />
+            <p className="text-[11.5px] font-medium text-muted-foreground">
+              {runs.length === 0 ? t("actions.empty") : t("actions.emptyFilter")}
+            </p>
+            {runs.length === 0 ? (
+              <p className="mt-0.5 text-[10px] text-muted-foreground/60">
+                {t("actions.emptyHint")}
+              </p>
+            ) : null}
+          </div>
+        ) : (
+          <div className="space-y-1">
+            {visible.map((run) => (
+              <RunRow
+                key={run.id}
+                run={run}
+                busy={busy === `cancel:${run.id}` || busy === `rerun:${run.id}` || busy === `rerun-failed:${run.id}`}
+                onOpen={() => setSelected(run.id)}
+                onCancel={() => void runAction("cancel", run)}
+                onRerun={() =>
+                  void runAction(
+                    run.conclusion === "failure" ||
+                      run.conclusion === "timed_out" ||
+                      run.conclusion === "startup_failure" ||
+                      run.conclusion === "action_required"
+                      ? "rerun-failed"
+                      : "rerun",
+                    run,
+                  )
+                }
+              />
+            ))}
+          </div>
+        )}
+        {filtered ? (
+          <p className="mt-2 text-[9.5px] text-muted-foreground/60">
+            {t("actions.filtered", { count: visible.length, total: runs.length })}
+          </p>
+        ) : null}
+      </div>
+
+      <RunDetailsDialog
+        runId={selected}
+        onClose={() => setSelected(null)}
+        onChanged={() => void loadRuns(true)}
+      />
+    </div>
+  );
+}
+
+export const ActionsPanel = memo(ActionsPanelBase);

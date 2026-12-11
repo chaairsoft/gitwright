@@ -32,6 +32,8 @@ import type {
   ReleaseLink,
   ReleasePreview,
   ReleaseSummary,
+  WorkflowRun,
+  WorkflowRunDetails,
   RemoteBranch,
   GitHubRemote,
   GitHubRates,
@@ -185,6 +187,30 @@ export const api = {
     call<ReleaseDetails | null>("release_by_tag", { repo, tag }),
   listReleases: (repo: string) =>
     call<ReleaseSummary[]>("list_releases", { repo }),
+  actionsRuns: (
+    repo: string,
+    options: {
+      branch?: string | null;
+      status?: string | null;
+      headSha?: string | null;
+      perPage?: number;
+    } = {},
+  ) =>
+    call<WorkflowRun[]>("actions_runs", {
+      repo,
+      branch: options.branch ?? null,
+      status: options.status ?? null,
+      headSha: options.headSha ?? null,
+      perPage: options.perPage ?? null,
+    }),
+  actionsRun: (repo: string, runId: number) =>
+    call<WorkflowRunDetails>("actions_run", { repo, runId }),
+  actionsCancel: (repo: string, runId: number) =>
+    call<void>("actions_cancel", { repo, runId }),
+  actionsRerun: (repo: string, runId: number) =>
+    call<void>("actions_rerun", { repo, runId }),
+  actionsRerunFailed: (repo: string, runId: number) =>
+    call<void>("actions_rerun_failed", { repo, runId }),
   publishRelease: (repo: string, tag: string, confirm: boolean) =>
     call<ReleaseLink>("publish_release", { repo, tag, confirm }),
   releasePreview: (

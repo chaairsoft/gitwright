@@ -247,6 +247,99 @@ fn require_publish_confirmation(confirm: bool) -> Result<(), ApiError> {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Actions
+// ---------------------------------------------------------------------------
+
+#[tauri::command]
+pub async fn actions_runs(
+    app: AppHandle,
+    repo: String,
+    branch: Option<String>,
+    status: Option<String>,
+    head_sha: Option<String>,
+    per_page: Option<u32>,
+) -> Result<Vec<github::actions::WorkflowRun>, ApiError> {
+    let ctx = github_context(&app, &repo).await?;
+    github::actions::runs(
+        &ctx.host,
+        ctx.token.as_deref().unwrap_or_default(),
+        &ctx.repo,
+        branch.as_deref(),
+        status.as_deref(),
+        head_sha.as_deref(),
+        per_page,
+    )
+    .await
+    .map_err(e)
+}
+
+#[tauri::command]
+pub async fn actions_run(
+    app: AppHandle,
+    repo: String,
+    run_id: u64,
+) -> Result<github::actions::WorkflowRunDetails, ApiError> {
+    let ctx = github_context(&app, &repo).await?;
+    github::actions::run(
+        &ctx.host,
+        ctx.token.as_deref().unwrap_or_default(),
+        &ctx.repo,
+        run_id,
+    )
+    .await
+    .map_err(e)
+}
+
+#[tauri::command]
+pub async fn actions_cancel(app: AppHandle, repo: String, run_id: u64) -> Result<(), ApiError> {
+    let detail = serde_json::json!({ "repo": &repo, "runId": run_id });
+    let ctx = github_context(&app, &repo).await?;
+    let res = github::actions::cancel(
+        &ctx.host,
+        ctx.token.as_deref().unwrap_or_default(),
+        &ctx.repo,
+        run_id,
+    )
+    .await
+    .map_err(e);
+    audit(&app, "actions_cancel", detail, res)
+}
+
+#[tauri::command]
+pub async fn actions_rerun(app: AppHandle, repo: String, run_id: u64) -> Result<(), ApiError> {
+    let detail = serde_json::json!({ "repo": &repo, "runId": run_id });
+    let ctx = github_context(&app, &repo).await?;
+    let res = github::actions::rerun(
+        &ctx.host,
+        ctx.token.as_deref().unwrap_or_default(),
+        &ctx.repo,
+        run_id,
+    )
+    .await
+    .map_err(e);
+    audit(&app, "actions_rerun", detail, res)
+}
+
+#[tauri::command]
+pub async fn actions_rerun_failed(
+    app: AppHandle,
+    repo: String,
+    run_id: u64,
+) -> Result<(), ApiError> {
+    let detail = serde_json::json!({ "repo": &repo, "runId": run_id });
+    let ctx = github_context(&app, &repo).await?;
+    let res = github::actions::rerun_failed(
+        &ctx.host,
+        ctx.token.as_deref().unwrap_or_default(),
+        &ctx.repo,
+        run_id,
+    )
+    .await
+    .map_err(e);
+    audit(&app, "actions_rerun_failed", detail, res)
+}
+
 /// Publishes a draft release from the release details window. The UI must
 /// pass `confirm: true` after showing the irreversible-action warning.
 #[tauri::command]

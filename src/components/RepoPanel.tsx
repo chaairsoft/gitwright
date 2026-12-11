@@ -1,6 +1,7 @@
 import { useEffect, useState, memo } from "react";
 import {
   ArrowRight,
+  CheckCircle2,
   CloudUpload,
   FileText,
   GitCompare,
@@ -13,6 +14,7 @@ import {
   Trash2,
   Undo2,
   Wifi,
+  XCircle,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useI18n, type MessageKey } from "@/lib/i18n";
@@ -23,6 +25,7 @@ import type {
   ReleaseSummary,
   RemoteInfo,
   TagInfo,
+  WorkflowRun,
 } from "@/lib/types";
 import { cn, timeAgo } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -62,6 +65,7 @@ function RepoPanelBase() {
   const refresh = useStore((s) => s.refresh);
   const undoLastCommit = useStore((s) => s.undoLastCommit);
   const pushTag = useStore((s) => s.pushTag);
+  const openActionRun = useStore((s) => s.openActionRun);
   const toast = useStore((s) => s.toast);
   const { t, locale } = useI18n();
 
@@ -71,6 +75,7 @@ function RepoPanelBase() {
 
   const [tags, setTags] = useState<TagInfo[]>([]);
   const [releases, setReleases] = useState<ReleaseSummary[]>([]);
+  const [runs, setRuns] = useState<WorkflowRun[]>([]);
   const [reflog, setReflog] = useState<ReflogEntry[]>([]);
   const [remotes, setRemotes] = useState<RemoteInfo[]>([]);
   const [compare, setCompare] = useState<CompareResult | null>(null);
@@ -107,6 +112,41 @@ function RepoPanelBase() {
       .then(setReleases)
       .catch(() => undefined);
   };
+  const workflowForTag = (tag: TagInfo): WorkflowRun | undefined => {
+    const candidates = runs.filter(
+      (run) => run.headSha === tag.commitOid && run.event === "push",
+    );
+    if (candidates.length === 0) return undefined;
+    const byBranch = candidates.find((run) => run.headBranch === tag.name);
+    if (byBranch) return byBranch;
+    const byRelease = candidates.find(
+      (run) =>
+        run.path.toLowerCase().includes("release") ||
+        run.name.toLowerCase().includes("release"),
+    );
+    return byRelease ?? candidates[0];
+  };
+  const activeWorkflow = tags.some((tag) => {
+    const release = releaseByTag.get(tag.name);
+    if (release && !release.draft) return false;
+    const run = workflowForTag(tag);
+    return run !== undefined && run.status !== "completed";
+  });
+  useEffect(() => {
+    if (section !== "tags" || !root || !activeWorkflow) return;
+    const timer = window.setInterval(() => {
+      void api
+        .actionsRuns(root, { perPage: 50 })
+        .then(setRuns)
+        .catch(() => undefined);
+      void api
+        .listReleases(root)
+        .then(setReleases)
+        .catch(() => undefined);
+    }, 10000);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [section, root, activeWorkflow]);
 
   const run = async (label: string, fn: () => Promise<void>) => {
     setBusy(label);
@@ -128,6 +168,11 @@ function RepoPanelBase() {
           setReleases(await api.listReleases(root));
         } catch {
           setReleases([]);
+        }
+        try {
+          setRuns(await api.actionsRuns(root, { perPage: 50 }));
+        } catch {
+          setRuns([]);
         }
       });
     } else if (section === "reflog") {
@@ -270,6 +315,9 @@ function RepoPanelBase() {
               <div className="space-y-1">
                 {tags.map((tag) => {
                   const release = releaseByTag.get(tag.name);
+                  const workflow = workflowForTag(tag);
+                  const workflowReady =
+                    workflow === undefined || workflow.conclusion === "success";
                   return (
                   <div
                     key={tag.name}
@@ -283,7 +331,7 @@ function RepoPanelBase() {
                     <span className="min-w-0 flex-1 truncate text-[10.5px] text-muted-foreground">
                       {tag.subject}
                     </span>
-                    {release?.draft ? (
+                    {release?.draft && workflowReady ? (
                       <Button
                         variant="outline"
                         size="sm"
@@ -294,6 +342,38 @@ function RepoPanelBase() {
                         <Rocket className="size-2.5" />
                         {t("repo.releasePublish")}
                       </Button>
+                    ) : null}
+                    {workflow && (!release || release.draft) ? (
+                      <button
+                        type="button"
+                        onClick={() => openActionRun(workflow.id)}
+                        title={workflow.name}
+                        className={cn(
+                          "inline-flex shrink-0 items-center gap-1 rounded border px-1 py-0.5 text-[9px] font-medium transition-colors",
+                          workflow.status !== "completed"
+                            ? "border-primary/25 bg-primary/10 text-primary hover:bg-primary/15"
+                            : workflow.conclusion === "success"
+                              ? "border-success/25 bg-success/10 text-success hover:bg-success/15"
+                              : workflow.conclusion === "cancelled"
+                                ? "border-border bg-muted/50 text-muted-foreground hover:bg-muted"
+                                : "border-destructive/25 bg-destructive/10 text-destructive hover:bg-destructive/15",
+                        )}
+                      >
+                        {workflow.status !== "completed" ? (
+                          <Loader2 className="size-2.5 animate-spin" />
+                        ) : workflow.conclusion === "success" ? (
+                          <CheckCircle2 className="size-2.5" />
+                        ) : (
+                          <XCircle className="size-2.5" />
+                        )}
+                        {workflow.status !== "completed"
+                          ? t("repo.workflowRunning")
+                          : workflow.conclusion === "success"
+                            ? t("repo.workflowDone")
+                            : workflow.conclusion === "cancelled"
+                              ? t("repo.workflowCancelled")
+                              : t("repo.workflowFailed")}
+                      </button>
                     ) : null}
                     {release ? (
                       <span

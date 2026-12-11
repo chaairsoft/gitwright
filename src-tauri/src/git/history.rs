@@ -95,6 +95,8 @@ pub async fn branch_from(root: &str, name: &str, oid: &str) -> GResult<RepoState
 pub struct TagInfo {
     pub name: String,
     pub short_oid: String,
+    /// Full SHA of the commit the tag points at (peeled for annotated tags).
+    pub commit_oid: String,
     pub subject: String,
     /// Some(true) when the tag exists on the default remote, Some(false) when
     /// it does not, None when the remote could not be checked.
@@ -107,7 +109,7 @@ pub async fn tags(root: &str) -> GResult<Vec<TagInfo>> {
         &[
             "for-each-ref",
             "--sort=-creatordate",
-            "--format=%(refname:short)\t%(objectname:short)\t%(subject)",
+            "--format=%(refname:short)\t%(objectname:short)\t%(subject)\t%(if)%(*objectname)%(then)%(*objectname)%(else)%(objectname)%(end)",
             "refs/tags",
         ],
     )
@@ -116,13 +118,15 @@ pub async fn tags(root: &str) -> GResult<Vec<TagInfo>> {
         .lines()
         .filter(|l| !l.trim().is_empty())
         .filter_map(|line| {
-            let mut f = line.splitn(3, '\t');
+            let mut f = line.splitn(4, '\t');
             let name = f.next()?.to_string();
             let short_oid = f.next().unwrap_or("").to_string();
             let subject = f.next().unwrap_or("").to_string();
+            let commit_oid = f.next().unwrap_or("").trim().to_string();
             Some(TagInfo {
                 name,
                 short_oid,
+                commit_oid,
                 subject,
                 on_remote: None,
             })
