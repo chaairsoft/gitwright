@@ -2,17 +2,18 @@
 
 <!--
 Changelog style: write for users, not maintainers. Group entries under Agent, GitHub,
-Interface, Privacy, Git, Packaging or Release as relevant; lead with the benefit and any action
-the user must take; avoid internal terms such as noop, truncated, scope, head check, immutable,
-cached or raw refusal. See CONTRIBUTING.md.
+Interface, Privacy, Git, Packaging or Release as relevant; start each bullet with a bold type
+(**New**, **Improved**, **Fixed**, **Changed**, **Removed** or **Security**); lead with the
+benefit and any action the user must take; avoid internal terms such as noop, truncated, scope,
+head check, immutable, cached or raw refusal. See CONTRIBUTING.md.
 -->
 
 ## Unreleased
 
 ### GitHub
 
-- The GitHub sign-in button now appears in Settings → Git status before a repository is open,
-  so you can connect first and clone afterwards.
+- **Fixed** — The GitHub sign-in button now appears in Settings → Git status before a
+  repository is open, so you can connect first and clone afterwards.
 
 ## 0.2.3 — 2026-12-11
 

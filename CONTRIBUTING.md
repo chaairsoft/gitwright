@@ -42,6 +42,9 @@ Write for **users**, not maintainers:
 - Lead with the benefit and any action the user must take.
 - Group entries under **Agent**, **GitHub**, **Interface** or **Privacy**. Add **Git**,
   **Packaging** or **Release** when that is the main area.
+- Start every bullet with a bold type: **New**, **Improved**, **Fixed**, **Changed**,
+  **Removed** or **Security**. Example:
+  `- **Fixed** — The GitHub sign-in button now appears before a repository is open.`
 - Say when a setting is optional or off, and whether a token or permission is involved.
 - If a change needs a fresh sign-in or a new permission, say so.
 - Keep entries short. One or two sentences is usually enough.

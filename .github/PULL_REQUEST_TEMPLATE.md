@@ -14,7 +14,9 @@
 ## Changelog
 
 - [ ] Added or updated a user-facing entry under `## Unreleased`, or this change does not need one.
-- [ ] The entry follows `CONTRIBUTING.md`: benefit first, grouped by area, no internal jargon.
+- [ ] The entry follows `CONTRIBUTING.md`: benefit first, grouped by area, typed with a bold
+      **New** / **Improved** / **Fixed** / **Changed** / **Removed** / **Security** label, and
+      no internal jargon.
 
 ## Safety
 
