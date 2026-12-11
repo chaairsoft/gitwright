@@ -29,8 +29,8 @@ head check, immutable, cached or raw refusal. See CONTRIBUTING.md.
 
 ### Interface
 
-- **Improved** — Tag rows group the release status and Publish draft actions before the
-  remote badge, so the row is easier to scan.
+- **Improved** — Tag rows put Draft/Published next to On remote and keep Publish draft at
+  the end, so every row follows the same visual order.
 - **New** — The file editor now highlights Vue, XML, SQL, Java, C/C++, PHP, Go, Sass, TOML,
   `.env`, INI, shell, Dockerfile, diff, Ruby, Perl, Swift, Lua, Haskell, Clojure, PowerShell,
   Protobuf, Verilog, VHDL, Visual Basic and Stylus.

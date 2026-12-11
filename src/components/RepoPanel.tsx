@@ -294,32 +294,6 @@ function RepoPanelBase() {
                         {t("repo.releasePrerelease")}
                       </span>
                     ) : null}
-                    {release?.draft ? (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="h-5 shrink-0 gap-1 px-1.5 text-[9.5px]"
-                        onClick={() => {
-                          setPublishOnOpen(true);
-                          setReleaseTag(tag.name);
-                        }}
-                        disabled={!!busy}
-                      >
-                        <Rocket className="size-2.5" />
-                        {t("repo.releasePublish")}
-                      </Button>
-                    ) : null}
-                    <Tip label={t("repo.releaseDetails")}>
-                      <button
-                        className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
-                        onClick={() => {
-                          setPublishOnOpen(false);
-                          setReleaseTag(tag.name);
-                        }}
-                      >
-                        <FileText className="size-3" />
-                      </button>
-                    </Tip>
                     {tag.onRemote === true ? (
                       <span className="shrink-0 rounded bg-success/10 px-1 text-[9px] font-medium text-success">
                         {t("repo.tagOnRemote")}
@@ -341,6 +315,32 @@ function RepoPanelBase() {
                         </button>
                       </Tip>
                     )}
+                    <Tip label={t("repo.releaseDetails")}>
+                      <button
+                        className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+                        onClick={() => {
+                          setPublishOnOpen(false);
+                          setReleaseTag(tag.name);
+                        }}
+                      >
+                        <FileText className="size-3" />
+                      </button>
+                    </Tip>
+                    {release?.draft ? (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-5 shrink-0 gap-1 px-1.5 text-[9.5px]"
+                        onClick={() => {
+                          setPublishOnOpen(true);
+                          setReleaseTag(tag.name);
+                        }}
+                        disabled={!!busy}
+                      >
+                        <Rocket className="size-2.5" />
+                        {t("repo.releasePublish")}
+                      </Button>
+                    ) : null}
                     <Tip label={t("repo.deleteTag")}>
                       <button
                         className="rounded p-1 text-muted-foreground hover:bg-destructive/15 hover:text-destructive"
