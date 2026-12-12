@@ -4,8 +4,8 @@
 
 # Gitwright
 
-**An agent-first, human-approved Git desktop app.** Describe the workflow you want, review
-the generated plan, then run it against real `git`.
+**Git with a plan you can review.** Describe the workflow you want, review every step, then
+run it against real `git`.
 
 The Agent is optional: without a model key, Gitwright still works as a full Git client. Every
 plan is shown for review before it runs.

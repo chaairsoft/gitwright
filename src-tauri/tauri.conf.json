@@ -31,7 +31,7 @@
     "category": "DeveloperTool",
     "publisher": "Mouhssine Ech-Chaair (ChaairSoft)",
     "copyright": "Copyright © 2026 Mouhssine Ech-Chaair (ChaairSoft)",
-    "shortDescription": "Agent-first Git desktop app",
+    "shortDescription": "Git with a plan you can review",
     "longDescription": "Describe a git workflow in plain language, review the generated plan, then run it on real git. No shell, no hidden commands.",
     "licenseFile": "../LICENSE",
     "resources": {

@@ -2,7 +2,7 @@
   "name": "gitwright",
   "private": true,
   "version": "0.2.4",
-  "description": "Agent-first Git desktop app: describe a workflow, review the plan, then run it on real git.",
+  "description": "Git with a plan you can review: describe a workflow, review every step, then run it on real git.",
   "license": "MIT",
   "author": "Mouhssine Ech-Chaair (ChaairSoft)",
   "repository": {

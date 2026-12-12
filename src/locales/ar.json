@@ -438,7 +438,7 @@
   "settings.tab.model": "النموذج",
   "settings.tab.about": "حول",
   "settings.aboutDesc": "الإصدار والفريق والتشخيص والتحديثات.",
-  "settings.about.tagline": "تطبيق سطح مكتب لـGit بفكرة الوكيل أولًا",
+  "settings.about.tagline": "Git بخطة تراجعها قبل التنفيذ",
   "settings.about.author": "من بناء",
   "settings.about.repository": "الكود المصدري",
   "settings.about.license": "رخصة MIT",

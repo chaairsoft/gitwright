@@ -1,7 +1,7 @@
 [package]
 name = "gitwright"
 version = "0.2.4"
-description = "Agent-first Git desktop app: review a generated plan, then run it on real git."
+description = "Git with a plan you can review: describe a workflow, review every step, then run it on real git."
 authors = ["Mouhssine Ech-Chaair (ChaairSoft)"]
 edition = "2021"
 license = "MIT"

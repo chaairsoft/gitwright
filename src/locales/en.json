@@ -438,7 +438,7 @@
   "settings.tab.model": "Model",
   "settings.tab.about": "About",
   "settings.aboutDesc": "Version, credits, diagnostics and updates.",
-  "settings.about.tagline": "Agent-first Git desktop app",
+  "settings.about.tagline": "Git with a plan you can review",
   "settings.about.author": "Made by",
   "settings.about.repository": "Source code",
   "settings.about.license": "MIT license",
