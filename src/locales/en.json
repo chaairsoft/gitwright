@@ -1013,5 +1013,14 @@
   "repo.workflowRunning": "Building…",
   "repo.workflowDone": "Workflow done",
   "repo.workflowFailed": "Build failed",
-  "repo.workflowCancelled": "Build cancelled"
+  "repo.workflowCancelled": "Build cancelled",
+  "actions.commitBy": "Commit {sha} pushed by {actor}",
+  "actions.commit": "Commit {sha}",
+  "actions.filter.event": "All events",
+  "actions.filter.branch": "All branches",
+  "actions.status.completed": "Completed",
+  "actions.range": "Showing {from}–{to} of {total}",
+  "actions.prev": "Previous",
+  "actions.page": "Page {page} of {pages}",
+  "actions.next": "Next"
 }

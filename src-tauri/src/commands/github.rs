@@ -252,23 +252,47 @@ fn require_publish_confirmation(confirm: bool) -> Result<(), ApiError> {
 // ---------------------------------------------------------------------------
 
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub async fn actions_runs(
     app: AppHandle,
     repo: String,
+    workflow_id: Option<u64>,
     branch: Option<String>,
+    event: Option<String>,
     status: Option<String>,
+    actor: Option<String>,
     head_sha: Option<String>,
+    page: Option<u32>,
     per_page: Option<u32>,
-) -> Result<Vec<github::actions::WorkflowRun>, ApiError> {
+) -> Result<github::actions::WorkflowRunsPage, ApiError> {
     let ctx = github_context(&app, &repo).await?;
     github::actions::runs(
         &ctx.host,
         ctx.token.as_deref().unwrap_or_default(),
         &ctx.repo,
+        workflow_id,
         branch.as_deref(),
+        event.as_deref(),
         status.as_deref(),
+        actor.as_deref(),
         head_sha.as_deref(),
+        page,
         per_page,
+    )
+    .await
+    .map_err(e)
+}
+
+#[tauri::command]
+pub async fn actions_workflows(
+    app: AppHandle,
+    repo: String,
+) -> Result<Vec<github::actions::WorkflowSummary>, ApiError> {
+    let ctx = github_context(&app, &repo).await?;
+    github::actions::workflows(
+        &ctx.host,
+        ctx.token.as_deref().unwrap_or_default(),
+        &ctx.repo,
     )
     .await
     .map_err(e)

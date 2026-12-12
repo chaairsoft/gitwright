@@ -34,6 +34,8 @@ import type {
   ReleaseSummary,
   WorkflowRun,
   WorkflowRunDetails,
+  WorkflowRunsPage,
+  WorkflowSummary,
   RemoteBranch,
   GitHubRemote,
   GitHubRates,
@@ -190,19 +192,29 @@ export const api = {
   actionsRuns: (
     repo: string,
     options: {
+      workflowId?: number | null;
       branch?: string | null;
+      event?: string | null;
       status?: string | null;
+      actor?: string | null;
       headSha?: string | null;
+      page?: number;
       perPage?: number;
     } = {},
   ) =>
-    call<WorkflowRun[]>("actions_runs", {
+    call<WorkflowRunsPage>("actions_runs", {
       repo,
+      workflowId: options.workflowId ?? null,
       branch: options.branch ?? null,
+      event: options.event ?? null,
       status: options.status ?? null,
+      actor: options.actor ?? null,
       headSha: options.headSha ?? null,
+      page: options.page ?? null,
       perPage: options.perPage ?? null,
     }),
+  actionsWorkflows: (repo: string) =>
+    call<WorkflowSummary[]>("actions_workflows", { repo }),
   actionsRun: (repo: string, runId: number) =>
     call<WorkflowRunDetails>("actions_run", { repo, runId }),
   actionsCancel: (repo: string, runId: number) =>

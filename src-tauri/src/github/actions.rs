@@ -10,6 +10,7 @@ use super::models::{GitHubHost, GitHubRepo};
 #[serde(rename_all = "camelCase")]
 pub struct WorkflowRun {
     pub id: u64,
+    pub workflow_id: u64,
     pub name: String,
     pub display_title: String,
     pub event: String,
@@ -57,6 +58,22 @@ pub struct WorkflowRunDetails {
     pub jobs: Vec<WorkflowJob>,
 }
 
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkflowRunsPage {
+    pub total_count: u64,
+    pub runs: Vec<WorkflowRun>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkflowSummary {
+    pub id: u64,
+    pub name: String,
+    pub path: String,
+    pub state: String,
+}
+
 #[derive(Deserialize, Default)]
 struct ApiActor {
     #[serde(default)]
@@ -67,6 +84,8 @@ struct ApiActor {
 struct ApiRun {
     #[serde(default)]
     id: u64,
+    #[serde(default)]
+    workflow_id: u64,
     #[serde(default)]
     name: String,
     #[serde(default)]
@@ -100,7 +119,27 @@ struct ApiRun {
 #[derive(Deserialize, Default)]
 struct ApiRuns {
     #[serde(default)]
+    total_count: u64,
+    #[serde(default)]
     workflow_runs: Vec<ApiRun>,
+}
+
+#[derive(Deserialize, Default)]
+struct ApiWorkflow {
+    #[serde(default)]
+    id: u64,
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    path: String,
+    #[serde(default)]
+    state: String,
+}
+
+#[derive(Deserialize, Default)]
+struct ApiWorkflows {
+    #[serde(default)]
+    workflows: Vec<ApiWorkflow>,
 }
 
 #[derive(Deserialize, Default)]
@@ -153,6 +192,7 @@ fn run_from_api(raw: ApiRun) -> WorkflowRun {
     };
     WorkflowRun {
         id: raw.id,
+        workflow_id: raw.workflow_id,
         name,
         display_title: raw.display_title,
         event: raw.event,
@@ -197,34 +237,48 @@ fn job_from_api(raw: ApiJob) -> WorkflowJob {
     }
 }
 
-/// Lists workflow runs for the repository. `branch`, `status` and `head_sha`
-/// are optional filters supported by the GitHub API.
+/// Lists workflow runs for the repository. A workflow id switches to the
+/// workflow-specific endpoint; the other filters are supported by both.
+#[allow(clippy::too_many_arguments)]
 pub async fn runs(
     host: &GitHubHost,
     token: &str,
     repo: &GitHubRepo,
+    workflow_id: Option<u64>,
     branch: Option<&str>,
+    event: Option<&str>,
     status: Option<&str>,
+    actor: Option<&str>,
     head_sha: Option<&str>,
+    page: Option<u32>,
     per_page: Option<u32>,
-) -> Result<Vec<WorkflowRun>, GitHubError> {
+) -> Result<WorkflowRunsPage, GitHubError> {
+    let endpoint = match workflow_id {
+        Some(id) => format!(
+            "{}/repos/{}/actions/workflows/{id}/runs",
+            host.api_base,
+            repo.path()
+        ),
+        None => format!("{}/repos/{}/actions/runs", host.api_base, repo.path()),
+    };
     let mut url = format!(
-        "{}/repos/{}/actions/runs?per_page={}",
-        host.api_base,
-        repo.path(),
+        "{endpoint}?page={}&per_page={}",
+        page.unwrap_or(1).max(1),
         per_page.unwrap_or(30).clamp(1, 100)
     );
-    if let Some(branch) = branch.map(str::trim).filter(|value| !value.is_empty()) {
-        url.push_str("&branch=");
-        url.push_str(&urlencoding::encode(branch));
-    }
-    if let Some(status) = status.map(str::trim).filter(|value| !value.is_empty()) {
-        url.push_str("&status=");
-        url.push_str(&urlencoding::encode(status));
-    }
-    if let Some(sha) = head_sha.map(str::trim).filter(|value| !value.is_empty()) {
-        url.push_str("&head_sha=");
-        url.push_str(&urlencoding::encode(sha));
+    for (key, value) in [
+        ("branch", branch),
+        ("event", event),
+        ("status", status),
+        ("actor", actor),
+        ("head_sha", head_sha),
+    ] {
+        if let Some(value) = value.map(str::trim).filter(|value| !value.is_empty()) {
+            url.push('&');
+            url.push_str(key);
+            url.push('=');
+            url.push_str(&urlencoding::encode(value));
+        }
     }
 
     let client = client::client()?;
@@ -237,7 +291,47 @@ pub async fn runs(
         .json()
         .await
         .map_err(|error| GitHubError::Message(format!("could not read workflow runs: {error}")))?;
-    Ok(raw.workflow_runs.into_iter().map(run_from_api).collect())
+    Ok(WorkflowRunsPage {
+        total_count: raw.total_count,
+        runs: raw.workflow_runs.into_iter().map(run_from_api).collect(),
+    })
+}
+
+/// Lists repository workflows for the filter menu.
+pub async fn workflows(
+    host: &GitHubHost,
+    token: &str,
+    repo: &GitHubRepo,
+) -> Result<Vec<WorkflowSummary>, GitHubError> {
+    let client = client::client()?;
+    let response = client::request(
+        &client,
+        reqwest::Method::GET,
+        format!(
+            "{}/repos/{}/actions/workflows?per_page=100",
+            host.api_base,
+            repo.path()
+        ),
+        token,
+    )
+    .send()
+    .await
+    .map_err(|error| GitHubError::Network(error.to_string()))?;
+    let response = client::ensure_success(response).await?;
+    let raw: ApiWorkflows = response
+        .json()
+        .await
+        .map_err(|error| GitHubError::Message(format!("could not read workflows: {error}")))?;
+    Ok(raw
+        .workflows
+        .into_iter()
+        .map(|workflow| WorkflowSummary {
+            id: workflow.id,
+            name: workflow.name,
+            path: workflow.path,
+            state: workflow.state,
+        })
+        .collect())
 }
 
 /// Reads one run and its jobs/steps.

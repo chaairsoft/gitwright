@@ -1013,5 +1013,14 @@
   "repo.workflowRunning": "جارٍ البناء…",
   "repo.workflowDone": "اكتمل الـworkflow",
   "repo.workflowFailed": "فشل البناء",
-  "repo.workflowCancelled": "أُلغي البناء"
+  "repo.workflowCancelled": "أُلغي البناء",
+  "actions.commitBy": "commit {sha} بواسطة {actor}",
+  "actions.commit": "commit {sha}",
+  "actions.filter.event": "كل الأحداث",
+  "actions.filter.branch": "كل الفروع",
+  "actions.status.completed": "مكتمل",
+  "actions.range": "عرض {from}–{to} من {total}",
+  "actions.prev": "السابق",
+  "actions.page": "صفحة {page} من {pages}",
+  "actions.next": "التالي"
 }

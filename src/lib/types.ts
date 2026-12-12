@@ -323,6 +323,7 @@ export interface WorkflowJob {
 
 export interface WorkflowRun {
   id: number;
+  workflowId: number;
   name: string;
   displayTitle: string;
   event: string;
@@ -342,6 +343,18 @@ export interface WorkflowRun {
 export interface WorkflowRunDetails {
   run: WorkflowRun;
   jobs: WorkflowJob[];
+}
+
+export interface WorkflowRunsPage {
+  totalCount: number;
+  runs: WorkflowRun[];
+}
+
+export interface WorkflowSummary {
+  id: number;
+  name: string;
+  path: string;
+  state: string;
 }
 
 export interface ReleaseSummary {

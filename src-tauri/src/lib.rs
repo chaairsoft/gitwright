@@ -123,6 +123,7 @@ pub fn run() {
             merge_pull_request,
             create_release,
             actions_runs,
+            actions_workflows,
             actions_run,
             actions_cancel,
             actions_rerun,

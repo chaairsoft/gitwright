@@ -1,7 +1,9 @@
-import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   ExternalLink,
   GitBranch,
@@ -16,9 +18,22 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { useStore } from "@/lib/store";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { api, errorCode, errorText } from "@/lib/ipc";
-import type { WorkflowJob, WorkflowRun, WorkflowRunDetails, WorkflowStep } from "@/lib/types";
+import type {
+  WorkflowJob,
+  WorkflowRun,
+  WorkflowRunDetails,
+  WorkflowStep,
+  WorkflowSummary,
+} from "@/lib/types";
 import { cn, timeAgo } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Tip } from "@/components/ui/tooltip";
 import {
   Dialog,
@@ -28,8 +43,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-
-type StatusFilter = "all" | "running" | "success" | "failure" | "cancelled";
 
 function isActive(status: string) {
   return status !== "completed";
@@ -194,7 +207,12 @@ function RunRow({
         active && "border-primary/20",
       )}
     >
-      <span className={cn("size-1.5 shrink-0 rounded-full", statusDotClass(run.status, run.conclusion))} />
+      <span
+        className={cn(
+          "size-1.5 shrink-0 rounded-full",
+          statusDotClass(run.status, run.conclusion),
+        )}
+      />
       <button
         type="button"
         onClick={onOpen}
@@ -203,25 +221,35 @@ function RunRow({
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-1.5">
             <span className="truncate text-[11.5px] font-medium text-foreground">
-              {run.name || run.displayTitle}
+              {run.displayTitle || run.name}
             </span>
-            <span className="shrink-0 text-[9.5px] text-muted-foreground/60">
-              #{run.runNumber}
-              {run.runAttempt > 1 ? ` · ${t("actions.attempt", { number: run.runAttempt })}` : ""}
-            </span>
+            {run.runAttempt > 1 ? (
+              <span className="shrink-0 rounded bg-muted/60 px-1 text-[9px] text-muted-foreground">
+                {t("actions.attempt", { number: run.runAttempt })}
+              </span>
+            ) : null}
           </div>
-          <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[10px] text-muted-foreground">
+          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] text-muted-foreground">
+            <span className="shrink-0">
+              {run.name} #{run.runNumber}
+            </span>
+            <span className="shrink-0">
+              ·{" "}
+              {run.actor
+                ? t("actions.commitBy", {
+                    sha: shortSha(run.headSha),
+                    actor: run.actor,
+                  })
+                : t("actions.commit", { sha: shortSha(run.headSha) })}
+            </span>
             {run.headBranch ? (
-              <span className="inline-flex min-w-0 items-center gap-0.5">
-                <GitBranch className="size-2.5 shrink-0" />
-                <span className="truncate font-mono">{run.headBranch}</span>
+              <span className="shrink-0 rounded bg-primary/10 px-1 font-mono text-[9px] text-primary">
+                {run.headBranch}
               </span>
             ) : null}
             <span className="shrink-0 rounded bg-muted/60 px-1 font-mono text-[9px]">
               {run.event}
             </span>
-            <span className="shrink-0 font-mono text-[9px]">{shortSha(run.headSha)}</span>
-            {run.actor ? <span className="shrink-0">· {run.actor}</span> : null}
             <span className="shrink-0">
               · {timeAgo(Date.parse(run.createdAt) / 1000, locale)}
             </span>
@@ -264,7 +292,7 @@ function RunRow({
           <button
             type="button"
             className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
-            onClick={() => void openUrl(run.htmlUrl)}
+            onClick={() => void openUrl(run.htmlUrl).catch(() => undefined)}
           >
             <ExternalLink className="size-3" />
           </button>
@@ -328,7 +356,19 @@ function RunDetailsDialog({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const openedAt = useRef(0);
   const active = details ? isActive(details.run.status) : true;
+
+  useEffect(() => {
+    if (runId !== null) openedAt.current = Date.now();
+  }, [runId]);
+
+  const handleOpenChange = (next: boolean) => {
+    if (next) return;
+    // Radix can emit a close event from the click that opened the dialog.
+    if (Date.now() - openedAt.current < 300) return;
+    onClose();
+  };
 
   useEffect(() => {
     if (!root || runId === null) {
@@ -395,7 +435,7 @@ function RunDetailsDialog({
     run?.conclusion === "action_required";
 
   return (
-    <Dialog open={runId !== null} onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={runId !== null} onOpenChange={handleOpenChange}>
       <DialogContent className="max-h-[88vh] max-w-2xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -526,27 +566,50 @@ function RunDetailsDialog({
 
 function ActionsPanelBase({ onOpenSettings }: { onOpenSettings: () => void }) {
   const root = useStore((s) => s.state?.summary.root);
+  const branches = useStore((s) => s.state?.branches ?? []);
   const pendingActionRun = useStore((s) => s.pendingActionRun);
   const consumeActionRun = useStore((s) => s.consumeActionRun);
   const toast = useStore((s) => s.toast);
   const { t, locale } = useI18n();
   const [runs, setRuns] = useState<WorkflowRun[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [workflows, setWorkflows] = useState<WorkflowSummary[]>([]);
+  const [workflowId, setWorkflowId] = useState("all");
+  const [eventFilter, setEventFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [branchFilter, setBranchFilter] = useState("all");
+  const [page, setPage] = useState(1);
+  const [perPage, setPerPage] = useState(20);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [errorKind, setErrorKind] = useState<string | null>(null);
-  const [workflow, setWorkflow] = useState("all");
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [selected, setSelected] = useState<number | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [updatedAt, setUpdatedAt] = useState<number | null>(null);
+
+  const branchOptions = Array.from(new Set(branches.map((branch) => branch.name))).sort();
+  const resetPage = () => setPage(1);
+  const filtering =
+    workflowId !== "all" ||
+    eventFilter !== "all" ||
+    statusFilter !== "all" ||
+    branchFilter !== "all";
 
   const loadRuns = useCallback(
     async (silent = false) => {
       if (!root) return;
       if (!silent) setLoading(true);
       try {
-        const list = await api.actionsRuns(root, { perPage: 40 });
-        setRuns(list);
+        const data = await api.actionsRuns(root, {
+          workflowId: workflowId === "all" ? null : Number(workflowId),
+          branch: branchFilter === "all" ? null : branchFilter,
+          event: eventFilter === "all" ? null : eventFilter,
+          status: statusFilter === "all" ? null : statusFilter,
+          page,
+          perPage,
+        });
+        setRuns(data.runs);
+        setTotalCount(data.totalCount);
         setError(null);
         setErrorKind(null);
         setUpdatedAt(Date.now());
@@ -559,12 +622,31 @@ function ActionsPanelBase({ onOpenSettings }: { onOpenSettings: () => void }) {
         if (!silent) setLoading(false);
       }
     },
-    [root],
+    [root, workflowId, branchFilter, eventFilter, statusFilter, page, perPage],
   );
 
   useEffect(() => {
     void loadRuns();
   }, [loadRuns]);
+
+  useEffect(() => {
+    if (!root) {
+      setWorkflows([]);
+      return;
+    }
+    let cancelled = false;
+    api
+      .actionsWorkflows(root)
+      .then((list) => {
+        if (!cancelled) setWorkflows(list);
+      })
+      .catch(() => {
+        if (!cancelled) setWorkflows([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [root]);
 
   const hasActive = runs.some((run) => isActive(run.status));
   useEffect(() => {
@@ -582,31 +664,13 @@ function ActionsPanelBase({ onOpenSettings }: { onOpenSettings: () => void }) {
     consumeActionRun();
   }, [pendingActionRun, consumeActionRun]);
 
-  const workflows = useMemo(
-    () => Array.from(new Set(runs.map((run) => run.name).filter(Boolean))).sort(),
-    [runs],
-  );
+  const totalPages = Math.max(1, Math.ceil(totalCount / perPage));
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
 
-  const visible = runs.filter((run) => {
-    if (workflow !== "all" && run.name !== workflow) return false;
-    switch (statusFilter) {
-      case "running":
-        return isActive(run.status);
-      case "success":
-        return run.conclusion === "success";
-      case "failure":
-        return (
-          run.conclusion === "failure" ||
-          run.conclusion === "timed_out" ||
-          run.conclusion === "startup_failure" ||
-          run.conclusion === "action_required"
-        );
-      case "cancelled":
-        return run.conclusion === "cancelled";
-      default:
-        return true;
-    }
-  });
+  const start = totalCount === 0 ? 0 : (page - 1) * perPage + 1;
+  const end = Math.min(page * perPage, totalCount);
 
   const runAction = async (
     kind: "cancel" | "rerun" | "rerun-failed",
@@ -628,44 +692,92 @@ function ActionsPanelBase({ onOpenSettings }: { onOpenSettings: () => void }) {
     }
   };
 
-  const filtered = visible.length !== runs.length;
-  const selectionClass =
-    "h-7 rounded-md border border-input bg-background/60 px-2 text-[10.5px] text-foreground";
-
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
         <Workflow className="size-3.5 text-primary" />
         <span className="text-[12px] font-semibold">{t("actions.title")}</span>
         <span className="rounded bg-muted/60 px-1.5 py-0.5 text-[9.5px] text-muted-foreground">
-          {t("actions.count", { count: visible.length })}
+          {t("actions.count", { count: totalCount })}
         </span>
         <div className="ms-auto flex flex-wrap items-center gap-1.5">
-          <select
-            value={workflow}
-            onChange={(event) => setWorkflow(event.target.value)}
-            className={selectionClass}
-            aria-label={t("actions.filter.workflow")}
+          <Select
+            value={workflowId}
+            onValueChange={(value) => {
+              setWorkflowId(value);
+              resetPage();
+            }}
           >
-            <option value="all">{t("actions.filter.workflow")}</option>
-            {workflows.map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-          </select>
-          <select
+            <SelectTrigger className="h-7 w-[150px] text-[10.5px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{t("actions.filter.workflow")}</SelectItem>
+              {workflows.map((workflow) => (
+                <SelectItem key={workflow.id} value={String(workflow.id)}>
+                  {workflow.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select
+            value={eventFilter}
+            onValueChange={(value) => {
+              setEventFilter(value);
+              resetPage();
+            }}
+          >
+            <SelectTrigger className="h-7 w-[125px] text-[10.5px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{t("actions.filter.event")}</SelectItem>
+              <SelectItem value="push">push</SelectItem>
+              <SelectItem value="pull_request">pull_request</SelectItem>
+              <SelectItem value="workflow_dispatch">workflow_dispatch</SelectItem>
+              <SelectItem value="schedule">schedule</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select
             value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value as StatusFilter)}
-            className={selectionClass}
-            aria-label={t("actions.filter.all")}
+            onValueChange={(value) => {
+              setStatusFilter(value);
+              resetPage();
+            }}
           >
-            <option value="all">{t("actions.filter.all")}</option>
-            <option value="running">{t("actions.filter.running")}</option>
-            <option value="success">{t("actions.filter.success")}</option>
-            <option value="failure">{t("actions.filter.failure")}</option>
-            <option value="cancelled">{t("actions.filter.cancelled")}</option>
-          </select>
+            <SelectTrigger className="h-7 w-[130px] text-[10.5px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{t("actions.filter.all")}</SelectItem>
+              <SelectItem value="queued">{t("actions.status.queued")}</SelectItem>
+              <SelectItem value="in_progress">{t("actions.status.running")}</SelectItem>
+              <SelectItem value="completed">{t("actions.status.completed")}</SelectItem>
+              <SelectItem value="success">{t("actions.status.success")}</SelectItem>
+              <SelectItem value="failure">{t("actions.status.failure")}</SelectItem>
+              <SelectItem value="cancelled">{t("actions.status.cancelled")}</SelectItem>
+              <SelectItem value="skipped">{t("actions.status.skipped")}</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select
+            value={branchFilter}
+            onValueChange={(value) => {
+              setBranchFilter(value);
+              resetPage();
+            }}
+          >
+            <SelectTrigger className="h-7 w-[135px] text-[10.5px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{t("actions.filter.branch")}</SelectItem>
+              {branchOptions.map((name) => (
+                <SelectItem key={name} value={name}>
+                  {name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <Tip label={t("actions.refresh")}>
             <Button
               variant="ghost"
@@ -715,13 +827,13 @@ function ActionsPanelBase({ onOpenSettings }: { onOpenSettings: () => void }) {
             <Loader2 className="size-3.5 animate-spin" />
             {t("common.loading")}
           </div>
-        ) : visible.length === 0 ? (
+        ) : runs.length === 0 ? (
           <div className="py-10 text-center">
             <Workflow className="mx-auto mb-2 size-6 text-muted-foreground/40" />
             <p className="text-[11.5px] font-medium text-muted-foreground">
-              {runs.length === 0 ? t("actions.empty") : t("actions.emptyFilter")}
+              {filtering ? t("actions.emptyFilter") : t("actions.empty")}
             </p>
-            {runs.length === 0 ? (
+            {!filtering ? (
               <p className="mt-0.5 text-[10px] text-muted-foreground/60">
                 {t("actions.emptyHint")}
               </p>
@@ -729,11 +841,15 @@ function ActionsPanelBase({ onOpenSettings }: { onOpenSettings: () => void }) {
           </div>
         ) : (
           <div className="space-y-1">
-            {visible.map((run) => (
+            {runs.map((run) => (
               <RunRow
                 key={run.id}
                 run={run}
-                busy={busy === `cancel:${run.id}` || busy === `rerun:${run.id}` || busy === `rerun-failed:${run.id}`}
+                busy={
+                  busy === `cancel:${run.id}` ||
+                  busy === `rerun:${run.id}` ||
+                  busy === `rerun-failed:${run.id}`
+                }
                 onOpen={() => setSelected(run.id)}
                 onCancel={() => void runAction("cancel", run)}
                 onRerun={() =>
@@ -751,11 +867,53 @@ function ActionsPanelBase({ onOpenSettings }: { onOpenSettings: () => void }) {
             ))}
           </div>
         )}
-        {filtered ? (
-          <p className="mt-2 text-[9.5px] text-muted-foreground/60">
-            {t("actions.filtered", { count: visible.length, total: runs.length })}
-          </p>
-        ) : null}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-3 py-2">
+        <span className="text-[10px] text-muted-foreground">
+          {t("actions.range", { from: start, to: end, total: totalCount })}
+        </span>
+        <div className="flex items-center gap-1.5">
+          <Select
+            value={String(perPage)}
+            onValueChange={(value) => {
+              setPerPage(Number(value));
+              resetPage();
+            }}
+          >
+            <SelectTrigger className="h-7 w-[88px] text-[10px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="20">20</SelectItem>
+              <SelectItem value="30">30</SelectItem>
+              <SelectItem value="50">50</SelectItem>
+            </SelectContent>
+          </Select>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-7 gap-1 px-2 text-[10px]"
+            disabled={page <= 1 || loading}
+            onClick={() => setPage((value) => Math.max(1, value - 1))}
+          >
+            <ChevronLeft className="size-3" />
+            {t("actions.prev")}
+          </Button>
+          <span className="text-[10px] text-muted-foreground">
+            {t("actions.page", { page, pages: totalPages })}
+          </span>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-7 gap-1 px-2 text-[10px]"
+            disabled={page >= totalPages || loading}
+            onClick={() => setPage((value) => Math.min(totalPages, value + 1))}
+          >
+            {t("actions.next")}
+            <ChevronRight className="size-3" />
+          </Button>
+        </div>
       </div>
 
       <RunDetailsDialog

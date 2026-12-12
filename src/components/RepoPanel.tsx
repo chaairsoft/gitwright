@@ -137,7 +137,7 @@ function RepoPanelBase() {
     const timer = window.setInterval(() => {
       void api
         .actionsRuns(root, { perPage: 50 })
-        .then(setRuns)
+        .then((page) => setRuns(page.runs))
         .catch(() => undefined);
       void api
         .listReleases(root)
@@ -170,7 +170,7 @@ function RepoPanelBase() {
           setReleases([]);
         }
         try {
-          setRuns(await api.actionsRuns(root, { perPage: 50 }));
+          setRuns((await api.actionsRuns(root, { perPage: 50 })).runs);
         } catch {
           setRuns([]);
         }
