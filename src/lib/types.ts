@@ -340,6 +340,20 @@ export interface WorkflowRun {
   path: string;
 }
 
+export interface WorkflowArtifact {
+  id: number;
+  name: string;
+  sizeInBytes: number;
+  expired: boolean;
+  createdAt: string;
+  archiveDownloadUrl: string;
+}
+
+export type ArtifactProgress =
+  | { event: "started"; total: number | null }
+  | { event: "progress"; received: number; total: number | null }
+  | { event: "finished"; path: string };
+
 export interface WorkflowRunDetails {
   run: WorkflowRun;
   jobs: WorkflowJob[];

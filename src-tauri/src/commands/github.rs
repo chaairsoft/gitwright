@@ -298,6 +298,112 @@ pub async fn actions_workflows(
     .map_err(e)
 }
 
+#[derive(Default)]
+pub struct ArtifactDownloadState {
+    cancel: AtomicBool,
+}
+
+#[tauri::command]
+pub async fn actions_artifacts(
+    app: AppHandle,
+    repo: String,
+    run_id: u64,
+) -> Result<Vec<github::actions::WorkflowArtifact>, ApiError> {
+    let ctx = github_context(&app, &repo).await?;
+    github::actions::artifacts(
+        &ctx.host,
+        ctx.token.as_deref().unwrap_or_default(),
+        &ctx.repo,
+        run_id,
+    )
+    .await
+    .map_err(e)
+}
+
+#[tauri::command]
+pub async fn actions_download_artifact(
+    app: AppHandle,
+    state: State<'_, ArtifactDownloadState>,
+    repo: String,
+    artifact_id: u64,
+    destination: String,
+    on_event: Channel<github::actions::ArtifactProgress>,
+) -> Result<(), ApiError> {
+    let ctx = github_context(&app, &repo).await?;
+    state.cancel.store(false, Ordering::SeqCst);
+    github::actions::download_artifact(
+        &ctx.host,
+        ctx.token.as_deref().unwrap_or_default(),
+        &ctx.repo,
+        artifact_id,
+        &destination,
+        &state.cancel,
+        |event| {
+            let _ = on_event.send(event);
+        },
+    )
+    .await
+    .map_err(e)
+}
+
+#[tauri::command]
+pub async fn actions_download_logs(
+    app: AppHandle,
+    state: State<'_, ArtifactDownloadState>,
+    repo: String,
+    run_id: u64,
+    destination: String,
+    on_event: Channel<github::actions::ArtifactProgress>,
+) -> Result<(), ApiError> {
+    let ctx = github_context(&app, &repo).await?;
+    state.cancel.store(false, Ordering::SeqCst);
+    github::actions::download_logs(
+        &ctx.host,
+        ctx.token.as_deref().unwrap_or_default(),
+        &ctx.repo,
+        run_id,
+        &destination,
+        &state.cancel,
+        |event| {
+            let _ = on_event.send(event);
+        },
+    )
+    .await
+    .map_err(e)
+}
+
+#[tauri::command]
+pub fn actions_cancel_download(state: State<'_, ArtifactDownloadState>) {
+    state.cancel.store(true, Ordering::SeqCst);
+}
+
+#[tauri::command]
+pub async fn actions_dispatch(
+    app: AppHandle,
+    repo: String,
+    workflow_id: u64,
+    git_ref: String,
+    inputs: Option<serde_json::Value>,
+) -> Result<(), ApiError> {
+    let detail = serde_json::json!({
+        "repo": &repo,
+        "workflowId": workflow_id,
+        "ref": &git_ref,
+    });
+    let ctx = github_context(&app, &repo).await?;
+    let res = github::actions::dispatch(
+        &ctx.host,
+        ctx.token.as_deref().unwrap_or_default(),
+        &ctx.repo,
+        workflow_id,
+        &git_ref,
+        inputs,
+    )
+    .await
+    .map_err(e);
+    audit(&app, "actions_dispatch", detail, res)
+}
+
 #[tauri::command]
 pub async fn actions_run(
     app: AppHandle,

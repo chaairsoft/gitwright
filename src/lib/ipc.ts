@@ -32,6 +32,8 @@ import type {
   ReleaseLink,
   ReleasePreview,
   ReleaseSummary,
+  ArtifactProgress,
+  WorkflowArtifact,
   WorkflowRun,
   WorkflowRunDetails,
   WorkflowRunsPage,
@@ -215,6 +217,45 @@ export const api = {
     }),
   actionsWorkflows: (repo: string) =>
     call<WorkflowSummary[]>("actions_workflows", { repo }),
+  actionsArtifacts: (repo: string, runId: number) =>
+    call<WorkflowArtifact[]>("actions_artifacts", { repo, runId }),
+  actionsDownloadArtifact: (
+    repo: string,
+    artifactId: number,
+    destination: string,
+    onEvent: Channel<ArtifactProgress>,
+  ) =>
+    call<void>("actions_download_artifact", {
+      repo,
+      artifactId,
+      destination,
+      onEvent,
+    }),
+  actionsDownloadLogs: (
+    repo: string,
+    runId: number,
+    destination: string,
+    onEvent: Channel<ArtifactProgress>,
+  ) =>
+    call<void>("actions_download_logs", {
+      repo,
+      runId,
+      destination,
+      onEvent,
+    }),
+  actionsCancelDownload: () => call<void>("actions_cancel_download"),
+  actionsDispatch: (
+    repo: string,
+    workflowId: number,
+    gitRef: string,
+    inputs: Record<string, string> | null,
+  ) =>
+    call<void>("actions_dispatch", {
+      repo,
+      workflowId,
+      gitRef,
+      inputs,
+    }),
   actionsRun: (repo: string, runId: number) =>
     call<WorkflowRunDetails>("actions_run", { repo, runId }),
   actionsCancel: (repo: string, runId: number) =>

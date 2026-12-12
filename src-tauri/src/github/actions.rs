@@ -1,6 +1,11 @@
 //! GitHub Actions: workflow runs, jobs, steps and run controls.
 
+use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
+
 use serde::{Deserialize, Serialize};
+use tokio::io::AsyncWriteExt;
 
 use super::client;
 use super::error::GitHubError;
@@ -63,6 +68,29 @@ pub struct WorkflowRunDetails {
 pub struct WorkflowRunsPage {
     pub total_count: u64,
     pub runs: Vec<WorkflowRun>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkflowArtifact {
+    pub id: u64,
+    pub name: String,
+    pub size_in_bytes: u64,
+    pub expired: bool,
+    pub created_at: String,
+    pub archive_download_url: String,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(
+    tag = "event",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum ArtifactProgress {
+    Started { total: Option<u64> },
+    Progress { received: u64, total: Option<u64> },
+    Finished { path: String },
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -134,6 +162,28 @@ struct ApiWorkflow {
     path: String,
     #[serde(default)]
     state: String,
+}
+
+#[derive(Deserialize, Default)]
+struct ApiArtifact {
+    #[serde(default)]
+    id: u64,
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    size_in_bytes: u64,
+    #[serde(default)]
+    expired: bool,
+    #[serde(default)]
+    created_at: String,
+    #[serde(default)]
+    archive_download_url: String,
+}
+
+#[derive(Deserialize, Default)]
+struct ApiArtifacts {
+    #[serde(default)]
+    artifacts: Vec<ApiArtifact>,
 }
 
 #[derive(Deserialize, Default)]
@@ -431,6 +481,212 @@ pub async fn rerun_failed(
     post_action(host, token, repo, run_id, "rerun-failed-jobs").await
 }
 
+/// Lists the artifacts produced by one run.
+pub async fn artifacts(
+    host: &GitHubHost,
+    token: &str,
+    repo: &GitHubRepo,
+    run_id: u64,
+) -> Result<Vec<WorkflowArtifact>, GitHubError> {
+    let client = client::client()?;
+    let response = client::request(
+        &client,
+        reqwest::Method::GET,
+        format!(
+            "{}/repos/{}/actions/runs/{run_id}/artifacts?per_page=100",
+            host.api_base,
+            repo.path()
+        ),
+        token,
+    )
+    .send()
+    .await
+    .map_err(|error| GitHubError::Network(error.to_string()))?;
+    let response = client::ensure_success(response).await?;
+    let raw: ApiArtifacts = response
+        .json()
+        .await
+        .map_err(|error| GitHubError::Message(format!("could not read artifacts: {error}")))?;
+    Ok(raw
+        .artifacts
+        .into_iter()
+        .map(|artifact| WorkflowArtifact {
+            id: artifact.id,
+            name: artifact.name,
+            size_in_bytes: artifact.size_in_bytes,
+            expired: artifact.expired,
+            created_at: artifact.created_at,
+            archive_download_url: artifact.archive_download_url,
+        })
+        .collect())
+}
+
+/// Streams a zip response to `destination`. Used by artifacts and logs.
+async fn stream_zip<F>(
+    response: reqwest::Response,
+    destination: &str,
+    cancel: &AtomicBool,
+    mut on_progress: F,
+) -> Result<(), GitHubError>
+where
+    F: FnMut(ArtifactProgress),
+{
+    if destination.trim().is_empty() {
+        return Err(GitHubError::Message("the destination path is empty".into()));
+    }
+    let destination = Path::new(destination);
+    let temp = destination.with_extension("zip.part");
+    let total = response.content_length();
+    let mut file = tokio::fs::File::create(&temp)
+        .await
+        .map_err(|error| GitHubError::Message(format!("could not create the file: {error}")))?;
+    let mut response = response;
+
+    on_progress(ArtifactProgress::Started { total });
+    let mut received = 0u64;
+    loop {
+        if cancel.load(Ordering::SeqCst) {
+            drop(file);
+            let _ = tokio::fs::remove_file(&temp).await;
+            return Err(GitHubError::Message("download cancelled".into()));
+        }
+        match tokio::time::timeout(Duration::from_secs(60), response.chunk()).await {
+            Ok(Ok(Some(chunk))) => {
+                file.write_all(&chunk).await.map_err(|error| {
+                    GitHubError::Message(format!("could not write the file: {error}"))
+                })?;
+                received += chunk.len() as u64;
+                on_progress(ArtifactProgress::Progress { received, total });
+            }
+            Ok(Ok(None)) => break,
+            Ok(Err(error)) => {
+                drop(file);
+                let _ = tokio::fs::remove_file(&temp).await;
+                return Err(GitHubError::Network(error.to_string()));
+            }
+            Err(_) => {
+                drop(file);
+                let _ = tokio::fs::remove_file(&temp).await;
+                return Err(GitHubError::Network("the download timed out".into()));
+            }
+        }
+    }
+    file.flush()
+        .await
+        .map_err(|error| GitHubError::Message(format!("could not flush the file: {error}")))?;
+    drop(file);
+    let _ = tokio::fs::remove_file(destination).await;
+    tokio::fs::rename(&temp, destination)
+        .await
+        .map_err(|error| GitHubError::Message(format!("could not finish the download: {error}")))?;
+    on_progress(ArtifactProgress::Finished {
+        path: destination.to_string_lossy().to_string(),
+    });
+    Ok(())
+}
+
+/// Downloads one artifact zip for this repository only. The URL is built here
+/// so the stored token can never be sent to an arbitrary host.
+pub async fn download_artifact<F>(
+    host: &GitHubHost,
+    token: &str,
+    repo: &GitHubRepo,
+    artifact_id: u64,
+    destination: &str,
+    cancel: &AtomicBool,
+    on_progress: F,
+) -> Result<(), GitHubError>
+where
+    F: FnMut(ArtifactProgress),
+{
+    let client = client::download_client()?;
+    let response = client
+        .get(format!(
+            "{}/repos/{}/actions/artifacts/{artifact_id}/zip",
+            host.api_base,
+            repo.path()
+        ))
+        .bearer_auth(token)
+        .header("Accept", "application/vnd.github+json")
+        .header("User-Agent", client::user_agent())
+        .send()
+        .await
+        .map_err(|error| GitHubError::Network(error.to_string()))?;
+    let response = client::ensure_success(response).await?;
+    stream_zip(response, destination, cancel, on_progress).await
+}
+
+/// Downloads the log zip for a run.
+pub async fn download_logs<F>(
+    host: &GitHubHost,
+    token: &str,
+    repo: &GitHubRepo,
+    run_id: u64,
+    destination: &str,
+    cancel: &AtomicBool,
+    on_progress: F,
+) -> Result<(), GitHubError>
+where
+    F: FnMut(ArtifactProgress),
+{
+    let client = client::download_client()?;
+    let response = client
+        .get(format!(
+            "{}/repos/{}/actions/runs/{run_id}/logs",
+            host.api_base,
+            repo.path()
+        ))
+        .bearer_auth(token)
+        .header("Accept", "application/vnd.github+json")
+        .header("User-Agent", client::user_agent())
+        .send()
+        .await
+        .map_err(|error| GitHubError::Network(error.to_string()))?;
+    let response = client::ensure_success(response).await?;
+    stream_zip(response, destination, cancel, on_progress).await
+}
+
+/// Triggers a workflow_dispatch run.
+pub async fn dispatch(
+    host: &GitHubHost,
+    token: &str,
+    repo: &GitHubRepo,
+    workflow_id: u64,
+    git_ref: &str,
+    inputs: Option<serde_json::Value>,
+) -> Result<(), GitHubError> {
+    let git_ref = git_ref.trim();
+    if git_ref.is_empty() {
+        return Err(GitHubError::Message("the branch or tag is empty".into()));
+    }
+    let inputs = match inputs {
+        Some(value) if value.is_object() => value,
+        Some(serde_json::Value::Null) | None => serde_json::json!({}),
+        Some(_) => {
+            return Err(GitHubError::Message(
+                "workflow inputs must be a JSON object".into(),
+            ))
+        }
+    };
+    let client = client::client()?;
+    let response = client::request(
+        &client,
+        reqwest::Method::POST,
+        format!(
+            "{}/repos/{}/actions/workflows/{workflow_id}/dispatches",
+            host.api_base,
+            repo.path()
+        ),
+        token,
+    )
+    .json(&serde_json::json!({ "ref": git_ref, "inputs": inputs }))
+    .send()
+    .await
+    .map_err(|error| GitHubError::Network(error.to_string()))?;
+    client::ensure_success(response).await?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -452,6 +708,31 @@ mod tests {
         assert_eq!(run.display_title, "Deploy production");
         assert_eq!(run.head_sha, "abc1234");
         assert_eq!(run.run_number, 7);
+    }
+
+    #[tokio::test]
+    async fn dispatch_requires_a_ref_and_object_inputs() {
+        let host = GitHubHost {
+            host: "github.com".into(),
+            web_base: "https://github.com".into(),
+            api_base: "http://127.0.0.1:1".into(),
+            graphql_base: None,
+        };
+        let repo = GitHubRepo {
+            owner: "me".into(),
+            name: "repo".into(),
+        };
+        assert!(dispatch(&host, "token", &repo, 1, "", None).await.is_err());
+        assert!(dispatch(
+            &host,
+            "token",
+            &repo,
+            1,
+            "main",
+            Some(serde_json::json!("bad")),
+        )
+        .await
+        .is_err());
     }
 
     #[test]

@@ -5,20 +5,28 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Download,
   ExternalLink,
+  FolderOpen,
   GitBranch,
   Loader2,
+  Play,
   RefreshCw,
   RotateCcw,
+  Search,
   Square,
   Workflow,
   XCircle,
 } from "lucide-react";
-import { openUrl } from "@tauri-apps/plugin-opener";
+import { Channel } from "@tauri-apps/api/core";
+import { save } from "@tauri-apps/plugin-dialog";
+import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
 import { useStore } from "@/lib/store";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { api, errorCode, errorText } from "@/lib/ipc";
 import type {
+  ArtifactProgress,
+  WorkflowArtifact,
   WorkflowJob,
   WorkflowRun,
   WorkflowRunDetails,
@@ -26,7 +34,10 @@ import type {
   WorkflowSummary,
 } from "@/lib/types";
 import { cn, timeAgo } from "@/lib/utils";
+import { formatBytes } from "@/lib/updater";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { DispatchWorkflowDialog } from "@/components/DispatchWorkflowDialog";
 import {
   Select,
   SelectContent,
@@ -163,6 +174,14 @@ function StatusBadge({
 
 function shortSha(sha: string) {
   return sha ? sha.slice(0, 7) : "";
+}
+
+function safeFileName(name: string) {
+  const cleaned = name
+    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_")
+    .replace(/^\.+/, "")
+    .trim();
+  return cleaned || "artifact";
 }
 
 function durationText(start: string | null, end: string | null): string {
@@ -356,20 +375,60 @@ function RunDetailsDialog({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [artifacts, setArtifacts] = useState<WorkflowArtifact[]>([]);
+  const [artifactsLoading, setArtifactsLoading] = useState(false);
+  const [downloading, setDownloading] = useState<{
+    key: string;
+    received: number;
+    total: number | null;
+  } | null>(null);
+  const [downloaded, setDownloaded] = useState<{ key: string; path: string } | null>(null);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
   const openedAt = useRef(0);
   const detailsRef = useRef<WorkflowRunDetails | null>(null);
   detailsRef.current = details;
 
   useEffect(() => {
     if (runId !== null) openedAt.current = Date.now();
+    setDownloaded(null);
+    setDownloading(null);
+    setDownloadError(null);
   }, [runId]);
+
+  const close = () => {
+    if (downloading) void api.actionsCancelDownload();
+    onClose();
+  };
 
   const handleOpenChange = (next: boolean) => {
     if (next) return;
     // Radix can emit a close event from the click that opened the dialog.
     if (Date.now() - openedAt.current < 300) return;
-    onClose();
+    close();
   };
+
+  useEffect(() => {
+    if (!root || runId === null) {
+      setArtifacts([]);
+      return;
+    }
+    let cancelled = false;
+    setArtifactsLoading(true);
+    api
+      .actionsArtifacts(root, runId)
+      .then((list) => {
+        if (!cancelled) setArtifacts(list);
+      })
+      .catch(() => {
+        if (!cancelled) setArtifacts([]);
+      })
+      .finally(() => {
+        if (!cancelled) setArtifactsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [root, runId, details?.run.status]);
 
   useEffect(() => {
     if (!root || runId === null) {
@@ -409,6 +468,83 @@ function RunDetailsDialog({
       window.clearInterval(timer);
     };
   }, [root, runId]);
+
+  const startDownload = async (
+    key: string,
+    defaultName: string,
+    start: (destination: string, channel: Channel<ArtifactProgress>) => Promise<void>,
+  ) => {
+    let destination: string | null;
+    try {
+      destination = await save({ defaultPath: defaultName });
+    } catch (err) {
+      toast("error", errorText(err));
+      return;
+    }
+    if (!destination) return;
+    setDownloadError(null);
+    setDownloaded(null);
+    setDownloading({ key, received: 0, total: null });
+    const channel = new Channel<ArtifactProgress>();
+    channel.onmessage = (event) => {
+      if (event.event === "started") {
+        setDownloading((current) =>
+          current && current.key === key
+            ? { ...current, total: event.total }
+            : current,
+        );
+      } else if (event.event === "progress") {
+        setDownloading((current) =>
+          current && current.key === key
+            ? {
+                ...current,
+                received: event.received,
+                total: event.total ?? current.total,
+              }
+            : current,
+        );
+      } else {
+        setDownloading(null);
+        setDownloaded({ key, path: event.path });
+        toast("success", t("actions.downloaded"));
+      }
+    };
+    try {
+      await start(destination, channel);
+    } catch (err) {
+      setDownloading(null);
+      if (errorCode(err) === "cancelled") {
+        toast("info", t("actions.downloadCancelled"));
+      } else {
+        setDownloadError(errorText(err));
+      }
+    }
+  };
+
+  const downloadArtifact = (artifact: WorkflowArtifact) => {
+    if (!root) return;
+    void startDownload(
+      `artifact:${artifact.id}`,
+      `${safeFileName(artifact.name)}.zip`,
+      (destination, channel) =>
+        api.actionsDownloadArtifact(root, artifact.id, destination, channel),
+    );
+  };
+
+  const downloadLogs = () => {
+    if (!root || runId === null) return;
+    void startDownload(
+      "logs",
+      `run-${runId}-logs.zip`,
+      (destination, channel) =>
+        api.actionsDownloadLogs(root, runId, destination, channel),
+    );
+  };
+
+  const downloadPercent =
+    downloading?.total && downloading.total > 0
+      ? Math.min(100, Math.round((downloading.received / downloading.total) * 100))
+      : null;
 
   const runAction = async (kind: "cancel" | "rerun" | "rerun-failed") => {
     if (!root || runId === null) return;
@@ -552,11 +688,137 @@ function RunDetailsDialog({
                 <p className="text-[10.5px] text-muted-foreground">{t("actions.noJobs")}</p>
               )}
             </div>
+
+            <div>
+              <div className="mb-1 flex items-center justify-between gap-2">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
+                  {t("actions.artifacts")}
+                </p>
+                <div className="flex items-center gap-1.5">
+                  {downloading?.key === "logs" ? (
+                    <div className="flex items-center gap-1.5">
+                      <div className="h-1 w-16 overflow-hidden rounded-full bg-primary/20">
+                        <div
+                          className="h-full rounded-full bg-primary"
+                          style={{ width: `${downloadPercent ?? 0}%` }}
+                        />
+                      </div>
+                      <span className="w-14 text-end text-[9px] text-muted-foreground">
+                        {formatBytes(downloading.received)}
+                      </span>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-5 px-1 text-[9px]"
+                        onClick={() => void api.actionsCancelDownload()}
+                      >
+                        {t("common.cancel")}
+                      </Button>
+                    </div>
+                  ) : downloaded?.key === "logs" ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-6 gap-1 px-2 text-[10px]"
+                      onClick={() => void revealItemInDir(downloaded.path)}
+                    >
+                      <FolderOpen className="size-3" />
+                      {t("actions.show")}
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-6 gap-1 px-2 text-[10px]"
+                      onClick={downloadLogs}
+                      disabled={!!downloading}
+                    >
+                      <Download className="size-3" />
+                      {t("actions.logs")}
+                    </Button>
+                  )}
+                </div>
+              </div>
+              {downloadError ? (
+                <p className="mb-1 rounded-md border border-destructive/25 bg-destructive/10 px-2 py-1 text-[10px] text-destructive">
+                  {downloadError}
+                </p>
+              ) : null}
+              {artifactsLoading ? (
+                <p className="text-[10.5px] text-muted-foreground">{t("common.loading")}</p>
+              ) : artifacts.length === 0 ? (
+                <p className="text-[10.5px] text-muted-foreground">
+                  {t("actions.noArtifacts")}
+                </p>
+              ) : (
+                <div className="space-y-1">
+                  {artifacts.map((artifact) => (
+                    <div
+                      key={artifact.id}
+                      className="flex items-center gap-2 rounded-md border border-border bg-background/40 px-2 py-1.5"
+                    >
+                      <span className="min-w-0 flex-1 truncate font-mono text-[10.5px]">
+                        {artifact.name}
+                      </span>
+                      <span className="shrink-0 text-[9.5px] text-muted-foreground">
+                        {formatBytes(artifact.sizeInBytes)}
+                      </span>
+                      {artifact.expired ? (
+                        <span className="shrink-0 rounded bg-muted/60 px-1 text-[9px] text-muted-foreground">
+                          {t("actions.expired")}
+                        </span>
+                      ) : downloading?.key === `artifact:${artifact.id}` ? (
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <div className="h-1 w-12 overflow-hidden rounded-full bg-primary/20">
+                            <div
+                              className="h-full rounded-full bg-primary"
+                              style={{ width: `${downloadPercent ?? 0}%` }}
+                            />
+                          </div>
+                          <span className="w-12 text-end text-[9px] text-muted-foreground">
+                            {formatBytes(downloading.received)}
+                          </span>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-5 px-1 text-[9px]"
+                            onClick={() => void api.actionsCancelDownload()}
+                          >
+                            {t("common.cancel")}
+                          </Button>
+                        </div>
+                      ) : downloaded?.key === `artifact:${artifact.id}` ? (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-5 gap-1 px-1 text-[9.5px]"
+                          onClick={() => void revealItemInDir(downloaded.path)}
+                        >
+                          <FolderOpen className="size-3" />
+                          {t("actions.show")}
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-5 gap-1 px-1.5 text-[9.5px]"
+                          onClick={() => downloadArtifact(artifact)}
+                          disabled={!!downloading}
+                        >
+                          <Download className="size-2.5" />
+                          {t("actions.download")}
+                        </Button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         )}
 
         <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>
+          <Button variant="ghost" onClick={close}>
             {t("common.close")}
           </Button>
         </DialogFooter>
@@ -571,6 +833,7 @@ function ActionsPanelBase({ onOpenSettings }: { onOpenSettings: () => void }) {
   const pendingActionRun = useStore((s) => s.pendingActionRun);
   const consumeActionRun = useStore((s) => s.consumeActionRun);
   const toast = useStore((s) => s.toast);
+  const defaultRef = useStore((s) => s.state?.summary.branch ?? "main");
   const { t, locale } = useI18n();
   const [runs, setRuns] = useState<WorkflowRun[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -579,6 +842,8 @@ function ActionsPanelBase({ onOpenSettings }: { onOpenSettings: () => void }) {
   const [eventFilter, setEventFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [branchFilter, setBranchFilter] = useState("all");
+  const [query, setQuery] = useState("");
+  const [dispatchOpen, setDispatchOpen] = useState(false);
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(20);
   const [loading, setLoading] = useState(false);
@@ -672,6 +937,14 @@ function ActionsPanelBase({ onOpenSettings }: { onOpenSettings: () => void }) {
 
   const start = totalCount === 0 ? 0 : (page - 1) * perPage + 1;
   const end = Math.min(page * perPage, totalCount);
+  const visibleRuns = query.trim()
+    ? runs.filter((run) => {
+        const needle = query.trim().toLowerCase();
+        return `${run.displayTitle} ${run.name} ${run.headSha} ${run.actor ?? ""}`
+          .toLowerCase()
+          .includes(needle);
+      })
+    : runs;
 
   const runAction = async (
     kind: "cancel" | "rerun" | "rerun-failed",
@@ -702,6 +975,15 @@ function ActionsPanelBase({ onOpenSettings }: { onOpenSettings: () => void }) {
           {t("actions.count", { count: totalCount })}
         </span>
         <div className="ms-auto flex flex-wrap items-center gap-1.5">
+          <div className="relative w-[180px]">
+            <Search className="pointer-events-none absolute start-2 top-1/2 size-3 -translate-y-1/2 text-muted-foreground/60" />
+            <Input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={t("actions.search")}
+              className="h-7 ps-7 text-[10.5px]"
+            />
+          </div>
           <Select
             value={workflowId}
             onValueChange={(value) => {
@@ -779,6 +1061,16 @@ function ActionsPanelBase({ onOpenSettings }: { onOpenSettings: () => void }) {
               ))}
             </SelectContent>
           </Select>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-7 gap-1.5 px-2 text-[10px]"
+            onClick={() => setDispatchOpen(true)}
+            disabled={workflows.length === 0}
+          >
+            <Play className="size-3" />
+            {t("actions.runWorkflow")}
+          </Button>
           <Tip label={t("actions.refresh")}>
             <Button
               variant="ghost"
@@ -828,13 +1120,15 @@ function ActionsPanelBase({ onOpenSettings }: { onOpenSettings: () => void }) {
             <Loader2 className="size-3.5 animate-spin" />
             {t("common.loading")}
           </div>
-        ) : runs.length === 0 ? (
+        ) : visibleRuns.length === 0 ? (
           <div className="py-10 text-center">
             <Workflow className="mx-auto mb-2 size-6 text-muted-foreground/40" />
             <p className="text-[11.5px] font-medium text-muted-foreground">
-              {filtering ? t("actions.emptyFilter") : t("actions.empty")}
+              {filtering || query.trim()
+                ? t("actions.emptyFilter")
+                : t("actions.empty")}
             </p>
-            {!filtering ? (
+            {!filtering && !query.trim() ? (
               <p className="mt-0.5 text-[10px] text-muted-foreground/60">
                 {t("actions.emptyHint")}
               </p>
@@ -842,7 +1136,7 @@ function ActionsPanelBase({ onOpenSettings }: { onOpenSettings: () => void }) {
           </div>
         ) : (
           <div className="space-y-1">
-            {runs.map((run) => (
+            {visibleRuns.map((run) => (
               <RunRow
                 key={run.id}
                 run={run}
@@ -916,6 +1210,17 @@ function ActionsPanelBase({ onOpenSettings }: { onOpenSettings: () => void }) {
           </Button>
         </div>
       </div>
+
+      <DispatchWorkflowDialog
+        open={dispatchOpen}
+        workflows={workflows}
+        defaultRef={defaultRef}
+        onOpenChange={setDispatchOpen}
+        onDispatched={() => {
+          void loadRuns(true);
+          window.setTimeout(() => void loadRuns(true), 2000);
+        }}
+      />
 
       <RunDetailsDialog
         runId={selected}

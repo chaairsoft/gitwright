@@ -24,6 +24,7 @@ pub fn run() {
         .manage(LlmControl::default())
         .manage(watch::RepoWatcher::default())
         .manage(updater::UpdaterState::default())
+        .manage(ArtifactDownloadState::default())
         .manage(AssetDownloadState::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -125,6 +126,11 @@ pub fn run() {
             actions_runs,
             actions_workflows,
             actions_run,
+            actions_artifacts,
+            actions_download_artifact,
+            actions_download_logs,
+            actions_cancel_download,
+            actions_dispatch,
             actions_cancel,
             actions_rerun,
             actions_rerun_failed,

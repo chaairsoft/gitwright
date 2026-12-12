@@ -16,8 +16,10 @@ head check, immutable, cached or raw refusal. See CONTRIBUTING.md.
   appears for a release created by the workflow.
 - **Improved** — Each tag shows whether its release is Draft or Published, and a draft can be
   published from the tag row.
-- **New** — A new Actions tab lists workflow runs with live jobs and steps, filters, cancel,
-  re-run and re-run failed.
+- **New** — A new Actions tab lists workflow runs with live jobs and steps, filters, search,
+  pagination, cancel, re-run and re-run failed.
+- **New** — Run a workflow manually with a branch or tag and optional JSON inputs.
+- **New** — Inspect and download run artifacts and logs.
 - **New** — Tags show the release workflow status, and Publish draft waits until that workflow
   succeeds.
 
