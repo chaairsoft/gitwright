@@ -4,8 +4,11 @@
 
 # Gitwright
 
-**An agent-first Git desktop app.** Describe the workflow you want, review the generated
-plan, then run it against real `git`.
+**An agent-first, human-approved Git desktop app.** Describe the workflow you want, review
+the generated plan, then run it against real `git`.
+
+The Agent is optional: without a model key, Gitwright still works as a full Git client. Every
+plan is shown for review before it runs.
 
 [![CI](https://github.com/chaairsoft/gitwright/actions/workflows/ci.yml/badge.svg)](https://github.com/chaairsoft/gitwright/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -14,6 +17,10 @@ plan, then run it against real `git`.
 **English** · [العربية](README-ar.md)
 
 </div>
+
+> **Project status:** Gitwright is under active development. Features and interfaces may
+> change. If you find a bug or want a feature, please
+> [open a new issue](https://github.com/chaairsoft/gitwright/issues/new/choose).
 
 ---
 

@@ -4,8 +4,11 @@
 
 # Gitwright
 
-**تطبيق سطح مكتب لـ Git بفكرة «الوكيل أولًا».** صِف سير العمل الذي تريده، راجع الخطة
-المولَّدة، ثم نفّذها على `git` الحقيقي.
+**تطبيق سطح مكتب لـ Git بفكرة «الوكيل أولًا، والموافقة البشرية».**
+صِف سير العمل الذي تريده، راجع الخطة المولَّدة، ثم نفّذها على `git` الحقيقي.
+
+الوكيل اختياري: بدون مفتاح نموذج يبقى Gitwright تطبيق Git كاملًا. وكل خطة تُعرض للمراجعة
+قبل التنفيذ.
 
 [![CI](https://github.com/chaairsoft/gitwright/actions/workflows/ci.yml/badge.svg)](https://github.com/chaairsoft/gitwright/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -14,6 +17,9 @@
 [English](README.md) · **العربية**
 
 </div>
+
+> **حالة المشروع:** Gitwright قيد التطوير النشط. قد تتغير الميزات والواجهات. إذا وجدت خطأ
+> أو أردت ميزة، [افتح issue جديدًا](https://github.com/chaairsoft/gitwright/issues/new/choose).
 
 ---
 
