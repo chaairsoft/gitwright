@@ -79,6 +79,8 @@ interface Store {
   pendingActionRun: number | null;
   openActionRun: (id: number) => void;
   consumeActionRun: () => void;
+  actionsActiveCount: number;
+  setActionsActiveCount: (count: number) => void;
   /** A push was rejected because the remote has newer commits. */
   pushRejected: boolean;
   dismissPushRejected: () => void;
@@ -282,6 +284,7 @@ export const useStore = create<Store>((set, get) => {
   const closedRepo = () => ({
     state: null,
     pendingActionRun: null,
+    actionsActiveCount: 0,
     selected: null,
     diff: null,
     diffLoading: false,
@@ -323,6 +326,7 @@ export const useStore = create<Store>((set, get) => {
     busy: null,
     tab: "changes",
     pendingActionRun: null,
+    actionsActiveCount: 0,
     pushRejected: false,
     conflictPath: null,
     selected: null,
@@ -453,6 +457,7 @@ export const useStore = create<Store>((set, get) => {
     setTab: (tab) => set({ tab }),
     openActionRun: (id) => set({ tab: "actions", pendingActionRun: id }),
     consumeActionRun: () => set({ pendingActionRun: null }),
+    setActionsActiveCount: (count) => set({ actionsActiveCount: count }),
     openConflict: (conflictPath) => set({ conflictPath }),
     closeConflict: () => set({ conflictPath: null }),
 

@@ -21,11 +21,17 @@ import {
 import { Channel } from "@tauri-apps/api/core";
 import { save } from "@tauri-apps/plugin-dialog";
 import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
+import {
+  isPermissionGranted,
+  requestPermission,
+  sendNotification,
+} from "@tauri-apps/plugin-notification";
 import { useStore } from "@/lib/store";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { api, errorCode, errorText } from "@/lib/ipc";
 import type {
   ArtifactProgress,
+  PendingDeployment,
   WorkflowArtifact,
   WorkflowJob,
   WorkflowRun,
@@ -170,6 +176,19 @@ function StatusBadge({
       {t(statusKey(status, conclusion))}
     </span>
   );
+}
+
+let notificationReady = false;
+
+async function notifyDesktop(title: string, body: string) {
+  try {
+    let granted = notificationReady || (await isPermissionGranted());
+    if (!granted) granted = (await requestPermission()) === "granted";
+    notificationReady = granted;
+    if (granted) sendNotification({ title, body });
+  } catch {
+    // A missing notification daemon must not break the run list.
+  }
 }
 
 function shortSha(sha: string) {
@@ -335,7 +354,18 @@ function StepRow({ step, t }: { step: WorkflowStep; t: (key: MessageKey) => stri
   );
 }
 
-function JobCard({ job, t }: { job: WorkflowJob; t: (key: MessageKey) => string }) {
+function JobCard({
+  job,
+  t,
+  onRerun,
+  busy = false,
+}: {
+  job: WorkflowJob;
+  t: (key: MessageKey) => string;
+  onRerun?: () => void;
+  busy?: boolean;
+}) {
+  const canRerun = job.status === "completed" && job.conclusion !== "success";
   return (
     <div className="rounded-md border border-border bg-background/40 px-2.5 py-2">
       <div className="flex items-center gap-1.5">
@@ -343,6 +373,22 @@ function JobCard({ job, t }: { job: WorkflowJob; t: (key: MessageKey) => string 
         <span className="min-w-0 flex-1 truncate text-[11px] font-medium text-foreground/90">
           {job.name}
         </span>
+        {onRerun && canRerun ? (
+          <Tip label={t("actions.rerunJob")}>
+            <button
+              type="button"
+              className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
+              onClick={onRerun}
+              disabled={busy}
+            >
+              {busy ? (
+                <Loader2 className="size-2.5 animate-spin" />
+              ) : (
+                <RotateCcw className="size-2.5" />
+              )}
+            </button>
+          </Tip>
+        ) : null}
         <StatusBadge status={job.status} conclusion={job.conclusion} t={t} />
         <span className="shrink-0 text-[9.5px] text-muted-foreground">
           {durationText(job.startedAt, job.completedAt)}
@@ -384,6 +430,10 @@ function RunDetailsDialog({
   } | null>(null);
   const [downloaded, setDownloaded] = useState<{ key: string; path: string } | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [pendingDeployments, setPendingDeployments] = useState<PendingDeployment[]>([]);
+  const [deployComment, setDeployComment] = useState("");
+  const [deployBusy, setDeployBusy] = useState<string | null>(null);
+  const [deployError, setDeployError] = useState<string | null>(null);
   const openedAt = useRef(0);
   const detailsRef = useRef<WorkflowRunDetails | null>(null);
   detailsRef.current = details;
@@ -424,6 +474,25 @@ function RunDetailsDialog({
       })
       .finally(() => {
         if (!cancelled) setArtifactsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [root, runId, details?.run.status]);
+
+  useEffect(() => {
+    if (!root || runId === null) {
+      setPendingDeployments([]);
+      return;
+    }
+    let cancelled = false;
+    api
+      .actionsPendingDeployments(root, runId)
+      .then((list) => {
+        if (!cancelled) setPendingDeployments(list);
+      })
+      .catch(() => {
+        if (!cancelled) setPendingDeployments([]);
       });
     return () => {
       cancelled = true;
@@ -545,6 +614,57 @@ function RunDetailsDialog({
     downloading?.total && downloading.total > 0
       ? Math.min(100, Math.round((downloading.received / downloading.total) * 100))
       : null;
+
+  const rerunJob = async (jobId: number) => {
+    if (!root) return;
+    setBusy(`job:${jobId}`);
+    try {
+      await api.actionsRerunJob(root, jobId);
+      toast("success", t("actions.rerunToast"));
+      onChanged();
+    } catch (err) {
+      toast("error", errorText(err));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const reviewDeployment = async (
+    deployment: PendingDeployment,
+    state: "approved" | "rejected",
+  ) => {
+    if (!root || runId === null) return;
+    const key = `${state}:${deployment.environmentId}`;
+    setDeployBusy(key);
+    setDeployError(null);
+    try {
+      await api.actionsReviewDeployments(
+        root,
+        runId,
+        [deployment.environmentId],
+        state,
+        deployComment,
+      );
+      toast(
+        "success",
+        t(
+          state === "approved"
+            ? "actions.deploymentApproved"
+            : "actions.deploymentRejected",
+        ),
+      );
+      setPendingDeployments((current) =>
+        current.filter(
+          (item) => item.environmentId !== deployment.environmentId,
+        ),
+      );
+      onChanged();
+    } catch (err) {
+      setDeployError(errorText(err));
+    } finally {
+      setDeployBusy(null);
+    }
+  };
 
   const runAction = async (kind: "cancel" | "rerun" | "rerun-failed") => {
     if (!root || runId === null) return;
@@ -674,6 +794,76 @@ function RunDetailsDialog({
               )}
             </div>
 
+            {pendingDeployments.length > 0 ? (
+              <div className="rounded-md border border-warning/25 bg-warning/10 px-2.5 py-2">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-warning">
+                  {t("actions.deployments")}
+                </p>
+                <Input
+                  value={deployComment}
+                  onChange={(event) => setDeployComment(event.target.value)}
+                  placeholder={t("actions.deploymentComment")}
+                  className="mt-1 h-7 text-[10.5px]"
+                />
+                <div className="mt-1.5 space-y-1">
+                  {pendingDeployments.map((deployment) => (
+                    <div
+                      key={deployment.environmentId}
+                      className="flex flex-wrap items-center gap-1.5"
+                    >
+                      <span className="min-w-0 flex-1 truncate text-[10.5px] text-foreground/85">
+                        {deployment.environmentName}
+                      </span>
+                      {deployment.waitTimer ? (
+                        <span className="shrink-0 text-[9.5px] text-muted-foreground">
+                          {t("actions.deploymentWait", {
+                            minutes: deployment.waitTimer,
+                          })}
+                        </span>
+                      ) : null}
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-5 gap-1 px-1.5 text-[9.5px]"
+                        disabled={
+                          !deployment.currentUserCanApprove || !!deployBusy
+                        }
+                        onClick={() =>
+                          void reviewDeployment(deployment, "approved")
+                        }
+                      >
+                        {deployBusy === `approved:${deployment.environmentId}` ? (
+                          <Loader2 className="size-2.5 animate-spin" />
+                        ) : null}
+                        {t("actions.approve")}
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-5 gap-1 px-1.5 text-[9.5px] text-destructive"
+                        disabled={
+                          !deployment.currentUserCanApprove || !!deployBusy
+                        }
+                        onClick={() =>
+                          void reviewDeployment(deployment, "rejected")
+                        }
+                      >
+                        {deployBusy === `rejected:${deployment.environmentId}` ? (
+                          <Loader2 className="size-2.5 animate-spin" />
+                        ) : null}
+                        {t("actions.reject")}
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+                {deployError ? (
+                  <p className="mt-1 text-[10px] text-destructive">
+                    {deployError}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+
             <div>
               <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
                 {t("actions.jobs")}
@@ -681,7 +871,13 @@ function RunDetailsDialog({
               {details && details.jobs.length > 0 ? (
                 <div className="space-y-1.5">
                   {details.jobs.map((job) => (
-                    <JobCard key={job.id} job={job} t={t} />
+                    <JobCard
+                      key={job.id}
+                      job={job}
+                      t={t}
+                      busy={busy === `job:${job.id}`}
+                      onRerun={() => void rerunJob(job.id)}
+                    />
                   ))}
                 </div>
               ) : (
@@ -827,14 +1023,24 @@ function RunDetailsDialog({
   );
 }
 
-function ActionsPanelBase({ onOpenSettings }: { onOpenSettings: () => void }) {
+function ActionsPanelBase({
+  active,
+  onOpenSettings,
+}: {
+  active: boolean;
+  onOpenSettings: () => void;
+}) {
   const root = useStore((s) => s.state?.summary.root);
   const branches = useStore((s) => s.state?.branches ?? []);
   const pendingActionRun = useStore((s) => s.pendingActionRun);
   const consumeActionRun = useStore((s) => s.consumeActionRun);
   const toast = useStore((s) => s.toast);
+  const setActionsActiveCount = useStore((s) => s.setActionsActiveCount);
   const defaultRef = useStore((s) => s.state?.summary.branch ?? "main");
   const { t, locale } = useI18n();
+  const tRef = useRef(t);
+  tRef.current = t;
+  const statusesRef = useRef(new Map<number, string>());
   const [runs, setRuns] = useState<WorkflowRun[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [workflows, setWorkflows] = useState<WorkflowSummary[]>([]);
@@ -842,6 +1048,8 @@ function ActionsPanelBase({ onOpenSettings }: { onOpenSettings: () => void }) {
   const [eventFilter, setEventFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [branchFilter, setBranchFilter] = useState("all");
+  const [actorInput, setActorInput] = useState("");
+  const [actorFilter, setActorFilter] = useState("");
   const [query, setQuery] = useState("");
   const [dispatchOpen, setDispatchOpen] = useState(false);
   const [page, setPage] = useState(1);
@@ -855,11 +1063,19 @@ function ActionsPanelBase({ onOpenSettings }: { onOpenSettings: () => void }) {
 
   const branchOptions = Array.from(new Set(branches.map((branch) => branch.name))).sort();
   const resetPage = () => setPage(1);
+  const applyActor = () => {
+    const next = actorInput.trim();
+    if (next !== actorFilter) {
+      setActorFilter(next);
+      resetPage();
+    }
+  };
   const filtering =
     workflowId !== "all" ||
     eventFilter !== "all" ||
     statusFilter !== "all" ||
-    branchFilter !== "all";
+    branchFilter !== "all" ||
+    actorFilter !== "";
 
   const loadRuns = useCallback(
     async (silent = false) => {
@@ -871,9 +1087,34 @@ function ActionsPanelBase({ onOpenSettings }: { onOpenSettings: () => void }) {
           branch: branchFilter === "all" ? null : branchFilter,
           event: eventFilter === "all" ? null : eventFilter,
           status: statusFilter === "all" ? null : statusFilter,
+          actor: actorFilter || null,
           page,
           perPage,
         });
+        const previous = statusesRef.current;
+        for (const run of data.runs) {
+          const old = previous.get(run.id);
+          if (old && old !== "completed" && run.status === "completed") {
+            const success = run.conclusion === "success";
+            const failed =
+              run.conclusion === "failure" ||
+              run.conclusion === "timed_out" ||
+              run.conclusion === "startup_failure" ||
+              run.conclusion === "action_required";
+            const message = tRef.current(
+              success
+                ? "actions.completedSuccess"
+                : failed
+                  ? "actions.completedFailure"
+                  : "actions.completedOther",
+              { name: run.name, number: run.runNumber },
+            );
+            toast(success ? "success" : failed ? "error" : "info", message);
+            void notifyDesktop(tRef.current("actions.notifyTitle"), message);
+          }
+        }
+        statusesRef.current = new Map(data.runs.map((run) => [run.id, run.status]));
+        setActionsActiveCount(data.runs.filter((run) => isActive(run.status)).length);
         setRuns(data.runs);
         setTotalCount(data.totalCount);
         setError(null);
@@ -888,7 +1129,18 @@ function ActionsPanelBase({ onOpenSettings }: { onOpenSettings: () => void }) {
         if (!silent) setLoading(false);
       }
     },
-    [root, workflowId, branchFilter, eventFilter, statusFilter, page, perPage],
+    [
+      root,
+      workflowId,
+      branchFilter,
+      eventFilter,
+      statusFilter,
+      actorFilter,
+      page,
+      perPage,
+      setActionsActiveCount,
+      toast,
+    ],
   );
 
   useEffect(() => {
@@ -920,9 +1172,16 @@ function ActionsPanelBase({ onOpenSettings }: { onOpenSettings: () => void }) {
     const tick = () => {
       if (document.visibilityState === "visible") void loadRuns(true);
     };
-    const timer = window.setInterval(tick, hasActive ? 5000 : 30000);
+    const interval = active
+      ? hasActive
+        ? 5000
+        : 30_000
+      : hasActive
+        ? 15_000
+        : 60_000;
+    const timer = window.setInterval(tick, interval);
     return () => window.clearInterval(timer);
-  }, [root, hasActive, loadRuns]);
+  }, [root, active, hasActive, loadRuns]);
 
   useEffect(() => {
     if (pendingActionRun === null) return;
@@ -1061,6 +1320,17 @@ function ActionsPanelBase({ onOpenSettings }: { onOpenSettings: () => void }) {
               ))}
             </SelectContent>
           </Select>
+          <Input
+            value={actorInput}
+            onChange={(event) => setActorInput(event.target.value)}
+            onBlur={applyActor}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") applyActor();
+            }}
+            placeholder={t("actions.filter.actor")}
+            spellCheck={false}
+            className="h-7 w-[120px] text-[10.5px]"
+          />
           <Button
             variant="outline"
             size="sm"

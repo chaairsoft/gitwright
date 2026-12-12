@@ -72,6 +72,15 @@ pub struct WorkflowRunsPage {
 
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
+pub struct PendingDeployment {
+    pub environment_id: u64,
+    pub environment_name: String,
+    pub current_user_can_approve: bool,
+    pub wait_timer: Option<u64>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
 pub struct WorkflowArtifact {
     pub id: u64,
     pub name: String,
@@ -162,6 +171,24 @@ struct ApiWorkflow {
     path: String,
     #[serde(default)]
     state: String,
+}
+
+#[derive(Deserialize, Default)]
+struct ApiEnvironment {
+    #[serde(default)]
+    id: u64,
+    #[serde(default)]
+    name: String,
+}
+
+#[derive(Deserialize, Default)]
+struct ApiPendingDeployment {
+    #[serde(default)]
+    environment: Option<ApiEnvironment>,
+    #[serde(default)]
+    current_user_can_approve: bool,
+    #[serde(default)]
+    wait_timer: Option<u64>,
 }
 
 #[derive(Deserialize, Default)]
@@ -481,6 +508,112 @@ pub async fn rerun_failed(
     post_action(host, token, repo, run_id, "rerun-failed-jobs").await
 }
 
+pub async fn rerun_job(
+    host: &GitHubHost,
+    token: &str,
+    repo: &GitHubRepo,
+    job_id: u64,
+) -> Result<(), GitHubError> {
+    let client = client::client()?;
+    let response = client::request(
+        &client,
+        reqwest::Method::POST,
+        format!(
+            "{}/repos/{}/actions/jobs/{job_id}/rerun",
+            host.api_base,
+            repo.path()
+        ),
+        token,
+    )
+    .send()
+    .await
+    .map_err(|error| GitHubError::Network(error.to_string()))?;
+    client::ensure_success(response).await?;
+    Ok(())
+}
+
+/// Lists deployments waiting for a reviewer on this run.
+pub async fn pending_deployments(
+    host: &GitHubHost,
+    token: &str,
+    repo: &GitHubRepo,
+    run_id: u64,
+) -> Result<Vec<PendingDeployment>, GitHubError> {
+    let client = client::client()?;
+    let response = client::request(
+        &client,
+        reqwest::Method::GET,
+        format!(
+            "{}/repos/{}/actions/runs/{run_id}/pending_deployments",
+            host.api_base,
+            repo.path()
+        ),
+        token,
+    )
+    .send()
+    .await
+    .map_err(|error| GitHubError::Network(error.to_string()))?;
+    let response = client::ensure_success(response).await?;
+    let raw: Vec<ApiPendingDeployment> = response.json().await.map_err(|error| {
+        GitHubError::Message(format!("could not read pending deployments: {error}"))
+    })?;
+    Ok(raw
+        .into_iter()
+        .filter_map(|deployment| {
+            let environment = deployment.environment?;
+            Some(PendingDeployment {
+                environment_id: environment.id,
+                environment_name: environment.name,
+                current_user_can_approve: deployment.current_user_can_approve,
+                wait_timer: deployment.wait_timer,
+            })
+        })
+        .collect())
+}
+
+/// Approves or rejects one or more pending deployments.
+pub async fn review_deployments(
+    host: &GitHubHost,
+    token: &str,
+    repo: &GitHubRepo,
+    run_id: u64,
+    environment_ids: &[u64],
+    state: &str,
+    comment: &str,
+) -> Result<(), GitHubError> {
+    if state != "approved" && state != "rejected" {
+        return Err(GitHubError::Message(
+            "deployment review must be approved or rejected".into(),
+        ));
+    }
+    if environment_ids.is_empty() {
+        return Err(GitHubError::Message(
+            "no deployment environments were selected".into(),
+        ));
+    }
+    let client = client::client()?;
+    let response = client::request(
+        &client,
+        reqwest::Method::POST,
+        format!(
+            "{}/repos/{}/actions/runs/{run_id}/pending_deployments",
+            host.api_base,
+            repo.path()
+        ),
+        token,
+    )
+    .json(&serde_json::json!({
+        "environment_ids": environment_ids,
+        "state": state,
+        "comment": comment,
+    }))
+    .send()
+    .await
+    .map_err(|error| GitHubError::Network(error.to_string()))?;
+    client::ensure_success(response).await?;
+    Ok(())
+}
+
 /// Lists the artifacts produced by one run.
 pub async fn artifacts(
     host: &GitHubHost,
@@ -733,6 +866,30 @@ mod tests {
         )
         .await
         .is_err());
+    }
+
+    #[tokio::test]
+    async fn deployment_review_validates_state_and_environments() {
+        let host = GitHubHost {
+            host: "github.com".into(),
+            web_base: "https://github.com".into(),
+            api_base: "http://127.0.0.1:1".into(),
+            graphql_base: None,
+        };
+        let repo = GitHubRepo {
+            owner: "me".into(),
+            name: "repo".into(),
+        };
+        assert!(
+            review_deployments(&host, "token", &repo, 1, &[1], "maybe", "")
+                .await
+                .is_err()
+        );
+        assert!(
+            review_deployments(&host, "token", &repo, 1, &[], "approved", "")
+                .await
+                .is_err()
+        );
     }
 
     #[test]

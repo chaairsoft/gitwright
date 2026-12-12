@@ -38,6 +38,7 @@ import type {
   WorkflowRunDetails,
   WorkflowRunsPage,
   WorkflowSummary,
+  PendingDeployment,
   RemoteBranch,
   GitHubRemote,
   GitHubRates,
@@ -255,6 +256,24 @@ export const api = {
       workflowId,
       gitRef,
       inputs,
+    }),
+  actionsRerunJob: (repo: string, jobId: number) =>
+    call<void>("actions_rerun_job", { repo, jobId }),
+  actionsPendingDeployments: (repo: string, runId: number) =>
+    call<PendingDeployment[]>("actions_pending_deployments", { repo, runId }),
+  actionsReviewDeployments: (
+    repo: string,
+    runId: number,
+    environmentIds: number[],
+    state: "approved" | "rejected",
+    comment: string,
+  ) =>
+    call<void>("actions_review_deployments", {
+      repo,
+      runId,
+      environmentIds,
+      state,
+      comment,
     }),
   actionsRun: (repo: string, runId: number) =>
     call<WorkflowRunDetails>("actions_run", { repo, runId }),

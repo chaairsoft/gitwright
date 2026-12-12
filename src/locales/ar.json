@@ -1041,5 +1041,18 @@
   "actions.show": "إظهار في المجلد",
   "actions.logs": "تنزيل السجلات",
   "actions.downloaded": "تم التنزيل.",
-  "actions.downloadCancelled": "أُلغي التنزيل."
+  "actions.downloadCancelled": "أُلغي التنزيل.",
+  "actions.filter.actor": "المنفّذ",
+  "actions.completedSuccess": "نجح {name} #{number}.",
+  "actions.completedFailure": "فشل {name} #{number}.",
+  "actions.completedOther": "اكتمل {name} #{number}.",
+  "actions.notifyTitle": "اكتمل الـworkflow",
+  "actions.rerunJob": "إعادة تشغيل الوظيفة",
+  "actions.deployments": "بانتظار الموافقة",
+  "actions.deploymentComment": "تعليق (اختياري)",
+  "actions.deploymentWait": "مؤقت الانتظار: {minutes} د",
+  "actions.approve": "موافقة",
+  "actions.reject": "رفض",
+  "actions.deploymentApproved": "تمت الموافقة على النشر.",
+  "actions.deploymentRejected": "تم رفض النشر."
 }

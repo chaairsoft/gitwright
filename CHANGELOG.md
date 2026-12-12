@@ -20,6 +20,10 @@ head check, immutable, cached or raw refusal. See CONTRIBUTING.md.
   pagination, cancel, re-run and re-run failed.
 - **New** — Run a workflow manually with a branch or tag and optional JSON inputs.
 - **New** — Inspect and download run artifacts and logs.
+- **New** — Approve or reject deployments that are waiting for a reviewer.
+- **New** — Re-run a single failed job.
+- **New** — Get an in-app toast and a desktop notification when a workflow run finishes.
+- **Improved** — Filter runs by actor, and see the active run count on the Actions tab.
 - **New** — Tags show the release workflow status, and Publish draft waits until that workflow
   succeeds.
 

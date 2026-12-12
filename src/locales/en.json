@@ -1041,5 +1041,18 @@
   "actions.show": "Show in folder",
   "actions.logs": "Download logs",
   "actions.downloaded": "Downloaded.",
-  "actions.downloadCancelled": "Download cancelled."
+  "actions.downloadCancelled": "Download cancelled.",
+  "actions.filter.actor": "Actor",
+  "actions.completedSuccess": "{name} #{number} succeeded.",
+  "actions.completedFailure": "{name} #{number} failed.",
+  "actions.completedOther": "{name} #{number} finished.",
+  "actions.notifyTitle": "Workflow finished",
+  "actions.rerunJob": "Re-run job",
+  "actions.deployments": "Waiting for approval",
+  "actions.deploymentComment": "Comment (optional)",
+  "actions.deploymentWait": "Wait timer: {minutes}m",
+  "actions.approve": "Approve",
+  "actions.reject": "Reject",
+  "actions.deploymentApproved": "Deployment approved.",
+  "actions.deploymentRejected": "Deployment rejected."
 }

@@ -205,7 +205,7 @@ model and GitHub, and is fully bilingual (English/Arabic with true RTL).
 | ✅ Merge | Merge / squash / rebase, optional branch deletion |
 | ✅ Auto-merge | Where the repository allows it |
 | ✅ Releases | Create a release with AI-drafted notes, and publish a draft with a clear confirmation |
-| ✅ Actions | Workflow runs with live jobs and steps, filters, search, pagination, cancel, re-run, re-run failed, manual dispatch, artifacts, logs and open on GitHub |
+| ✅ Actions | Workflow runs with live jobs and steps, filters, actor, search, pagination, cancel, re-run, re-run failed, per-job re-run, deployment approvals, completion notifications, manual dispatch, artifacts, logs and open on GitHub |
 | ✅ Release workflow | Tags show the release workflow status, and Publish draft waits for it to succeed |
 | ✅ Publish | Create a public or private repository and push the branch |
 | ✅ Visibility | Public, private or internal badge in the header |
@@ -315,7 +315,7 @@ These are deliberate or known gaps — not marketing omissions.
 
 ### Testing and security limits
 
-- **130 Rust tests and 30 frontend tests, but no E2E yet.** End-to-end coverage is still missing.
+- **131 Rust tests and 30 frontend tests, but no E2E yet.** End-to-end coverage is still missing.
 - Secret redaction before sending context to the model is **heuristic** (markers and
   patterns). Very short or unlabelled secrets can slip through.
 - The app inherits your Git identity: it can reach anything your credentials can. There are
@@ -576,7 +576,7 @@ reset from `Settings → Appearance`.
 ## Tests and CI
 
 ```bash
-cargo test --manifest-path src-tauri/Cargo.toml     # 130 Rust tests
+cargo test --manifest-path src-tauri/Cargo.toml     # 131 Rust tests
 npm test                                            # 30 frontend tests (Vitest)
 npm run build                                       # typecheck + production bundle
 ```

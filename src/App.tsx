@@ -105,8 +105,12 @@ export default function App() {
 
   const tab = useStore((s) => s.tab);
   const setTab = useStore((s) => s.setTab);
+  const actionsActiveCount = useStore((s) => s.actionsActiveCount);
   // Once opened, the Files panel stays mounted so drafts survive tab switches.
   const [filesOpened, setFilesOpened] = useState(false);
+  // Kept mounted after the first visit so workflow polling and its badge survive
+  // tab switches.
+  const [actionsOpened, setActionsOpened] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState("appearance");
   const [identityOpen, setIdentityOpen] = useState(false);
@@ -216,6 +220,7 @@ export default function App() {
 
   useEffect(() => {
     if (tab === "files") setFilesOpened(true);
+    if (tab === "actions") setActionsOpened(true);
   }, [tab]);
 
   useEffect(() => {
@@ -362,6 +367,11 @@ export default function App() {
                     <TabsTrigger value="actions">
                       <Workflow className="size-3" />
                       {t("app.tab.actions")}
+                      {actionsActiveCount > 0 ? (
+                        <span className="rounded bg-primary/20 px-1 text-[9.5px] text-primary">
+                          {actionsActiveCount}
+                        </span>
+                      ) : null}
                     </TabsTrigger>
                     <TabsTrigger value="repo">
                       <Wrench className="size-3" />
@@ -432,7 +442,7 @@ export default function App() {
               <div
                 className={cn(
                   "min-h-0 flex-1 overflow-y-auto",
-                  tab === "files" && "hidden",
+                  (tab === "files" || tab === "actions") && "hidden",
                 )}
               >
                 {tab === "changes" ? <ChangesPanel /> : null}
@@ -440,20 +450,26 @@ export default function App() {
                 {tab === "pulls" ? (
                   <PullsPanel onOpenSettings={() => openSettingsTab("auth")} />
                 ) : null}
-                {tab === "actions" ? (
+                {tab === "repo" ? <RepoPanel /> : null}
+                {tab === "agent" ? <AgentPanel /> : null}
+              </div>
+
+              {actionsOpened ? (
+                <div className={cn("flex min-h-0 flex-1", tab !== "actions" && "hidden")}>
                   <Suspense
                     fallback={
-                      <div className="flex items-center justify-center py-10">
+                      <div className="flex flex-1 items-center justify-center">
                         <Loader2 className="size-4 animate-spin text-muted-foreground" />
                       </div>
                     }
                   >
-                    <ActionsPanel onOpenSettings={() => openSettingsTab("auth")} />
+                    <ActionsPanel
+                      active={tab === "actions"}
+                      onOpenSettings={() => openSettingsTab("auth")}
+                    />
                   </Suspense>
-                ) : null}
-                {tab === "repo" ? <RepoPanel /> : null}
-                {tab === "agent" ? <AgentPanel /> : null}
-              </div>
+                </div>
+              ) : null}
 
               {/* Kept mounted so an open file and its draft survive tab switches. */}
               {filesOpened ? (

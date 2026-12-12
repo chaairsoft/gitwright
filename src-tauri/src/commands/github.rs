@@ -378,6 +378,68 @@ pub fn actions_cancel_download(state: State<'_, ArtifactDownloadState>) {
 }
 
 #[tauri::command]
+pub async fn actions_rerun_job(app: AppHandle, repo: String, job_id: u64) -> Result<(), ApiError> {
+    let detail = serde_json::json!({ "repo": &repo, "jobId": job_id });
+    let ctx = github_context(&app, &repo).await?;
+    let res = github::actions::rerun_job(
+        &ctx.host,
+        ctx.token.as_deref().unwrap_or_default(),
+        &ctx.repo,
+        job_id,
+    )
+    .await
+    .map_err(e);
+    audit(&app, "actions_rerun_job", detail, res)
+}
+
+#[tauri::command]
+pub async fn actions_pending_deployments(
+    app: AppHandle,
+    repo: String,
+    run_id: u64,
+) -> Result<Vec<github::actions::PendingDeployment>, ApiError> {
+    let ctx = github_context(&app, &repo).await?;
+    github::actions::pending_deployments(
+        &ctx.host,
+        ctx.token.as_deref().unwrap_or_default(),
+        &ctx.repo,
+        run_id,
+    )
+    .await
+    .map_err(e)
+}
+
+#[tauri::command]
+pub async fn actions_review_deployments(
+    app: AppHandle,
+    repo: String,
+    run_id: u64,
+    environment_ids: Vec<u64>,
+    state: String,
+    comment: String,
+) -> Result<(), ApiError> {
+    let detail = serde_json::json!({
+        "repo": &repo,
+        "runId": run_id,
+        "environmentIds": &environment_ids,
+        "state": &state,
+    });
+    let ctx = github_context(&app, &repo).await?;
+    let res = github::actions::review_deployments(
+        &ctx.host,
+        ctx.token.as_deref().unwrap_or_default(),
+        &ctx.repo,
+        run_id,
+        &environment_ids,
+        &state,
+        &comment,
+    )
+    .await
+    .map_err(e);
+    audit(&app, "actions_review_deployments", detail, res)
+}
+
+#[tauri::command]
 pub async fn actions_dispatch(
     app: AppHandle,
     repo: String,

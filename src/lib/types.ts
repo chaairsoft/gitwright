@@ -354,6 +354,13 @@ export type ArtifactProgress =
   | { event: "progress"; received: number; total: number | null }
   | { event: "finished"; path: string };
 
+export interface PendingDeployment {
+  environmentId: number;
+  environmentName: string;
+  currentUserCanApprove: boolean;
+  waitTimer: number | null;
+}
+
 export interface WorkflowRunDetails {
   run: WorkflowRun;
   jobs: WorkflowJob[];
