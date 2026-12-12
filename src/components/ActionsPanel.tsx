@@ -357,7 +357,8 @@ function RunDetailsDialog({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const openedAt = useRef(0);
-  const active = details ? isActive(details.run.status) : true;
+  const detailsRef = useRef<WorkflowRunDetails | null>(null);
+  detailsRef.current = details;
 
   useEffect(() => {
     if (runId !== null) openedAt.current = Date.now();
@@ -398,16 +399,16 @@ function RunDetailsDialog({
         });
     };
     load(false);
-    const timer = active
-      ? window.setInterval(() => {
-          if (document.visibilityState === "visible") load(true);
-        }, 4000)
-      : undefined;
+    const timer = window.setInterval(() => {
+      if (cancelled || document.visibilityState !== "visible") return;
+      if (detailsRef.current?.run.status === "completed") return;
+      load(true);
+    }, 4000);
     return () => {
       cancelled = true;
-      if (timer) window.clearInterval(timer);
+      window.clearInterval(timer);
     };
-  }, [root, runId, active]);
+  }, [root, runId]);
 
   const runAction = async (kind: "cancel" | "rerun" | "rerun-failed") => {
     if (!root || runId === null) return;
