@@ -310,7 +310,7 @@ export default function App() {
         </>
       ) : null}
 
-      <main className="flex min-w-0 flex-1 flex-col">
+      <main className="flex w-full min-w-0 flex-1 flex-col">
         <Header />
 
         {state ? (
@@ -324,11 +324,12 @@ export default function App() {
         {!state ? (
           <EmptyState />
         ) : (
-          <div className="flex min-h-0 flex-1" ref={splitRef}>
+          <div className="flex min-h-0 w-full flex-1" ref={splitRef}>
             {!fullscreen ? (
             <section
               className={
-                "flex min-w-0 flex-1 flex-col" + (showPanel ? "" : " border-e border-border")
+                "flex w-full min-w-0 flex-1 flex-col" +
+                (showPanel ? "" : " border-e border-border")
               }
             >
               <div className="flex h-10 shrink-0 items-center gap-2 overflow-x-auto px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -441,7 +442,7 @@ export default function App() {
 
               <div
                 className={cn(
-                  "min-h-0 flex-1 overflow-y-auto",
+                  "min-h-0 w-full flex-1 overflow-y-auto",
                   (tab === "files" || tab === "actions") && "hidden",
                 )}
               >
@@ -455,7 +456,12 @@ export default function App() {
               </div>
 
               {actionsOpened ? (
-                <div className={cn("flex min-h-0 flex-1", tab !== "actions" && "hidden")}>
+                <div
+                  className={cn(
+                    "flex min-h-0 w-full flex-1",
+                    tab !== "actions" && "hidden",
+                  )}
+                >
                   <Suspense
                     fallback={
                       <div className="flex flex-1 items-center justify-center">
@@ -474,7 +480,10 @@ export default function App() {
               {/* Kept mounted so an open file and its draft survive tab switches. */}
               {filesOpened ? (
                 <div
-                  className={cn("flex min-h-0 flex-1", tab !== "files" && "hidden")}
+                  className={cn(
+                    "flex min-h-0 w-full flex-1",
+                    tab !== "files" && "hidden",
+                  )}
                 >
                   <Suspense
                     fallback={

@@ -1226,7 +1226,7 @@ function ActionsPanelBase({
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="flex h-full min-h-0 w-full flex-col">
       <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
         <Workflow className="size-3.5 text-primary" />
         <span className="text-[12px] font-semibold">{t("actions.title")}</span>
